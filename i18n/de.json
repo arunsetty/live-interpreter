@@ -91,6 +91,7 @@
   "iTalk": "Gespräch",
   "bothSpeak": "Beide sprechen",
   "hintTalk": "Leg das Handy zwischen euch. Jeder spricht seine eigene Sprache. Die obere Hälfte ist für die andere Person und steht auf dem Kopf, damit sie sie lesen kann. In deinen Ohrhörern hörst du außerdem {lang}.",
+  "hintTalkWide": "Öffne das auf einem Laptop oder Tablet vor euch beiden. Jeder spricht seine eigene Sprache. Deine Seite ist links, die der anderen Person rechts. In deinen Ohrhörern hörst du außerdem {lang}.",
   "talkTheirs": "Sprich in deiner Sprache. Was die andere Person sagt, erscheint hier in deiner Sprache.",
   "talkFailed": "Gesprächsmodus konnte nicht starten: {reason}"
 }

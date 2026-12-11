@@ -91,6 +91,7 @@
   "iTalk": "Conversación",
   "bothSpeak": "Hablan los dos",
   "hintTalk": "Pon el teléfono entre los dos. Cada uno habla en su idioma. La mitad de arriba es para la otra persona, al revés para que pueda leerla. También oirás {lang} en tus auriculares.",
+  "hintTalkWide": "Abre esto en un portátil o una tableta delante de los dos. Cada uno habla en su idioma. Tu lado está a la izquierda y el de la otra persona a la derecha. También oirás {lang} en tus auriculares.",
   "talkTheirs": "Habla en tu idioma. Lo que diga la otra persona aparecerá aquí en tu idioma.",
   "talkFailed": "No se pudo iniciar el modo conversación: {reason}"
 }
