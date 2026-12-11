@@ -3,89 +3,165 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#111418">
+<meta name="theme-color" content="#0b0d14">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icons/icon-192.png">
 <link rel="apple-touch-icon" href="/icons/icon-192.png">
 <title>Live Interpreter</title>
 <style>
-  :root { color-scheme: dark light; --bg:#111418; --fg:#e9edf1; --mute:#8b96a3; --card:#1a1f26; --line:#2a313a; --accent:#4f9cff; --them:#3ecf8e; --bad:#ff6b6b; --ok:#3ecf8e; }
-  @media (prefers-color-scheme: light) { :root { --bg:#f6f7f9; --fg:#14181d; --mute:#5d6875; --card:#fff; --line:#dde2e8; } }
-  * { box-sizing: border-box; }
-  html, body { margin:0; height:100%; background:var(--bg); color:var(--fg); font:16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif; }
-  body { display:flex; flex-direction:column; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
-  header { padding:12px 16px; border-bottom:1px solid var(--line); display:flex; align-items:center; gap:10px; }
-  header h1 { font-size:17px; margin:0; flex:1; }
-  #status { font-size:13px; color:var(--mute); }
-  #status.live { color:var(--ok); } #status.err { color:var(--bad); }
-  .panel { padding:12px 16px; display:grid; gap:12px; border-bottom:1px solid var(--line); }
-  .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
-  .label { font-size:12px; color:var(--mute); width:100%; }
-  .chip { border:1px solid var(--line); background:var(--card); color:var(--fg); border-radius:999px; padding:7px 12px; font-size:14px; cursor:pointer; }
-  .chip[aria-pressed="true"] { border-color:var(--accent); background:color-mix(in srgb, var(--accent) 18%, var(--card)); }
-  input[type=password] { flex:1; min-width:0; padding:9px 12px; border-radius:10px; border:1px solid var(--line); background:var(--card); color:var(--fg); font-size:16px; }
+  :root {
+    color-scheme: dark;
+    --bg:#0b0d14; --bg2:#12152a; --fg:#eef1f8; --mute:#8a93ab; --glass:rgba(255,255,255,.06); --glass2:rgba(255,255,255,.1);
+    --line:rgba(255,255,255,.1); --blue:#4f8cff; --violet:#8b5cf6; --green:#22d3a6; --pink:#f472b6; --bad:#ff6b81;
+    --grad: linear-gradient(135deg, var(--blue), var(--violet) 50%, var(--green));
+    --lvl: 0;
+  }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--fg); font:16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif; overflow:hidden; }
+  body::before { content:""; position:fixed; inset:-30%; z-index:-1;
+    background: radial-gradient(40% 35% at 20% 20%, rgba(79,140,255,.28), transparent 70%),
+                radial-gradient(35% 30% at 80% 30%, rgba(139,92,246,.25), transparent 70%),
+                radial-gradient(40% 35% at 50% 90%, rgba(34,211,166,.18), transparent 70%), var(--bg);
+    animation: drift 24s ease-in-out infinite alternate; }
+  @keyframes drift { to { transform: translate(4%, -3%) rotate(6deg) scale(1.05); } }
+  button { font:inherit; color:inherit; }
+  .screen { position:fixed; inset:0; display:flex; flex-direction:column; padding: calc(env(safe-area-inset-top) + 10px) 16px calc(env(safe-area-inset-bottom) + 12px);
+    transition: opacity .3s ease .14s, transform .3s ease .14s, visibility 0s; }
+  .screen[hidden] { display:flex; opacity:0; transform: translateY(16px); pointer-events:none; visibility:hidden;
+    transition: opacity .12s ease, transform .12s ease, visibility 0s .12s; }
+  .top { display:flex; align-items:center; gap:10px; min-height:40px; }
+  .brand { flex:1; font-weight:700; font-size:18px; letter-spacing:.2px; background:var(--grad); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .icon-btn { border:1px solid var(--line); background:var(--glass); border-radius:12px; height:40px; min-width:40px; padding:0 12px; cursor:pointer; backdrop-filter: blur(10px); transition: transform .15s, background .2s; }
+  .icon-btn:active { transform: scale(.94); }
+  .pill { display:inline-flex; align-items:center; gap:6px; font-size:13px; color:var(--mute); }
+  .dot { width:8px; height:8px; border-radius:50%; background:var(--mute); }
+  .dot.live { background:var(--green); box-shadow:0 0 0 0 rgba(34,211,166,.6); animation: ping 1.6s infinite; }
+  .dot.err { background:var(--bad); }
+  @keyframes ping { 70% { box-shadow:0 0 0 8px rgba(34,211,166,0); } 100% { box-shadow:0 0 0 0 rgba(34,211,166,0); } }
 
-  /* direction switch */
-  .dir { display:grid; grid-template-columns:1fr auto 1fr; gap:8px; align-items:stretch; }
-  .dir button.side { border:2px solid var(--line); background:var(--card); color:var(--fg); border-radius:14px; padding:10px; text-align:left; cursor:pointer; }
-  .dir button.side small { display:block; color:var(--mute); font-size:12px; }
-  .dir button.side[aria-pressed="true"] { border-color:var(--accent); }
-  .dir button.side.them[aria-pressed="true"] { border-color:var(--them); }
-  #swap { border:1px solid var(--line); background:var(--card); color:var(--fg); border-radius:12px; padding:0 12px; font-size:20px; cursor:pointer; }
+  /* ----- home ----- */
+  .home-body { flex:1; display:flex; flex-direction:column; justify-content:center; gap:22px; overflow-y:auto; }
+  .orb-wrap { display:grid; place-items:center; padding:10px 0; }
+  .orb { position:relative; width:170px; height:170px; border-radius:50%; border:0; cursor:pointer; background:var(--grad);
+    box-shadow: 0 10px 60px rgba(79,140,255,.45), inset 0 0 30px rgba(255,255,255,.25); animation: breathe 3.2s ease-in-out infinite; transition: transform .2s; }
+  .orb:active { transform: scale(.95); }
+  .orb::before, .orb::after { content:""; position:absolute; inset:-14px; border-radius:50%; border:2px solid rgba(139,92,246,.35); animation: ring 3.2s ease-out infinite; }
+  .orb::after { animation-delay: 1.6s; }
+  @keyframes breathe { 50% { transform: scale(1.04); box-shadow: 0 14px 80px rgba(34,211,166,.45), inset 0 0 30px rgba(255,255,255,.3); } }
+  @keyframes ring { from { transform: scale(.9); opacity:.9; } to { transform: scale(1.35); opacity:0; } }
+  .orb span { position:relative; display:block; font-size:19px; font-weight:700; color:#fff; text-shadow:0 2px 10px rgba(0,0,0,.25); }
+  .orb small { display:block; font-weight:500; font-size:12px; opacity:.9; margin-top:2px; }
+  .orb:disabled { filter: grayscale(.4) brightness(.8); animation:none; }
 
-  /* custom dropdown (no native select) */
-  .menu { position:relative; flex:1; min-width:0; }
-  .menu > button { width:100%; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:9px 12px; border-radius:10px; border:1px solid var(--line); background:var(--card); color:var(--fg); font-size:15px; cursor:pointer; }
-  .menu .chev { transition:transform .15s; color:var(--mute); }
-  .menu.open .chev { transform:rotate(180deg); }
-  .menu ul { display:none; position:absolute; z-index:10; left:0; right:0; top:calc(100% + 4px); margin:0; padding:4px; list-style:none; background:var(--card); border:1px solid var(--line); border-radius:10px; max-height:50vh; overflow-y:auto; box-shadow:0 8px 24px rgba(0,0,0,.3); }
-  .menu.open ul { display:block; }
-  .menu li { padding:9px 10px; border-radius:8px; cursor:pointer; display:flex; justify-content:space-between; }
-  .menu li.active, .menu li:hover { background:color-mix(in srgb, var(--accent) 16%, var(--card)); }
-  .menu li[aria-selected="true"]::after { content:"✓"; color:var(--accent); }
-  .langs { display:flex; gap:8px; }
-  .langs .lab { font-size:12px; color:var(--mute); margin:0 0 4px; }
-  .langs > div { flex:1; min-width:0; }
+  .seg { position:relative; display:grid; grid-template-columns:1fr 1fr; background:var(--glass); border:1px solid var(--line); border-radius:16px; padding:4px; backdrop-filter: blur(10px); }
+  .seg .thumb { position:absolute; top:4px; bottom:4px; left:4px; width:calc(50% - 4px); border-radius:12px; background:var(--grad); transition: transform .35s cubic-bezier(.2,.8,.2,1); opacity:.9; }
+  .seg[data-dir="speak"] .thumb { transform: translateX(100%); background: linear-gradient(135deg, var(--green), var(--blue)); }
+  .seg button { position:relative; border:0; background:none; padding:12px 8px; border-radius:12px; cursor:pointer; text-align:center; font-weight:600; }
+  .seg button small { display:block; font-weight:400; font-size:12px; opacity:.8; }
+  .langs { display:grid; grid-template-columns:1fr auto 1fr; gap:8px; align-items:end; }
+  .lab { font-size:12px; color:var(--mute); margin:0 0 6px 4px; }
+  #swap { height:46px; width:46px; border-radius:50%; border:1px solid var(--line); background:var(--glass); cursor:pointer; font-size:18px; transition: transform .4s cubic-bezier(.2,.8,.2,1); }
+  #swap.spin { transform: rotate(180deg); }
+  .hint { font-size:13px; color:var(--mute); text-align:center; min-height:2.9em; }
+  .err { color:var(--bad); font-size:13px; text-align:center; white-space:pre-wrap; }
+  .card { background:var(--glass); border:1px solid var(--line); border-radius:16px; padding:12px 14px; backdrop-filter: blur(10px); }
+  details.card summary { cursor:pointer; color:var(--mute); font-size:14px; list-style:none; display:flex; justify-content:space-between; }
+  details.card summary::after { content:"▾"; transition: transform .2s; }
+  details.card[open] summary::after { transform: rotate(180deg); }
+  details.card[open] summary { margin-bottom:10px; }
+  .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:10px; }
+  .row .label { width:100%; font-size:12px; color:var(--mute); }
+  .chip { border:1px solid var(--line); background:var(--glass); border-radius:999px; padding:7px 12px; font-size:14px; cursor:pointer; transition: background .2s, border-color .2s; }
+  .chip[aria-pressed="true"] { border-color:transparent; background:var(--grad); color:#fff; }
+  input[type=password], input[type=search] { width:100%; padding:11px 14px; border-radius:12px; border:1px solid var(--line); background:var(--glass); color:var(--fg); font-size:16px; outline:none; }
+  input:focus { border-color: var(--blue); }
 
-  #go { width:100%; padding:16px; font-size:18px; font-weight:600; border:0; border-radius:14px; background:var(--accent); color:#fff; cursor:pointer; }
-  #go.stop { background:var(--bad); }
-  #go:disabled { opacity:.6; }
-  details summary { cursor:pointer; color:var(--mute); font-size:13px; }
-  details[open] summary { margin-bottom:10px; }
-  main { flex:1; overflow-y:auto; padding:12px 16px 40px; }
-  .line { margin:0 0 14px; }
-  .src { color:var(--mute); font-size:14px; }
-  .out { font-size:21px; font-weight:500; }
-  .line.speak .out { color:var(--them); font-size:30px; }
-  #errors { color:var(--bad); font-size:13px; white-space:pre-wrap; }
-  #hint { font-size:13px; color:var(--mute); }
+  /* ----- custom dropdown ----- */
+  .menu { position:relative; }
+  .menu > button { width:100%; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:11px 14px; border-radius:14px; border:1px solid var(--line); background:var(--glass); font-size:15px; cursor:pointer; backdrop-filter: blur(10px); }
+  .menu > button span:first-child { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .menu .chev { transition: transform .2s; color:var(--mute); }
+  .menu.open .chev { transform: rotate(180deg); }
+  .menu ul { position:absolute; z-index:20; left:0; right:0; bottom:calc(100% + 6px); margin:0; padding:6px; list-style:none; background:#161a2e; border:1px solid var(--line); border-radius:14px;
+    max-height:55vh; overflow-y:auto; box-shadow:0 18px 50px rgba(0,0,0,.5); opacity:0; transform: translateY(8px) scale(.98); pointer-events:none; transition: opacity .18s, transform .18s; }
+  .menu.open ul { opacity:1; transform:none; pointer-events:auto; }
+  .menu li { padding:10px 12px; border-radius:10px; cursor:pointer; display:flex; justify-content:space-between; }
+  .menu li.active { background:var(--glass2); }
+  .menu li[aria-selected="true"] { color:#fff; }
+  .menu li[aria-selected="true"]::after { content:"✓"; color:var(--green); }
+
+  /* ----- live ----- */
+  #live .bar { display:flex; align-items:center; gap:8px; }
+  #live .bar .langchip { flex:1; min-width:0; font-size:13px; color:var(--mute); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .stop { border:0; background: linear-gradient(135deg, #ff6b81, #f472b6); color:#fff; border-radius:12px; height:40px; padding:0 16px; font-weight:700; cursor:pointer; }
+  #captions { flex:1; overflow-y:auto; padding:18px 2px 10px; display:flex; flex-direction:column; gap:16px; scroll-behavior:smooth; mask-image: linear-gradient(to bottom, transparent, #000 8%); }
+  .line { animation: rise .45s cubic-bezier(.2,.8,.2,1); opacity:.55; transition: opacity .4s; }
+  .line:last-child, .line:nth-last-child(2) { opacity:1; }
+  @keyframes rise { from { opacity:0; transform: translateY(14px); } }
+  .line .meta { font-size:11px; color:var(--mute); margin-bottom:2px; }
+  .line .src { color:var(--mute); font-size:15px; }
+  .line .out { font-size:20px; font-weight:500; }
+  .line:last-child .out { font-size:27px; font-weight:600; background: linear-gradient(90deg, #fff, #cfe0ff); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .line.speak .out { color:var(--green); }
+  .line.speak:last-child .out { background: linear-gradient(90deg, #6ff2cf, #22d3a6); -webkit-background-clip:text; background-clip:text; color:transparent; font-size:32px; }
+  .waiting { margin:auto; text-align:center; color:var(--mute); }
+  .mini { display:flex; align-items:center; gap:14px; padding-top:8px; }
+  .mini-orb { width:54px; height:54px; border-radius:50%; background:var(--grad); flex:none; transform: scale(calc(1 + var(--lvl) * .35));
+    box-shadow: 0 0 calc(10px + var(--lvl) * 50px) rgba(79,140,255,.7); transition: transform .08s linear, box-shadow .08s linear; }
+  .bars { flex:1; display:flex; align-items:center; gap:3px; height:40px; }
+  .bars i { flex:1; border-radius:3px; background:var(--grad); height:6%; transition: height .1s linear; opacity:.85; }
+  .mini .icon-btn { flex:none; }
+
+  /* ----- history ----- */
+  .list { flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:10px; padding:12px 0; }
+  .item { text-align:left; border:1px solid var(--line); background:var(--glass); border-radius:16px; padding:12px 14px; cursor:pointer; animation: rise .35s ease; }
+  .item .when { font-weight:600; }
+  .item .sub { font-size:12px; color:var(--mute); margin:2px 0 6px; }
+  .item .prev { font-size:14px; color:#cdd3e4; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  mark { background: rgba(244,114,182,.35); color:#fff; border-radius:4px; padding:0 2px; }
+  .empty { margin:auto; color:var(--mute); text-align:center; }
+  .actions { display:grid; grid-template-columns: repeat(4, 1fr); gap:8px; padding-top:10px; }
+  .actions button { border:1px solid var(--line); background:var(--glass); border-radius:12px; padding:10px 4px; cursor:pointer; font-size:13px; }
+  .actions button.danger { color:var(--bad); }
+  .actions button.armed { background: var(--bad); color:#fff; }
+  #transcript .line { opacity:1; animation:none; }
+  #transcript .line .out, #transcript .line:last-child .out { font-size:18px; font-weight:500; background:none; color:var(--fg); }
+  #transcript .line.speak .out { color:var(--green); }
+  .toast { position:fixed; left:50%; bottom:calc(env(safe-area-inset-bottom) + 90px); transform: translate(-50%, 20px); background:#1d2240; border:1px solid var(--line); padding:10px 16px; border-radius:999px; font-size:14px; opacity:0; transition: all .3s; pointer-events:none; z-index:50; }
+  .toast.show { opacity:1; transform: translate(-50%, 0); }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation:none !important; transition:none !important; } }
 </style>
 </head>
 <body>
-<header>
-  <h1>Live Interpreter</h1>
-  <span id="status">Idle</span>
-</header>
 
-<section class="panel">
-  <div class="dir">
-    <button class="side me" id="dir-listen" aria-pressed="true">I listen<small>Others speak, I hear <b data-me></b></small></button>
-    <button id="swap" title="Swap direction" aria-label="Swap direction">⇄</button>
-    <button class="side them" id="dir-speak" aria-pressed="false">I speak<small>They hear <b data-them></b></small></button>
+<!-- HOME -->
+<section class="screen" id="home">
+  <div class="top">
+    <div class="brand">Live Interpreter</div>
+    <span class="pill"><span class="dot" id="home-dot"></span><span id="home-status">Ready</span></span>
+    <button class="icon-btn" id="open-history" aria-label="History">🕘</button>
   </div>
-  <div class="langs">
-    <div><p class="lab">I hear</p><div class="menu" id="menu-me"></div></div>
-    <div><p class="lab">They hear</p><div class="menu" id="menu-them"></div></div>
-  </div>
-  <div id="hint"></div>
-  <button id="go">Start</button>
-  <div id="errors"></div>
-  <details>
-    <summary>Settings</summary>
-    <div class="panel" style="padding:0;border:0">
+  <div class="home-body">
+    <div class="orb-wrap">
+      <button class="orb" id="go"><span>Start<small id="go-sub"></small></span></button>
+    </div>
+    <div class="hint" id="hint"></div>
+    <div class="err" id="errors"></div>
+    <div class="seg" id="seg" data-dir="listen">
+      <div class="thumb"></div>
+      <button id="dir-listen">I listen<small>They speak</small></button>
+      <button id="dir-speak">I speak<small>They listen</small></button>
+    </div>
+    <div class="langs">
+      <div><p class="lab">I hear</p><div class="menu" id="menu-me"></div></div>
+      <button id="swap" aria-label="Swap direction">⇄</button>
+      <div><p class="lab">They hear</p><div class="menu" id="menu-them"></div></div>
+    </div>
+    <details class="card">
+      <summary>Settings</summary>
       <div class="row"><input id="passcode" type="password" placeholder="Passcode" autocomplete="current-password"></div>
       <div class="row" id="mics">
-        <span class="label">Microphone (pick the phone's own mic, not the earbuds)</span>
+        <span class="label">Microphone: pick the phone's own mic, not the earbuds</span>
         <button class="chip" data-mic="" aria-pressed="true">Default</button>
       </div>
       <div class="row" id="noise">
@@ -93,56 +169,140 @@
         <button class="chip" data-noise="far_field" aria-pressed="true">Across the table</button>
         <button class="chip" data-noise="near_field" aria-pressed="false">Close to the phone</button>
       </div>
-    </div>
-  </details>
+    </details>
+  </div>
 </section>
 
-<main id="captions" aria-live="polite"></main>
+<!-- LIVE -->
+<section class="screen" id="live" hidden>
+  <div class="bar">
+    <span class="pill"><span class="dot live" id="live-dot"></span><span id="live-status">Listening</span></span>
+    <span class="langchip" id="live-langs"></span>
+    <button class="stop" id="stop">Stop</button>
+  </div>
+  <div id="captions" aria-live="polite"><div class="waiting" id="waiting">Listening… start talking</div></div>
+  <div class="mini">
+    <div class="mini-orb"></div>
+    <div class="bars" id="bars"></div>
+    <button class="icon-btn" id="live-swap" aria-label="Swap direction">⇄</button>
+  </div>
+</section>
+
+<!-- HISTORY -->
+<section class="screen" id="history" hidden>
+  <div class="top">
+    <button class="icon-btn" id="history-back" aria-label="Back">←</button>
+    <div class="brand">History</div>
+  </div>
+  <div style="padding-top:10px"><input type="search" id="search" placeholder="Search all conversations"></div>
+  <div class="list" id="history-list"></div>
+</section>
+
+<!-- TRANSCRIPT -->
+<section class="screen" id="transcript-screen" hidden>
+  <div class="top">
+    <button class="icon-btn" id="transcript-back" aria-label="Back">←</button>
+    <div style="flex:1;min-width:0"><div class="brand" id="t-title">Conversation</div><div class="pill" id="t-sub"></div></div>
+  </div>
+  <div class="list" id="transcript"></div>
+  <div class="actions">
+    <button id="t-copy">Copy</button>
+    <button id="t-share">Share</button>
+    <button id="t-download">Download</button>
+    <button id="t-delete" class="danger">Delete</button>
+  </div>
+</section>
+
 <audio id="out" autoplay playsinline></audio>
+<div class="toast" id="toast"></div>
 
 <script>
-// The 13 output languages OpenAI lists for gpt-realtime-translate. Input language is detected automatically.
+// The 13 output languages OpenAI lists for gpt-realtime-translate. The speaker's language is detected automatically.
 const LANGS = [
   ["en", "English"], ["ja", "日本語 Japanese"], ["zh", "中文 Chinese"], ["ko", "한국어 Korean"],
   ["hi", "हिन्दी Hindi"], ["es", "Español Spanish"], ["fr", "Français French"], ["de", "Deutsch German"],
   ["it", "Italiano Italian"], ["pt", "Português Portuguese"], ["ru", "Русский Russian"],
   ["id", "Bahasa Indonesia"], ["vi", "Tiếng Việt Vietnamese"],
 ];
-const name = (code) => (LANGS.find(([c]) => c === code) || [code, code])[1];
+const name = (c) => (LANGS.find(([k]) => k === c) || [c, c])[1];
+const short = (c) => name(c).split(" ")[0];
 const $ = (s) => document.querySelector(s);
 const saved = (k, d) => localStorage.getItem("li." + k) || d;
 const save = (k, v) => localStorage.setItem("li." + k, v);
 
 const state = {
-  pc: null, dc: null, stream: null, wakeLock: null, current: null,
+  pc: null, dc: null, stream: null, wakeLock: null, current: null, audioCtx: null, raf: 0,
   mic: saved("mic", ""), noise: saved("noise", "far_field"),
   me: saved("me", "en"), them: saved("them", "ja"), dir: saved("dir", "listen"),
+  convo: null, // the conversation being recorded
 };
 const target = () => (state.dir === "listen" ? state.me : state.them);
 
-/* ---------- custom dropdown ---------- */
+/* ---------------- screens ---------------- */
+const SCREENS = ["home", "live", "history", "transcript-screen"];
+function show(id) { SCREENS.forEach((s) => { $("#" + s).hidden = s !== id; }); }
+function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 1800); }
+
+/* ---------------- storage: conversations live only on this phone ---------------- */
+const Store = {
+  index() { try { return JSON.parse(localStorage.getItem("li.sessions") || "[]"); } catch { return []; } },
+  setIndex(list) { localStorage.setItem("li.sessions", JSON.stringify(list)); },
+  get(id) { try { return JSON.parse(localStorage.getItem("li.s." + id)); } catch { return null; } },
+  put(c) {
+    const lines = c.lines.filter((l) => l.src || l.out);
+    if (!lines.length) return;
+    localStorage.setItem("li.s." + c.id, JSON.stringify({ ...c, lines }));
+    const idx = this.index().filter((x) => x.id !== c.id);
+    const preview = lines.slice(-2).map((l) => l.out || l.src).join(" · ");
+    idx.unshift({ id: c.id, start: c.start, end: c.end || Date.now(), langs: [...new Set(lines.map((l) => l.lang))], n: lines.length, preview });
+    this.setIndex(idx);
+  },
+  remove(id) { localStorage.removeItem("li.s." + id); this.setIndex(this.index().filter((x) => x.id !== id)); },
+};
+let saveTimer = 0;
+function scheduleSave() { clearTimeout(saveTimer); saveTimer = setTimeout(() => state.convo && Store.put(state.convo), 700); }
+
+/* ---------------- formatting ---------------- */
+const fmtTime = (t) => new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+const fmtDay = (t) => new Date(t).toLocaleDateString([], { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+const fmtShort = (t) => new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+function duration(a, b) { const m = Math.max(1, Math.round((b - a) / 60000)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; }
+function asText(c) {
+  const head = `Live Interpreter: ${fmtDay(c.start)}, ${fmtShort(c.start)}–${fmtShort(c.end || Date.now())}`;
+  const body = c.lines.map((l) => `[${fmtTime(l.t)}] ${l.dir === "speak" ? "Me" : "Them"}: ${l.src}\n           → (${short(l.lang)}) ${l.out}`).join("\n\n");
+  return head + "\n\n" + body + "\n";
+}
+function highlight(el, text, q) {
+  el.textContent = "";
+  if (!q) { el.textContent = text; return; }
+  const lower = text.toLowerCase(), ql = q.toLowerCase();
+  let i = 0, j;
+  while ((j = lower.indexOf(ql, i)) !== -1) {
+    el.append(text.slice(i, j));
+    const m = document.createElement("mark"); m.textContent = text.slice(j, j + q.length); el.append(m);
+    i = j + q.length;
+  }
+  el.append(text.slice(i));
+}
+
+/* ---------------- custom dropdown ---------------- */
 function makeMenu(root, value, onPick) {
   root.innerHTML = '<button type="button" aria-haspopup="listbox" aria-expanded="false"><span></span><span class="chev">▾</span></button><ul role="listbox" tabindex="-1"></ul>';
   const btn = root.querySelector("button"), list = root.querySelector("ul");
   let active = 0;
-  for (const [code, label] of LANGS) {
-    const li = document.createElement("li"); li.role = "option"; li.dataset.v = code; li.textContent = label; list.appendChild(li);
-  }
+  for (const [code, label] of LANGS) { const li = document.createElement("li"); li.role = "option"; li.dataset.v = code; li.textContent = label; list.appendChild(li); }
   const items = () => [...list.children];
-  const set = (v) => {
-    value = v; btn.firstChild.textContent = name(v);
-    items().forEach((li) => li.setAttribute("aria-selected", String(li.dataset.v === v)));
-  };
-  const highlight = (i) => { active = (i + items().length) % items().length; items().forEach((li, j) => li.classList.toggle("active", j === active)); items()[active].scrollIntoView({ block: "nearest" }); };
-  const open = () => { root.classList.add("open"); btn.setAttribute("aria-expanded", "true"); highlight(items().findIndex((li) => li.dataset.v === value)); list.focus(); };
+  const set = (v) => { value = v; btn.firstChild.textContent = short(v); items().forEach((li) => li.setAttribute("aria-selected", String(li.dataset.v === v))); };
+  const hl = (i) => { active = (i + items().length) % items().length; items().forEach((li, k) => li.classList.toggle("active", k === active)); items()[active].scrollIntoView({ block: "nearest" }); };
+  const open = () => { document.querySelectorAll(".menu.open").forEach((m) => m !== root && m.classList.remove("open")); root.classList.add("open"); btn.setAttribute("aria-expanded", "true"); hl(items().findIndex((li) => li.dataset.v === value)); list.focus(); };
   const close = () => { root.classList.remove("open"); btn.setAttribute("aria-expanded", "false"); };
   const pick = (v) => { set(v); close(); btn.focus(); onPick(v); };
   btn.addEventListener("click", () => (root.classList.contains("open") ? close() : open()));
   list.addEventListener("click", (e) => { const li = e.target.closest("li"); if (li) pick(li.dataset.v); });
   root.addEventListener("keydown", (e) => {
     if (!root.classList.contains("open")) { if (["ArrowDown", "ArrowUp"].includes(e.key)) { e.preventDefault(); open(); } return; }
-    if (e.key === "ArrowDown") { e.preventDefault(); highlight(active + 1); }
-    else if (e.key === "ArrowUp") { e.preventDefault(); highlight(active - 1); }
+    if (e.key === "ArrowDown") { e.preventDefault(); hl(active + 1); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); hl(active - 1); }
     else if (e.key === "Enter") { e.preventDefault(); pick(items()[active].dataset.v); }
     else if (e.key === "Escape") { e.preventDefault(); close(); btn.focus(); }
   });
@@ -150,156 +310,252 @@ function makeMenu(root, value, onPick) {
   set(value);
 }
 
-/* ---------- UI state ---------- */
-function setStatus(text, cls = "") { const s = $("#status"); s.textContent = text; s.className = cls; }
+/* ---------------- home controls ---------------- */
+function setStatus(text, kind = "") {
+  $("#home-status").textContent = text; $("#home-dot").className = "dot " + kind;
+  $("#live-status").textContent = text; $("#live-dot").className = "dot " + (kind || "live");
+}
 function showError(msg) { $("#errors").textContent = msg; setStatus("Error", "err"); }
 function pressOnly(container, btn) { container.querySelectorAll(".chip").forEach((b) => b.setAttribute("aria-pressed", String(b === btn))); }
 
-function renderDirection() {
-  $("[data-me]").textContent = name(state.me);
-  $("[data-them]").textContent = name(state.them);
-  $("#dir-listen").setAttribute("aria-pressed", String(state.dir === "listen"));
-  $("#dir-speak").setAttribute("aria-pressed", String(state.dir === "speak"));
+function render() {
+  $("#seg").dataset.dir = state.dir;
+  $("#go-sub").textContent = state.dir === "listen" ? `I hear ${short(state.me)}` : `they hear ${short(state.them)}`;
   $("#hint").textContent = state.dir === "listen"
-    ? `Phone near the speaker. You hear ${name(state.me)} in your earbuds.`
-    : `Speak into the phone. The ${name(state.them)} voice plays on whatever is connected (take an earbud out or pause Bluetooth so they can hear it), and the text shows large for them to read.`;
-  $("#go").textContent = state.pc ? "Stop"
-    : state.dir === "listen" ? `Start · I hear ${name(state.me)}` : `Start · they hear ${name(state.them)}`;
+    ? `Lay the phone near whoever is speaking. You hear ${short(state.me)} in your earbuds.`
+    : `Speak into the phone. They hear ${short(state.them)} on whatever is connected (take an earbud out so they can hear), and read it large on screen.`;
+  $("#live-langs").textContent = state.dir === "listen" ? `They speak → you hear ${short(state.me)}` : `You speak → they hear ${short(state.them)}`;
 }
 
 async function changeDirection(dir) {
   if (dir === state.dir) return;
-  state.dir = dir; save("dir", dir); renderDirection();
-  if (state.pc) { stop(); await start(); }
+  state.dir = dir; save("dir", dir); render();
+  $("#swap").classList.toggle("spin");
+  if (state.pc) { disconnect(); await connect(); }
 }
 
-makeMenu($("#menu-me"), state.me, async (v) => { state.me = v; save("me", v); renderDirection(); if (state.pc && state.dir === "listen") { stop(); await start(); } });
-makeMenu($("#menu-them"), state.them, async (v) => { state.them = v; save("them", v); renderDirection(); if (state.pc && state.dir === "speak") { stop(); await start(); } });
-$("#dir-listen").addEventListener("click", () => changeDirection("listen"));
-$("#dir-speak").addEventListener("click", () => changeDirection("speak"));
-$("#swap").addEventListener("click", () => changeDirection(state.dir === "listen" ? "speak" : "listen"));
+makeMenu($("#menu-me"), state.me, async (v) => { state.me = v; save("me", v); render(); });
+makeMenu($("#menu-them"), state.them, async (v) => { state.them = v; save("them", v); render(); });
+$("#dir-listen").onclick = () => changeDirection("listen");
+$("#dir-speak").onclick = () => changeDirection("speak");
+$("#swap").onclick = () => changeDirection(state.dir === "listen" ? "speak" : "listen");
+$("#live-swap").onclick = () => changeDirection(state.dir === "listen" ? "speak" : "listen");
 
 $("#passcode").value = saved("passcode", "");
 pressOnly($("#noise"), $(`[data-noise="${state.noise}"]`));
-$("#noise").addEventListener("click", (e) => {
-  const b = e.target.closest("[data-noise]"); if (!b) return;
-  state.noise = b.dataset.noise; save("noise", state.noise); pressOnly($("#noise"), b);
-});
-$("#mics").addEventListener("click", (e) => {
-  const b = e.target.closest("[data-mic]"); if (!b) return;
-  state.mic = b.dataset.mic; save("mic", state.mic); pressOnly($("#mics"), b);
-});
+$("#noise").addEventListener("click", (e) => { const b = e.target.closest("[data-noise]"); if (!b) return; state.noise = b.dataset.noise; save("noise", state.noise); pressOnly($("#noise"), b); });
+$("#mics").addEventListener("click", (e) => { const b = e.target.closest("[data-mic]"); if (!b) return; state.mic = b.dataset.mic; save("mic", state.mic); pressOnly($("#mics"), b); });
 
 async function listMics() {
   const devices = await navigator.mediaDevices.enumerateDevices();
   const mics = devices.filter((d) => d.kind === "audioinput" && d.deviceId && d.deviceId !== "default");
   const row = $("#mics");
   row.querySelectorAll("[data-mic]:not([data-mic=''])").forEach((b) => b.remove());
-  for (const m of mics) {
-    const b = document.createElement("button");
-    b.className = "chip"; b.dataset.mic = m.deviceId; b.textContent = m.label || "Microphone";
-    row.appendChild(b);
-  }
+  for (const m of mics) { const b = document.createElement("button"); b.className = "chip"; b.dataset.mic = m.deviceId; b.textContent = m.label || "Microphone"; row.appendChild(b); }
   const chosen = row.querySelector(`[data-mic="${CSS.escape(state.mic)}"]`) || row.querySelector("[data-mic='']");
   state.mic = chosen.dataset.mic; pressOnly(row, chosen);
 }
 
-/* ---------- captions ---------- */
+/* ---------------- live captions ---------------- */
+const BAR_COUNT = 28;
+for (let i = 0; i < BAR_COUNT; i++) $("#bars").appendChild(document.createElement("i"));
+
 function newLine() {
+  $("#waiting")?.remove();
+  const rec = { t: Date.now(), dir: state.dir, lang: target(), src: "", out: "" };
+  state.convo?.lines.push(rec);
   const p = document.createElement("div"); p.className = "line" + (state.dir === "speak" ? " speak" : "");
-  p.innerHTML = '<div class="src"></div><div class="out"></div>';
+  p.innerHTML = '<div class="meta"></div><div class="src"></div><div class="out"></div>';
+  p.querySelector(".meta").textContent = fmtTime(rec.t);
+  p._rec = rec;
   $("#captions").appendChild(p); state.current = p; return p;
 }
 function appendText(cls, text) {
   const line = state.current || newLine();
-  line.querySelector("." + cls).textContent += text;
-  const main = $("#captions"); main.scrollTop = main.scrollHeight;
+  line._rec[cls] += text;
+  line.querySelector("." + cls).textContent = line._rec[cls];
+  const c = $("#captions"); c.scrollTop = c.scrollHeight;
+  scheduleSave();
 }
 function onEvent(ev) {
   let msg; try { msg = JSON.parse(ev.data); } catch { return; }
   switch (msg.type) {
     case "session.input_transcript.delta":
-      if (state.current && state.current.querySelector(".out").textContent) newLine();
+      if (!state.current || state.current._rec.out) newLine();
       appendText("src", msg.delta || ""); setStatus("Hearing…", "live"); break;
     case "session.output_transcript.delta":
       appendText("out", msg.delta || ""); setStatus("Translating", "live"); break;
-    case "error":
-      showError(JSON.stringify(msg.error || msg)); break;
-    default:
-      if (String(msg.type).includes("error")) showError(JSON.stringify(msg));
+    case "error": showError(JSON.stringify(msg.error || msg)); break;
+    default: if (String(msg.type).includes("error")) showError(JSON.stringify(msg));
   }
 }
 
-/* ---------- session ---------- */
+function startMeter(stream) {
+  try {
+    state.audioCtx = new AudioContext();
+    const src = state.audioCtx.createMediaStreamSource(stream);
+    const an = state.audioCtx.createAnalyser(); an.fftSize = 256; src.connect(an);
+    const data = new Uint8Array(an.frequencyBinCount);
+    const bars = [...$("#bars").children];
+    const tick = () => {
+      an.getByteFrequencyData(data);
+      let sum = 0; for (const v of data) sum += v;
+      document.documentElement.style.setProperty("--lvl", Math.min(1, sum / data.length / 90).toFixed(3));
+      bars.forEach((b, i) => { const v = data[Math.floor((i / bars.length) * data.length * 0.7)] / 255; b.style.height = Math.max(6, v * 100) + "%"; });
+      state.raf = requestAnimationFrame(tick);
+    };
+    tick();
+  } catch {}
+}
+function stopMeter() { cancelAnimationFrame(state.raf); state.audioCtx?.close(); state.audioCtx = null; document.documentElement.style.setProperty("--lvl", 0); }
+
+/* ---------------- session ---------------- */
+async function connect() {
+  const passcode = $("#passcode").value.trim();
+  const audio = { echoCancellation: false, noiseSuppression: false, autoGainControl: true };
+  if (state.mic) audio.deviceId = { exact: state.mic };
+  state.stream = await navigator.mediaDevices.getUserMedia({ audio });
+  listMics().catch(() => {});
+
+  const r = await fetch("/api/session", {
+    method: "POST", headers: { "content-type": "application/json", "x-passcode": passcode },
+    body: JSON.stringify({ language: target(), noiseReduction: state.noise }),
+  });
+  const s = await r.json();
+  if (!r.ok) throw new Error(s.error || `Session failed (${r.status})`);
+
+  const pc = new RTCPeerConnection(); state.pc = pc;
+  pc.ontrack = (e) => { $("#out").srcObject = e.streams[0]; };
+  pc.onconnectionstatechange = () => { if (["failed", "disconnected"].includes(pc.connectionState)) setStatus("Connection lost, tap Stop and start again", "err"); };
+  state.stream.getTracks().forEach((t) => pc.addTrack(t, state.stream));
+  state.dc = pc.createDataChannel("oai-events"); state.dc.onmessage = onEvent;
+  const offer = await pc.createOffer(); await pc.setLocalDescription(offer);
+  const sdp = await fetch("https://api.openai.com/v1/realtime/translations/calls", {
+    method: "POST", headers: { authorization: `Bearer ${s.value}`, "content-type": "application/sdp" }, body: offer.sdp,
+  });
+  const answer = await sdp.text();
+  if (!sdp.ok) throw new Error(`OpenAI ${sdp.status}: ${answer.slice(0, 300)}`);
+  await pc.setRemoteDescription({ type: "answer", sdp: answer });
+  startMeter(state.stream);
+  state.current = null;
+  setStatus(state.dir === "listen" ? "Listening" : "Speaking", "live");
+}
+
+function disconnect() {
+  state.dc?.close(); state.pc?.close();
+  state.stream?.getTracks().forEach((t) => t.stop());
+  stopMeter();
+  Object.assign(state, { pc: null, dc: null, stream: null });
+  $("#out").srcObject = null;
+}
+
 async function start() {
   $("#errors").textContent = "";
-  const passcode = $("#passcode").value.trim();
-  if (!passcode) { $("details").open = true; showError("Enter the passcode in Settings."); return; }
-  save("passcode", passcode);
+  if (!$("#passcode").value.trim()) { $("details.card").open = true; showError("Enter the passcode in Settings."); return; }
+  save("passcode", $("#passcode").value.trim());
   $("#go").disabled = true; setStatus("Connecting…");
+  state.convo = { id: String(Date.now()), start: Date.now(), end: 0, lines: [] };
+  $("#captions").innerHTML = '<div class="waiting" id="waiting">Listening… start talking</div>';
+  render();
   try {
-    const audio = { echoCancellation: false, noiseSuppression: false, autoGainControl: true };
-    if (state.mic) audio.deviceId = { exact: state.mic };
-    state.stream = await navigator.mediaDevices.getUserMedia({ audio });
-    await listMics();
-
-    const r = await fetch("/api/session", {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-passcode": passcode },
-      body: JSON.stringify({ language: target(), noiseReduction: state.noise }),
-    });
-    const s = await r.json();
-    if (!r.ok) throw new Error(s.error || `Session failed (${r.status})`);
-
-    const pc = new RTCPeerConnection(); state.pc = pc;
-    pc.ontrack = (e) => { $("#out").srcObject = e.streams[0]; };
-    pc.onconnectionstatechange = () => {
-      if (["failed", "disconnected"].includes(pc.connectionState)) showError("Connection " + pc.connectionState + ". Press Stop, then Start.");
-    };
-    state.stream.getTracks().forEach((t) => pc.addTrack(t, state.stream));
-    state.dc = pc.createDataChannel("oai-events");
-    state.dc.onmessage = onEvent;
-
-    const offer = await pc.createOffer();
-    await pc.setLocalDescription(offer);
-    const sdp = await fetch("https://api.openai.com/v1/realtime/translations/calls", {
-      method: "POST",
-      headers: { authorization: `Bearer ${s.value}`, "content-type": "application/sdp" },
-      body: offer.sdp,
-    });
-    const answer = await sdp.text();
-    if (!sdp.ok) throw new Error(`OpenAI ${sdp.status}: ${answer.slice(0, 300)}`);
-    await pc.setRemoteDescription({ type: "answer", sdp: answer });
-
+    await connect();
     try { state.wakeLock = await navigator.wakeLock?.request("screen"); } catch {}
-    newLine();
-    setStatus(state.dir === "listen" ? "Listening" : "Speaking", "live");
-    $("#go").classList.add("stop");
+    show("live");
   } catch (err) {
-    stop(); showError(err.message || String(err));
-  } finally {
-    $("#go").disabled = false; renderDirection();
-  }
+    disconnect(); state.convo = null; showError(err.message || String(err));
+  } finally { $("#go").disabled = false; }
 }
 
 function stop() {
-  state.dc?.close(); state.pc?.close();
-  state.stream?.getTracks().forEach((t) => t.stop());
-  state.wakeLock?.release?.();
-  Object.assign(state, { pc: null, dc: null, stream: null, wakeLock: null, current: null });
-  $("#out").srcObject = null;
-  $("#go").classList.remove("stop");
-  if ($("#status").className !== "err") setStatus("Idle");
-  renderDirection();
+  disconnect();
+  state.wakeLock?.release?.(); state.wakeLock = null;
+  const c = state.convo; state.convo = null;
+  setStatus("Ready");
+  if (c) { c.end = Date.now(); Store.put(c); }
+  if (c && c.lines.some((l) => l.src || l.out)) openTranscript(c.id); else show("home");
 }
 
-$("#go").addEventListener("click", () => (state.pc ? stop() : start()));
+$("#go").onclick = start;
+$("#stop").onclick = stop;
 document.addEventListener("visibilitychange", async () => {
   if (document.visibilityState === "visible" && state.pc && (!state.wakeLock || state.wakeLock.released)) {
     try { state.wakeLock = await navigator.wakeLock?.request("screen"); } catch {}
   }
+  if (document.visibilityState === "hidden" && state.convo) Store.put(state.convo);
 });
-renderDirection();
+
+/* ---------------- history + transcript ---------------- */
+let openId = null;
+function renderHistory() {
+  const q = $("#search").value.trim();
+  const list = $("#history-list"); list.textContent = "";
+  let idx = Store.index();
+  const hits = {};
+  if (q) {
+    const ql = q.toLowerCase();
+    idx = idx.filter((x) => {
+      const c = Store.get(x.id); if (!c) return false;
+      const line = c.lines.find((l) => (l.src + " " + l.out).toLowerCase().includes(ql));
+      if (line) hits[x.id] = (line.src + " → " + line.out);
+      return !!line;
+    });
+  }
+  if (!idx.length) { const e = document.createElement("div"); e.className = "empty"; e.textContent = q ? "No conversation mentions that." : "No conversations yet. They appear here after you tap Stop."; list.append(e); return; }
+  for (const x of idx) {
+    const b = document.createElement("button"); b.className = "item";
+    b.innerHTML = '<div class="when"></div><div class="sub"></div><div class="prev"></div>';
+    b.querySelector(".when").textContent = `${fmtDay(x.start)} · ${fmtShort(x.start)}`;
+    b.querySelector(".sub").textContent = `${duration(x.start, x.end)} · ${x.n} lines · ${x.langs.map(short).join(", ")}`;
+    highlight(b.querySelector(".prev"), hits[x.id] || x.preview, q);
+    b.onclick = () => openTranscript(x.id, q);
+    list.append(b);
+  }
+}
+function openTranscript(id, q = "") {
+  const c = Store.get(id); if (!c) { show("home"); return; }
+  openId = id;
+  $("#t-title").textContent = `${fmtDay(c.start)}`;
+  $("#t-sub").textContent = `${fmtShort(c.start)}–${fmtShort(c.end)} · ${duration(c.start, c.end)} · ${c.lines.length} lines`;
+  const box = $("#transcript"); box.textContent = "";
+  let first = null;
+  for (const l of c.lines) {
+    const p = document.createElement("div"); p.className = "line" + (l.dir === "speak" ? " speak" : "");
+    p.innerHTML = '<div class="meta"></div><div class="src"></div><div class="out"></div>';
+    p.querySelector(".meta").textContent = `${fmtTime(l.t)} · ${l.dir === "speak" ? "Me" : "Them"} → ${short(l.lang)}`;
+    highlight(p.querySelector(".src"), l.src, q); highlight(p.querySelector(".out"), l.out, q);
+    if (q && !first && (l.src + l.out).toLowerCase().includes(q.toLowerCase())) first = p;
+    box.append(p);
+  }
+  $("#t-delete").classList.remove("armed"); $("#t-delete").textContent = "Delete";
+  show("transcript-screen");
+  requestAnimationFrame(() => (first ? first.scrollIntoView({ block: "center" }) : (box.scrollTop = 0)));
+}
+$("#open-history").onclick = () => { $("#search").value = ""; renderHistory(); show("history"); };
+$("#history-back").onclick = () => show("home");
+$("#transcript-back").onclick = () => { renderHistory(); show("history"); };
+$("#search").addEventListener("input", renderHistory);
+
+$("#t-copy").onclick = async () => { try { await navigator.clipboard.writeText(asText(Store.get(openId))); toast("Copied"); } catch { toast("Copy not allowed here"); } };
+$("#t-share").onclick = async () => {
+  const c = Store.get(openId); const text = asText(c);
+  if (navigator.share) { try { await navigator.share({ title: "Live Interpreter transcript", text }); } catch {} }
+  else { await navigator.clipboard?.writeText(text); toast("Sharing not available, copied instead"); }
+};
+$("#t-download").onclick = () => {
+  const c = Store.get(openId);
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([asText(c)], { type: "text/plain;charset=utf-8" }));
+  const d = new Date(c.start), pad = (n) => String(n).padStart(2, "0");
+  a.download = `interpreter-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.txt`;
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+};
+$("#t-delete").onclick = () => {
+  const b = $("#t-delete");
+  if (!b.classList.contains("armed")) { b.classList.add("armed"); b.textContent = "Tap again"; setTimeout(() => { b.classList.remove("armed"); b.textContent = "Delete"; }, 3000); return; }
+  Store.remove(openId); toast("Deleted"); renderHistory(); show("history");
+};
+
+render();
 listMics().catch(() => {});
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 </script>
