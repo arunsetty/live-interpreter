@@ -134,17 +134,86 @@
   #transcript .line.s-out .txt { font-size:18px; }
   .toast { position:fixed; left:50%; bottom:calc(env(safe-area-inset-bottom) + 90px); transform: translate(-50%, 20px); background:#1d2240; border:1px solid var(--line); padding:10px 16px; border-radius:999px; font-size:14px; opacity:0; transition: all .3s; pointer-events:none; z-index:50; }
   .toast.show { opacity:1; transform: translate(-50%, 0); }
+  /* ----- lock screen ----- */
+  #lock { justify-content:center; align-items:center; text-align:center; gap:22px; }
+  #lock.leaving { opacity:0; transform: scale(1.08); transition: opacity .5s ease .25s, transform .6s ease .2s; }
+  .lock { position:relative; width:150px; height:170px; display:grid; place-items:center; animation: bob 4s ease-in-out infinite; }
+  .lock::before { content:""; position:absolute; inset:10px -10px -6px; border-radius:50%; background: radial-gradient(circle, rgba(139,92,246,.45), transparent 65%); filter: blur(18px); animation: glow 3.2s ease-in-out infinite; }
+  .lock svg { position:relative; overflow:visible; filter: drop-shadow(0 12px 30px rgba(79,140,255,.45)); }
+  .lock .shackle { transform-box: view-box; transform-origin: 88px 60px; transition: transform .55s cubic-bezier(.3,1.7,.5,1); }
+  .lock .keyhole { transform-box: fill-box; transform-origin: center; }
+  .lock.open .shackle { transform: translateY(-16px) rotate(28deg); }
+  .lock.open { animation: none; transform: scale(1.06); transition: transform .4s; }
+  .lock.open::before { background: radial-gradient(circle, rgba(34,211,166,.6), transparent 65%); }
+  .lock.shake { animation: shake .5s cubic-bezier(.36,.07,.19,.97); }
+  .lock.shake .keyhole { fill: var(--bad); }
+  .lock.busy .keyhole { animation: blink .8s ease-in-out infinite; }
+  @keyframes bob { 50% { transform: translateY(-8px); } }
+  @keyframes glow { 50% { opacity:.55; transform: scale(1.08); } }
+  @keyframes shake { 10%,90% { transform: translateX(-2px); } 20%,80% { transform: translateX(5px); } 30%,50%,70% { transform: translateX(-10px) rotate(-4deg); } 40%,60% { transform: translateX(10px) rotate(4deg); } }
+  @keyframes blink { 50% { opacity:.3; } }
+  .lock-title { font-size:26px; font-weight:800; background:var(--grad); -webkit-background-clip:text; background-clip:text; color:transparent; margin:0; }
+  .lock-sub { color:var(--mute); font-size:14px; margin:-12px 0 0; }
+  .lock-form { width:min(340px, 100%); display:flex; flex-direction:column; gap:12px; }
+  .lock-form input { text-align:center; font-size:20px; letter-spacing:6px; padding:14px; border-radius:16px; transition: border-color .2s, box-shadow .2s; }
+  .lock-form input:focus { box-shadow: 0 0 0 4px rgba(79,140,255,.2); }
+  .lock-form input.bad { border-color: var(--bad); box-shadow: 0 0 0 4px rgba(255,107,129,.2); }
+  .primary { border:0; border-radius:16px; padding:14px; font-weight:700; font-size:16px; color:#fff; background:var(--grad); background-size:200% 200%; cursor:pointer; animation: sheen 6s ease infinite; transition: transform .15s, filter .2s; }
+  .primary:active { transform: scale(.97); }
+  .primary:disabled { filter: grayscale(.5) brightness(.8); }
+  @keyframes sheen { 50% { background-position: 100% 100%; } }
+  .lock-msg { min-height:1.4em; font-size:14px; color:var(--bad); transition: opacity .2s; }
+  .lock-msg.ok { color: var(--green); }
+  /* staggered entrance of the home screen */
+  #home:not([hidden]) .home-body > * { animation: rise .55s cubic-bezier(.2,.8,.2,1) both; }
+  #home:not([hidden]) .home-body > *:nth-child(2) { animation-delay: .06s; }
+  #home:not([hidden]) .home-body > *:nth-child(3) { animation-delay: .1s; }
+  #home:not([hidden]) .home-body > *:nth-child(4) { animation-delay: .14s; }
+  #home:not([hidden]) .home-body > *:nth-child(5) { animation-delay: .18s; }
+  #home:not([hidden]) .home-body > *:nth-child(6) { animation-delay: .22s; }
+  /* speaker names */
+  .who { cursor:pointer; color:#c9b8ff; border-bottom:1px dashed rgba(201,184,255,.5); }
+  .who:hover { color:#fff; }
+  .sheet { position:fixed; inset:0; z-index:60; display:flex; align-items:flex-end; justify-content:center; background: rgba(5,7,14,.55); backdrop-filter: blur(6px); transition: opacity .2s; }
+  .sheet[hidden] { display:flex; opacity:0; pointer-events:none; }
+  .sheet-card { width:min(460px, 100%); margin:12px; padding:18px; border-radius:22px; background:#161a2e; border:1px solid var(--line); display:flex; flex-direction:column; gap:12px; transform: translateY(0); transition: transform .3s cubic-bezier(.2,.8,.2,1); }
+  .sheet[hidden] .sheet-card { transform: translateY(40px); }
+  .sheet-card h3 { margin:0; font-size:17px; }
+  .sheet-card p { margin:0; font-size:13px; color:var(--mute); }
+  .sheet-actions { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .sheet-actions button:not(.primary) { border:1px solid var(--line); background:var(--glass); border-radius:16px; padding:14px; cursor:pointer; }
+  input[type=text] { width:100%; padding:12px 14px; border-radius:12px; border:1px solid var(--line); background:var(--glass); color:var(--fg); font-size:16px; outline:none; }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation:none !important; transition:none !important; } }
 </style>
 </head>
 <body>
 
+<!-- LOCK -->
+<section class="screen" id="lock">
+  <div class="lock" id="lock-icon" aria-hidden="true">
+    <svg viewBox="0 0 120 140" width="120" height="140">
+      <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4f8cff"/><stop offset=".5" stop-color="#8b5cf6"/><stop offset="1" stop-color="#22d3a6"/></linearGradient></defs>
+      <path class="shackle" d="M32 64 V44 a28 28 0 0 1 56 0 V64" fill="none" stroke="url(#lg)" stroke-width="12" stroke-linecap="round"/>
+      <rect x="12" y="58" width="96" height="76" rx="20" fill="url(#lg)"/>
+      <g class="keyhole" fill="#0b0d14"><circle cx="60" cy="90" r="10"/><rect x="55.5" y="94" width="9" height="20" rx="4.5"/></g>
+    </svg>
+  </div>
+  <h1 class="lock-title">Live Interpreter</h1>
+  <p class="lock-sub" id="lock-sub">Enter your passcode to start</p>
+  <form class="lock-form" id="lock-form" autocomplete="on">
+    <input type="password" id="lock-input" placeholder="Passcode" autocomplete="current-password" aria-label="Passcode">
+    <button class="primary" id="lock-btn" type="submit">Unlock</button>
+    <div class="lock-msg" id="lock-msg" role="status"></div>
+  </form>
+</section>
+
 <!-- HOME -->
-<section class="screen" id="home">
+<section class="screen" id="home" hidden>
   <div class="top">
     <div class="brand">Live Interpreter</div>
     <span class="pill"><span class="dot" id="home-dot"></span><span id="home-status">Ready</span></span>
     <button class="icon-btn" id="open-history" aria-label="History">🕘</button>
+    <button class="icon-btn" id="lock-now" aria-label="Lock">🔒</button>
   </div>
   <div class="home-body">
     <div class="orb-wrap">
@@ -164,7 +233,11 @@
     </div>
     <details class="card">
       <summary>Settings</summary>
-      <div class="row"><input id="passcode" type="password" placeholder="Passcode" autocomplete="current-password"></div>
+      <div class="row" id="labels">
+        <span class="label">Show who is speaking (Speaker 1, 2… tap a name to rename)</span>
+        <button class="chip" data-labels="on" aria-pressed="false">On</button>
+        <button class="chip" data-labels="off" aria-pressed="false">Off</button>
+      </div>
       <div class="row" id="mics">
         <span class="label">Microphone: pick the phone's own mic, not the earbuds</span>
         <button class="chip" data-mic="" aria-pressed="true">Default</button>
@@ -227,6 +300,15 @@
   </div>
 </section>
 
+<div class="sheet" id="name-sheet" hidden>
+  <form class="sheet-card" id="name-form">
+    <h3 id="name-title">Name this speaker</h3>
+    <p>Shown on every line from this speaker in this conversation.</p>
+    <input type="text" id="name-input" maxlength="40" placeholder="e.g. Terai-san" autocomplete="off">
+    <div class="sheet-actions"><button type="button" id="name-cancel">Cancel</button><button class="primary" type="submit">Save</button></div>
+  </form>
+</div>
+
 <audio id="out" autoplay playsinline></audio>
 <div class="toast" id="toast"></div>
 
@@ -246,6 +328,7 @@ const save = (k, v) => localStorage.setItem("li." + k, v);
 
 const state = {
   pc: null, dc: null, stream: null, wakeLock: null, current: null, audioCtx: null, raf: 0,
+  labels: saved("labels", "on"), ws: null, sx: null, passcode: saved("passcode", ""),
   mic: saved("mic", ""), noise: saved("noise", "far_field"), boost: saved("boost", "off"), sendStream: null,
   me: saved("me", "en"), them: saved("them", "ja"), dir: saved("dir", "listen"),
   convo: null, // the conversation being recorded
@@ -254,7 +337,7 @@ const state = {
 const target = () => (state.dir === "listen" ? state.me : state.them);
 
 /* ---------------- screens ---------------- */
-const SCREENS = ["home", "live", "history", "transcript-screen"];
+const SCREENS = ["lock", "home", "live", "history", "transcript-screen"];
 function show(id) { SCREENS.forEach((s) => { $("#" + s).hidden = s !== id; }); }
 function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 1800); }
 
@@ -314,8 +397,8 @@ function duration(a, b) { const m = Math.max(1, Math.round((b - a) / 60000)); re
 function asText(c) {
   const head = `Live Interpreter: ${fmtDay(c.start)}, ${fmtShort(c.start)}–${fmtShort(c.end || Date.now())}`;
   const body = c.segs.map((s) => s.kind === "src"
-    ? `\n[${fmtTime(s.t)}] ${s.dir === "speak" ? "Me" : "Them"}: ${s.text.trim()}`
-    : `[${fmtTime(s.t)}]   → ${short(s.lang)}: ${s.text.trim()}`).join("\n");
+    ? `\n[${fmtTime(s.t)}] ${who(s, c.names)}: ${s.text.trim()}`
+    : `[${fmtTime(s.t)}]   → ${short(s.lang)}${s.speaker ? ` (${who(s, c.names)})` : ""}: ${s.text.trim()}`).join("\n");
   return head + "\n" + body + "\n";
 }
 function highlight(el, text, q) {
@@ -387,9 +470,10 @@ $("#dir-speak").onclick = () => changeDirection("speak");
 $("#swap").onclick = () => changeDirection(state.dir === "listen" ? "speak" : "listen");
 $("#live-swap").onclick = () => changeDirection(state.dir === "listen" ? "speak" : "listen");
 
-$("#passcode").value = saved("passcode", "");
 pressOnly($("#noise"), $(`[data-noise="${state.noise}"]`));
 pressOnly($("#boost"), $(`[data-boost="${state.boost}"]`));
+pressOnly($("#labels"), $(`[data-labels="${state.labels}"]`));
+$("#labels").addEventListener("click", (e) => { const b = e.target.closest("[data-labels]"); if (!b) return; state.labels = b.dataset.labels; save("labels", state.labels); pressOnly($("#labels"), b); });
 $("#boost").addEventListener("click", (e) => { const b = e.target.closest("[data-boost]"); if (!b) return; state.boost = b.dataset.boost; save("boost", state.boost); pressOnly($("#boost"), b); });
 $("#noise").addEventListener("click", (e) => { const b = e.target.closest("[data-noise]"); if (!b) return; state.noise = b.dataset.noise; save("noise", state.noise); pressOnly($("#noise"), b); });
 $("#mics").addEventListener("click", (e) => { const b = e.target.closest("[data-mic]"); if (!b) return; state.mic = b.dataset.mic; save("mic", state.mic); pressOnly($("#mics"), b); });
@@ -415,6 +499,7 @@ const GAP_MS = 2500;
 // A translation with no original speech heard around it is how every invented translation looked in testing.
 const UNCLEAR_MS = 5000;
 
+const who = (s, names) => (s.speaker ? names?.[s.speaker] || `Speaker ${s.speaker}` : s.dir === "speak" ? "Me" : "Them");
 function segEl(s, live) {
   const p = document.createElement("div");
   p.className = `line s-${s.kind}` + (s.dir === "speak" ? " speak" : "");
@@ -424,13 +509,20 @@ function segEl(s, live) {
 }
 function setMeta(p, s, live) {
   p.classList.toggle("unclear", !!s.unclear);
-  p.querySelector(".meta").textContent = s.kind === "src"
-    ? `${fmtTime(s.t)} · ${s.dir === "speak" ? "Me" : "Them"}`
-    : `${live ? "" : fmtTime(s.t) + " · "}→ ${short(s.lang)}` + (s.unclear ? " · ⚠ unclear audio, may be wrong" : "");
+  const names = (live ? state.convo : openConvo)?.names;
+  const m = p.querySelector(".meta"); m.textContent = "";
+  const name = () => { const w = document.createElement("span"); w.className = "who"; w.dataset.sp = s.speaker; w.textContent = who(s, names); return w; };
+  if (s.kind === "src") { m.append(`${fmtTime(s.t)} · `); s.speaker ? m.append(name()) : m.append(who(s)); }
+  else {
+    if (!live) m.append(fmtTime(s.t) + " · ");
+    if (s.speaker) m.append(name(), " · ");
+    m.append(`→ ${short(s.lang)}` + (s.unclear ? " · ⚠ unclear audio, may be wrong" : ""));
+  }
 }
-function openSeg(kind) {
+function openSeg(kind, o = {}) {
   $("#waiting")?.remove();
-  const s = { t: Date.now(), kind, dir: state.dir, lang: kind === "out" ? target() : "", text: "" };
+  const s = { t: Date.now(), kind, dir: state.dir, lang: o.lang ?? (kind === "out" ? target() : ""), text: "" };
+  if (o.speaker) s.speaker = o.speaker;
   if (kind === "out") s.unclear = Date.now() - state.last.src > UNCLEAR_MS;
   state.convo?.segs.push(s);
   const p = segEl(s, true); p._seg = s;
@@ -440,14 +532,15 @@ function openSeg(kind) {
   all.forEach((e, i) => e.classList.toggle("recent", i >= all.length - 4));
   state.open[kind] = p; return p;
 }
-function addDelta(kind, delta) {
+function addDelta(kind, delta, o = {}) {
   if (!delta) return;
   const now = Date.now();
   let p = state.open[kind];
   const text = p?._seg.text || "";
   const finished = SENTENCE_END.test(text) && (kind === "src" || /^\s/.test(delta));
-  if (!p || finished || now - state.last[kind] > GAP_MS) p = openSeg(kind);
-  p._seg.text += delta;
+  const otherVoice = o.speaker && p && p._seg.speaker !== o.speaker;
+  if (!p || finished || otherVoice || now - state.last[kind] > GAP_MS) p = openSeg(kind, o);
+  p._seg.text += delta; p._seg.tl = now;
   p.querySelector(".txt").textContent = p._seg.text.trim();
   state.last[kind] = now;
   if (kind === "src") {
@@ -463,8 +556,8 @@ function onEvent(ev) {
   state.counts[msg.type] = (state.counts[msg.type] || 0) + 1;
   if (state.counts[msg.type] === 1) diag("first " + msg.type);
   switch (msg.type) {
-    case "session.input_transcript.delta": addDelta("src", msg.delta); setStatus("Hearing…", "live"); break;
-    case "session.output_transcript.delta": addDelta("out", msg.delta); setStatus("Translating", "live"); break;
+    case "session.input_transcript.delta": addDelta("src", msg.delta); labelRecent(); setStatus("Hearing…", "live"); break;
+    case "session.output_transcript.delta": addDelta("out", msg.delta); labelRecent(); setStatus("Translating", "live"); break;
     case "error": showError(JSON.stringify(msg.error || msg)); break;
     default: if (String(msg.type).includes("error")) showError(JSON.stringify(msg));
   }
@@ -476,7 +569,8 @@ const diagLines = [];
 function diag(text) { diagLines.push(`${new Date().toLocaleTimeString([], { hour12: false })}  ${text}`); if (diagLines.length > 40) diagLines.shift(); renderDiag(); }
 function renderDiag() {
   const c = state.counts;
-  const summary = `Japanese pieces: ${c["session.input_transcript.delta"] || 0}   Translated pieces: ${c["session.output_transcript.delta"] || 0}   Audio out: ${c["output_audio_buffer.started"] ? "yes" : "not yet"}`;
+  let summary = `Heard ${c["session.input_transcript.delta"] || 0}   Translated ${c["session.output_transcript.delta"] || 0}   Audio out ${c["output_audio_buffer.started"] ? "yes" : "not yet"}`;
+  if (state.sx) summary += `\nSpeaker labels: ${state.sx.speakers.size} speakers, ${c["sx.words"] || 0} words`;
   $("#diag").textContent = summary + "\n\n" + diagLines.join("\n");
 }
 $("#diag-btn").onclick = () => $("#diag").classList.toggle("open");
@@ -516,9 +610,131 @@ function startMeter() {
 }
 function stopMeter() { cancelAnimationFrame(state.raf); state.audioCtx?.close(); state.audioCtx = null; state.meterSource = null; document.documentElement.style.setProperty("--lvl", 0); }
 
+/* ---------------- Soniox: who is speaking ----------------
+   The words and the voice come from OpenAI. Soniox hears the same mic and says which speaker said
+   each word and when (start_ms from when audio started). Each caption line takes the speaker who
+   said most of the words in the stretch of audio that line came from. OpenAI's text arrives a little
+   later than the audio, so that stretch runs from LEAD_MS before the line began to TAIL_MS before its
+   last piece. Lines from the last 20 s are re-checked as Soniox settles its labels. */
+const SONIOX_WS = "wss://stt-rt.soniox.com/transcribe-websocket";
+const LEAD_MS = 2500, TAIL_MS = 300;
+const PCM_WORKLET = `class P extends AudioWorkletProcessor {
+  constructor() { super(); this.step = sampleRate / 16000; this.pos = 0; this.buf = new Int16Array(1600); this.n = 0; }
+  process(inputs) {
+    const ch = inputs[0] && inputs[0][0]; if (!ch) return true;
+    while (this.pos < ch.length) {
+      const i = Math.floor(this.pos), f = this.pos - i, a = ch[i], b = i + 1 < ch.length ? ch[i + 1] : a;
+      const v = Math.max(-1, Math.min(1, a + (b - a) * f));
+      this.buf[this.n++] = v < 0 ? v * 32768 : v * 32767;
+      if (this.n === this.buf.length) { this.port.postMessage(this.buf.buffer, [this.buf.buffer]); this.buf = new Int16Array(1600); this.n = 0; }
+      this.pos += this.step;
+    }
+    this.pos -= ch.length; return true;
+  }
+}
+registerProcessor("pcm16k", P);`;
+
+async function connectSoniox() {
+  const r = await fetch("/api/soniox-key", { method: "POST", headers: { "x-passcode": state.passcode } });
+  const j = await r.json().catch(() => ({}));
+  diag(r.ok ? "speaker labels key OK" : "speaker labels key failed " + r.status);
+  if (!r.ok) throw new Error(j.error || `Speaker labels failed (${r.status})`);
+  const ws = new WebSocket(SONIOX_WS, ["soniox-api-key", j.key]);
+  state.ws = ws; state.sx = { words: new Map(), speakers: new Set(), t0: 0, done: null };
+  await new Promise((ok, fail) => { ws.onopen = ok; ws.onerror = () => fail(new Error("Could not reach the speaker label service.")); });
+  ws.send(JSON.stringify({
+    model: "stt-rt-v6", audio_format: "pcm_s16le", sample_rate: 16000, num_channels: 1,
+    language_hints: [...new Set([state.them, state.me])], enable_speaker_diarization: true,
+  }));
+  ws.onmessage = onSoniox;
+  ws.onclose = (e) => { diag("speaker labels closed " + e.code); state.sx?.done?.(); };
+  const ctx = state.audioCtx;
+  const url = URL.createObjectURL(new Blob([PCM_WORKLET], { type: "text/javascript" }));
+  await ctx.audioWorklet.addModule(url); URL.revokeObjectURL(url);
+  const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 7000;
+  const node = new AudioWorkletNode(ctx, "pcm16k");
+  const mute = ctx.createGain(); mute.gain.value = 0;
+  state.meterSource.connect(lp); lp.connect(node); node.connect(mute); mute.connect(ctx.destination);
+  node.port.onmessage = (e) => {
+    if (ws.readyState !== 1) return;
+    if (!state.sx.t0) state.sx.t0 = Date.now() - 100; // each chunk is 100 ms of audio
+    ws.send(e.data);
+  };
+  diag("speaker labels connected");
+}
+function onSoniox(ev) {
+  let msg; try { msg = JSON.parse(ev.data); } catch { return; }
+  if (msg.error_code || msg.error_message) { diag(`speaker labels error: ${msg.error_message || msg.error_type} (${msg.error_code})`); return; }
+  const sx = state.sx; if (!sx) return;
+  for (const t of msg.tokens || []) {
+    if (!t.speaker || t.start_ms == null || /^<\w+>$/.test(t.text || "")) continue;
+    sx.words.set(t.start_ms, t.speaker); // a later message (and the final one) overwrites an early guess
+    if (t.is_final) { sx.speakers.add(t.speaker); state.counts["sx.words"] = (state.counts["sx.words"] || 0) + 1; }
+  }
+  if (sx.words.size > 4000) { const cut = Date.now() - sx.t0 - 120000; for (const k of sx.words.keys()) if (k < cut) sx.words.delete(k); }
+  if (msg.finished) sx.done?.();
+  labelRecent(); renderDiag();
+}
+function speakerFor(seg) {
+  const sx = state.sx; if (!sx?.t0) return "";
+  const from = seg.t - LEAD_MS - sx.t0, to = (seg.tl || seg.t) - TAIL_MS - sx.t0;
+  const votes = {};
+  for (const [ms, sp] of sx.words) if (ms >= from && ms <= to) votes[sp] = (votes[sp] || 0) + 1;
+  let best = "", n = 0;
+  for (const [sp, c] of Object.entries(votes)) if (c > n) { best = sp; n = c; }
+  return best;
+}
+function labelRecent() {
+  if (!state.sx) return;
+  const lines = document.querySelectorAll("#captions .line");
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const e = lines[i], g = e._seg; if (!g) continue;
+    if (Date.now() - (g.tl || g.t) > 20000) break;
+    const sp = speakerFor(g);
+    if (sp && sp !== g.speaker) { g.speaker = sp; setMeta(e, g, true); scheduleSave(); }
+  }
+}
+/* Let Soniox settle the last labels before saving (at most 1.5 s). */
+async function finishSoniox() {
+  const ws = state.ws;
+  if (!ws || ws.readyState !== 1) return;
+  setStatus("Finishing…");
+  await new Promise((done) => { state.sx.done = done; ws.send(""); setTimeout(done, 1500); });
+}
+
+/* ---------------- speaker names ---------------- */
+let naming = null;
+function askName(sp, convo, onDone) {
+  naming = { sp, convo, onDone };
+  $("#name-title").textContent = `Name Speaker ${sp}`;
+  $("#name-input").value = convo?.names?.[sp] || "";
+  $("#name-sheet").hidden = false;
+  setTimeout(() => $("#name-input").focus(), 50);
+}
+function closeName() { $("#name-sheet").hidden = true; naming = null; }
+$("#name-cancel").onclick = closeName;
+$("#name-sheet").addEventListener("click", (e) => { if (e.target.id === "name-sheet") closeName(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && naming) closeName(); });
+$("#name-form").onsubmit = (e) => {
+  e.preventDefault(); if (!naming?.convo) return closeName();
+  const c = naming.convo, v = $("#name-input").value.trim();
+  c.names = { ...(c.names || {}) };
+  if (v) c.names[naming.sp] = v; else delete c.names[naming.sp];
+  const done = naming.onDone; closeName(); done();
+};
+function refreshMetas(box, live) { box.querySelectorAll(".line").forEach((e) => e._seg && setMeta(e, e._seg, live)); }
+$("#captions").addEventListener("click", (e) => {
+  const w = e.target.closest(".who"); if (!w || !state.convo) return;
+  askName(w.dataset.sp, state.convo, () => { refreshMetas($("#captions"), true); scheduleSave(); });
+});
+$("#transcript").addEventListener("click", (e) => {
+  const w = e.target.closest(".who"); if (!w || !openConvo) return;
+  askName(w.dataset.sp, openConvo, () => { refreshMetas($("#transcript"), false); Store.put(openConvo).then(() => toast("Saved")); });
+});
+
 /* ---------------- session ---------------- */
 async function connect() {
-  const passcode = $("#passcode").value.trim();
+  const passcode = state.passcode;
   const audio = { echoCancellation: false, noiseSuppression: false, autoGainControl: true };
   if (state.mic) audio.deviceId = { exact: state.mic };
   diag("asking for microphone");
@@ -532,6 +748,7 @@ async function connect() {
   });
   const s = await r.json();
   diag(r.ok ? "session key OK, hear " + short(s.language || target()) : "session failed " + r.status);
+  if (r.status === 401) { lockApp("Passcode changed. Enter the new one."); throw new Error("locked"); }
   if (!r.ok) throw new Error(s.error || `Session failed (${r.status})`);
 
   const pc = new RTCPeerConnection(); state.pc = pc;
@@ -557,6 +774,10 @@ async function connect() {
   const answer = await sdp.text();
   if (!sdp.ok) throw new Error(`OpenAI ${sdp.status}: ${answer.slice(0, 300)}`);
   await pc.setRemoteDescription({ type: "answer", sdp: answer });
+  if (state.labels === "on") {
+    try { await connectSoniox(); }
+    catch (err) { diag("speaker labels off: " + err.message); toast("Speaker labels unavailable; translation continues"); state.ws?.close(); state.ws = null; state.sx = null; }
+  }
   startMeter();
   state.open = { src: null, out: null };
   setStatus(state.dir === "listen" ? "Listening" : "Speaking", "live");
@@ -564,16 +785,17 @@ async function connect() {
 
 function disconnect() {
   state.dc?.close(); state.pc?.close();
+  if (state.ws) { state.ws.onclose = null; state.ws.close(); }
+  state.ws = null;
   state.stream?.getTracks().forEach((t) => t.stop());
   stopMeter();
-  Object.assign(state, { pc: null, dc: null, stream: null });
+  Object.assign(state, { pc: null, dc: null, stream: null, sx: null });
   $("#out").srcObject = null;
 }
 
 async function start() {
   $("#errors").textContent = "";
-  if (!$("#passcode").value.trim()) { $("details.card").open = true; showError("Enter the passcode in Settings."); return; }
-  save("passcode", $("#passcode").value.trim());
+  if (!state.passcode) { lockApp(); return; }
   $("#go").disabled = true; setStatus("Connecting…");
   state.convo = { id: String(Date.now()), start: Date.now(), end: 0, segs: [] };
   state.counts = {}; diagLines.length = 0; $("#live-error").textContent = ""; renderDiag();
@@ -584,11 +806,14 @@ async function start() {
     try { state.wakeLock = await navigator.wakeLock?.request("screen"); } catch {}
     show("live");
   } catch (err) {
-    disconnect(); state.convo = null; showError(err.message || String(err));
+    disconnect(); state.convo = null; if (err.message !== "locked") showError(err.message || String(err));
   } finally { $("#go").disabled = false; }
 }
 
-function stop() {
+async function stop() {
+  $("#stop").disabled = true;
+  await finishSoniox().catch(() => {});
+  $("#stop").disabled = false;
   disconnect();
   state.wakeLock?.release?.(); state.wakeLock = null;
   const c = state.convo; state.convo = null;
@@ -645,7 +870,7 @@ async function openTranscript(id, q = "") {
   const box = $("#transcript"); box.textContent = "";
   let first = null;
   for (const g of c.segs || []) {
-    const p = segEl(g, false);
+    const p = segEl(g, false); p._seg = g;
     highlight(p.querySelector(".txt"), g.text.trim(), q);
     if (q && !first && g.text.toLowerCase().includes(q.toLowerCase())) first = p;
     box.append(p);
@@ -679,8 +904,65 @@ $("#t-delete").onclick = () => {
   Store.remove(openId).then(() => { toast("Deleted"); renderHistory(); show("history"); });
 };
 
+/* ---------------- lock screen ----------------
+   First visit: the lock. The right passcode opens it and is remembered on this device. Next visits open
+   straight to Home while the passcode is re-checked quietly; if it was changed on the server, or any call
+   later says it is wrong, the app goes back to the lock. The 🔒 button locks and forgets it. */
+async function checkPasscode(code) {
+  const r = await fetch("/api/unlock", { method: "POST", headers: { "x-passcode": code } });
+  if (r.ok) return "ok";
+  if (r.status === 401) return "wrong";
+  throw new Error(`Server error ${r.status}`);
+}
+function lockApp(msg = "") {
+  if (state.pc || state.ws) disconnect();
+  state.convo = null; state.passcode = ""; localStorage.removeItem("li.passcode");
+  const icon = $("#lock-icon"); icon.classList.remove("open", "shake", "busy");
+  $("#lock").classList.remove("leaving");
+  $("#lock-input").value = ""; $("#lock-input").classList.remove("bad");
+  $("#lock-msg").className = "lock-msg"; $("#lock-msg").textContent = msg;
+  $("#lock-sub").textContent = "Enter your passcode to start";
+  $("#lock-btn").disabled = false; $("#lock-btn").textContent = "Unlock";
+  setStatus("Ready"); show("lock");
+  setTimeout(() => $("#lock-input").focus(), 350);
+}
+function enterApp() {
+  $("#errors").textContent = "";
+  render(); show("home");
+  listMics().catch(() => {});
+}
+$("#lock-form").onsubmit = async (e) => {
+  e.preventDefault();
+  const code = $("#lock-input").value.trim();
+  const icon = $("#lock-icon"), msg = $("#lock-msg"), btn = $("#lock-btn"), input = $("#lock-input");
+  if (!code) { input.classList.add("bad"); icon.classList.remove("shake"); void icon.offsetWidth; icon.classList.add("shake"); msg.textContent = "Type the passcode first"; return; }
+  btn.disabled = true; btn.textContent = "Checking…"; icon.classList.add("busy"); msg.textContent = "";
+  let result;
+  try { result = await checkPasscode(code); } catch (err) { result = "error"; msg.textContent = "Can't reach the server. Check the connection and try again."; }
+  icon.classList.remove("busy"); btn.disabled = false; btn.textContent = "Unlock";
+  if (result === "ok") {
+    state.passcode = code; save("passcode", code);
+    input.classList.remove("bad"); msg.className = "lock-msg ok"; msg.textContent = "Unlocked";
+    icon.classList.remove("shake"); icon.classList.add("open"); btn.disabled = true;
+    setTimeout(() => $("#lock").classList.add("leaving"), 450);
+    setTimeout(enterApp, 1050);
+  } else if (result === "wrong") {
+    input.classList.add("bad"); input.select();
+    icon.classList.remove("shake"); void icon.offsetWidth; icon.classList.add("shake");
+    navigator.vibrate?.([60, 40, 60]);
+    msg.className = "lock-msg"; msg.textContent = "Wrong passcode. Try again.";
+  }
+};
+$("#lock-input").addEventListener("input", () => { $("#lock-input").classList.remove("bad"); $("#lock-icon").classList.remove("shake"); if ($("#lock-msg").textContent !== "Unlocked") $("#lock-msg").textContent = ""; });
+$("#lock-now").onclick = () => lockApp("Locked");
+
 render();
-listMics().catch(() => {});
+if (state.passcode) {
+  enterApp();
+  checkPasscode(state.passcode).then((r) => { if (r === "wrong" && !state.pc) lockApp("Passcode changed. Enter the new one."); }).catch(() => {});
+} else {
+  lockApp();
+}
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 </script>
 </body>

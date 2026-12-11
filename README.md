@@ -1,43 +1,85 @@
 # Live Interpreter
 
-Japanese speech in the room → English in your earbuds, with live captions on the phone.
+A live interpreter that runs in the browser. Put the phone or laptop near the conversation and hear it translated in your earbuds, about 1–2 seconds behind the speaker. Captions on screen show what was said, the translation, and who said it.
 
-- Page: `public/index.html`. The phone's mic streams straight to OpenAI `gpt-realtime-translate` over WebRTC; the English audio plays in whatever is connected (earbuds).
-- Worker: `src/worker.js`. One endpoint, `POST /api/session`, checks the passcode and mints a short-lived OpenAI key, so the real key stays in Cloudflare.
-- Cost: $0.034 per minute of audio (~$2/hour), billed to the OpenAI key.
+It works between any two languages it supports. The speaker's language (70+) is detected automatically, and you choose the language you hear from 13: English, Japanese, Chinese, Korean, Hindi, Spanish, French, German, Italian, Portuguese, Russian, Indonesian and Vietnamese.
 
-## Use
+It runs on Android, iPhone and desktop browsers, and can be installed as an app.
 
-1. Open the site on the phone, enter the passcode, press **Start listening**, allow the mic.
-2. Pick the phone's own microphone if a chip for it appears (not the earbuds' mic).
-3. Lay the phone near the speaker. Press **Stop** when done (billing runs while it's on).
+## Features
 
-## Deploy (personal Cloudflare account)
+- **Lock screen.** The app opens on a passcode lock. The passcode is checked by the server and remembered on the device. 🔒 locks the app again. If the passcode is changed on the server, every device goes back to the lock.
+- **Listen or speak.**
+  - **I listen**: others talk and you hear your language in your earbuds.
+  - **I speak** (⇄ swaps): you talk, the other person hears their language, and the text shows large on screen for them to read.
+- **Who is speaking.** Each line is labelled Speaker 1, Speaker 2, and so on. Tap a label to type the person's name; the name then appears on all their lines in that conversation and in the saved transcript.
+- **Transcripts.** Every conversation is saved on the device, with the original words, the translation, the time and the speaker. History has search across all conversations, and each conversation can be copied, shared, downloaded as text or deleted.
+- **Remembers your setup.** Languages, mode, microphone and the other settings stay as you last used them.
+- **Built for real rooms.**
+  - A choice of microphone (pick the device's own mic, not the earbuds').
+  - Noise reduction for a speaker across the table or close to the phone.
+  - An optional mic boost.
+  - A warning on any translation that arrives with no speech heard around it ("⚠ unclear audio, may be wrong").
+- **Connection log.** On the live screen, ⓘ shows the mic in use, the connection state, whether audio is playing, and counts of what was heard and translated. Use it when something isn't working.
+
+## How it works
+
+```
+mic ──► OpenAI gpt-realtime-translate (WebRTC) ──► translated voice in your earbuds + both transcripts
+    └─► Soniox stt-rt-v6 (WebSocket, 16 kHz PCM) ──► who said each word and when ──► speaker label on each line
+```
+
+- **The page** (`public/index.html`) is a single file with no build step. The mic audio goes to OpenAI for the voice and captions. When speaker labels are on, the same audio also goes to Soniox, which is used only to tell the speakers apart. Each caption line takes the speaker who said most of the words in the stretch of audio that line came from.
+- **The Worker** (`src/worker.js`) on Cloudflare keeps the real API keys. The page never sees them. Every endpoint checks the passcode first:
+
+  | Endpoint | What it does |
+  |---|---|
+  | `POST /api/unlock` | Checks the passcode for the lock screen. A wrong one is answered after a short delay, to slow guessing. |
+  | `POST /api/session` | Creates a short-lived OpenAI key for one translation session. |
+  | `POST /api/soniox-key` | Creates a single-use Soniox key, valid for 60 seconds, to open one speaker-label stream. |
+
+- **Storage:**
+  - Conversations are kept on the device only, in IndexedDB (database `live-interpreter`, store `conversations`). The app asks the browser to keep it from being cleared.
+  - Settings and the passcode are kept in localStorage.
+  - Nothing is stored on the server.
+
+## Cost
+
+| Part | Price | Source |
+|---|---|---|
+| Translation and voice (OpenAI) | $0.034 per minute, about $2.04 an hour | OpenAI pricing for `gpt-realtime-translate` |
+| Speaker labels (Soniox, no translation) | about $0.12 an hour | Soniox pricing page |
+
+You pay only while a session is running. Tap **Stop** when you're done.
+
+## Install as an app
+
+- **Android (Chrome):** open the site, then ⋮ → **Add to Home screen**.
+- **iPhone (Safari):** open the site, then Share → **Add to Home Screen**.
+- **Desktop Chrome/Edge:** use the install icon in the address bar.
+
+## Deploy
+
+On a Cloudflare account, using Wrangler:
 
 ```sh
 bunx wrangler login
 bunx wrangler secret put OPENAI_API_KEY
+bunx wrangler secret put SONIOX_API_KEY   # optional: without it, speaker labels are skipped and translation still works
 bunx wrangler secret put APP_PASSCODE
 bunx wrangler deploy
 ```
 
-Output language is `OUTPUT_LANGUAGE` in `wrangler.jsonc` (default `en`).
+`OUTPUT_LANGUAGE` in `wrangler.jsonc` is the fallback language to hear (default `en`). When you change the shell files, bump the cache name in `public/sw.js` so installed apps pick up the new version.
 
-## Modes and languages
+## Known limits
 
-- **I listen**: others speak any of 70+ languages (detected automatically); you hear the "I hear" language in your earbuds.
-- **I speak** (⇄ to swap): you speak; the "They hear" language plays on whatever audio output is connected, and the text shows large on screen for them. Chrome on Android cannot pick the phone speaker while Bluetooth is connected, so take an earbud out or pause Bluetooth.
-- 13 languages to hear: English, Japanese, Chinese, Korean, Hindi, Spanish, French, German, Italian, Portuguese, Russian, Indonesian, Vietnamese.
+- **Speaker labels are approximate.** OpenAI's text and Soniox's labels are matched by timing, so a short reply right after someone else may get the previous speaker's label until Soniox settles its labels (lines from the last 20 seconds are re-checked). Labels are per conversation: Speaker 1 in one conversation isn't linked to Speaker 1 in another.
+- **Faint speech is unreliable.** Very quiet or distant voices can make the translator invent fluent text it didn't hear. Those lines are flagged as unclear, and moving the device closer to the speaker is the real fix.
+- **The phone speaker can't be forced while Bluetooth is connected.** Chrome on Android can't pick the phone's speaker in "I speak" mode, so take an earbud out or pause Bluetooth.
+- **No custom vocabulary.** The translator can't be given a list of terms, so specialist words can come out wrong.
 
-## Install as an app
+## Possible next steps
 
-Open the site in Chrome on the phone, then ⋮ → **Add to Home screen**. It opens full screen; settings and passcode are remembered.
-
-## Storage
-
-- Conversations: IndexedDB (`live-interpreter` / `conversations`) on the device only; the app asks the browser to keep it persistent.
-- Settings (languages, mode, mic, boost, passcode): localStorage, so the app opens with the last choices.
-
-## Far-away voices
-
-Tested with recorded Japanese made quieter and noisier: clear and moderately distant speech translate well; very faint speech makes the model invent fluent English with no Japanese heard. Any translation that arrives with no original speech around it is marked "⚠ unclear audio, may be wrong". Mic boost (Settings) is off by default because it showed no consistent gain in those tests.
+- Recognise the same people across conversations (voice profiles), so names are filled in automatically.
+- A glossary for company and technical terms.

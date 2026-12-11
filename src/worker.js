@@ -61,11 +61,46 @@ async function createSession(request, env) {
 	return json({ value, language, noiseReduction });
 }
 
+// Soniox: used only to tell speakers apart (no translation). Mints a one-use key valid 60 s to open one stream.
+const SONIOX_KEY_URL = "https://api.soniox.com/v1/auth/temporary-api-key";
+async function createSonioxKey(request, env) {
+	if (!env.SONIOX_API_KEY || !env.APP_PASSCODE) {
+		return json({ error: "Server is missing SONIOX_API_KEY or APP_PASSCODE." }, 500);
+	}
+	if (!sameSecret(request.headers.get("x-passcode") || "", env.APP_PASSCODE)) {
+		return json({ error: "Wrong passcode." }, 401);
+	}
+	const upstream = await fetch(SONIOX_KEY_URL, {
+		method: "POST",
+		headers: { authorization: `Bearer ${env.SONIOX_API_KEY}`, "content-type": "application/json" },
+		body: JSON.stringify({ usage_type: "transcribe_websocket", expires_in_seconds: 60, single_use: true, max_session_duration_seconds: 14400 }),
+	});
+	const text = await upstream.text();
+	if (!upstream.ok) return json({ error: `Soniox ${upstream.status}: ${text.slice(0, 500)}` }, 502);
+	const key = JSON.parse(text).api_key;
+	if (!key) return json({ error: "Soniox response had no api_key." }, 502);
+	return json({ key });
+}
+
+// The lock screen checks the passcode here. A wrong one waits a moment, to slow down guessing.
+async function unlock(request, env) {
+	if (!env.APP_PASSCODE) return json({ error: "Server is missing APP_PASSCODE." }, 500);
+	if (sameSecret(request.headers.get("x-passcode") || "", env.APP_PASSCODE)) return json({ ok: true });
+	await new Promise((r) => setTimeout(r, 700));
+	return json({ error: "Wrong passcode." }, 401);
+}
+
 export default {
 	async fetch(request, env) {
 		const url = new URL(request.url);
 		if (url.pathname === "/api/session" && request.method === "POST") {
 			return createSession(request, env);
+		}
+		if (url.pathname === "/api/unlock" && request.method === "POST") {
+			return unlock(request, env);
+		}
+		if (url.pathname === "/api/soniox-key" && request.method === "POST") {
+			return createSonioxKey(request, env);
 		}
 		return env.ASSETS.fetch(request);
 	},
