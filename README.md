@@ -2,7 +2,7 @@
 
 A live interpreter that runs in the browser. Put the phone or laptop near the conversation and hear it translated in your earbuds, about 1–2 seconds behind the speaker. Captions on screen show what was said, the translation, and who said it.
 
-It works between any two languages it supports. The speaker's language (70+) is detected automatically, and you choose the language you hear from 13: English, Japanese, Chinese, Korean, Hindi, Spanish, French, German, Italian, Portuguese, Russian, Indonesian and Vietnamese.
+It works between any two languages it supports. The speaker's language (70+) is detected automatically, and you choose the language you hear from 14: English, Japanese, Chinese, Korean, Hindi, Spanish, French, German, Italian, Portuguese, Russian, Indonesian, Vietnamese and Thai. Thai is not on OpenAI's own list of 13; it was added on 11 Dec 2026, and Thai speech in and English⇄Thai Conversation mode were tested working.
 
 It runs on Android, iPhone and desktop browsers, and can be installed as an app.
 
@@ -11,7 +11,7 @@ It runs on Android, iPhone and desktop browsers, and can be installed as an app.
 
 ## Features
 
-- **The whole app in your language.** Pick your language once, from the 🌐 menu on the lock screen or "My language" on Home. Every screen, button and message switches to it, and it's also the language you hear. The first time, the app starts in the phone's language if it's one of the 13. Language names come from the browser, so each one shows in its own script with its name in your language beside it.
+- **The whole app in your language.** Pick your language once, from the 🌐 menu on the lock screen or "My language" on Home. Every screen, button and message switches to it, and it's also the language you hear. The first time, the app starts in the phone's language if it's one of the 14. Language names come from the browser, so each one shows in its own script with its name in your language beside it.
 - **Lock screen.** The app opens on a passcode lock. The passcode is checked by the server and remembered on the device. 🔒 locks the app again. If the passcode is changed on the server, every device goes back to the lock.
 - **Listen or speak.**
   - **I listen**: others talk and you hear your language in your earbuds.

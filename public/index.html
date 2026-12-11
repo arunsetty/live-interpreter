@@ -429,12 +429,12 @@
 
 <script src="/i18n.js"></script>
 <script>
-// The 13 output languages OpenAI lists for gpt-realtime-translate. The speaker's language is detected automatically.
+// The 13 output languages OpenAI lists for gpt-realtime-translate, plus Thai (added 11 Dec 2026, see the Worker). The speaker's language is detected automatically.
 const LANGS = [
   ["en", "English"], ["ja", "日本語 Japanese"], ["zh", "中文 Chinese"], ["ko", "한국어 Korean"],
   ["hi", "हिन्दी Hindi"], ["es", "Español Spanish"], ["fr", "Français French"], ["de", "Deutsch German"],
   ["it", "Italiano Italian"], ["pt", "Português Portuguese"], ["ru", "Русский Russian"],
-  ["id", "Bahasa Indonesia"], ["vi", "Tiếng Việt Vietnamese"],
+  ["id", "Bahasa Indonesia"], ["vi", "Tiếng Việt Vietnamese"], ["th", "ภาษาไทย Thai"],
 ];
 const name = (c) => (LANGS.find(([k]) => k === c) || [c, c])[1];
 
