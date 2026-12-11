@@ -11,6 +11,7 @@ It runs on Android, iPhone and desktop browsers, and can be installed as an app.
 
 ## Features
 
+- **The whole app in your language.** Pick your language once, from the 🌐 menu on the lock screen or "My language" on Home. Every screen, button and message switches to it, and it's also the language you hear. The first time, the app starts in the phone's language if it's one of the 13. Language names come from the browser, so each one shows in its own script with its name in your language beside it.
 - **Lock screen.** The app opens on a passcode lock. The passcode is checked by the server and remembered on the device. 🔒 locks the app again. If the passcode is changed on the server, every device goes back to the lock.
 - **Listen or speak.**
   - **I listen**: others talk and you hear your language in your earbuds.
@@ -45,6 +46,16 @@ mic ──► OpenAI gpt-realtime-translate (WebRTC) ──► translated voice 
   - Conversations are kept on the device only, in IndexedDB (database `live-interpreter`, store `conversations`). The app asks the browser to keep it from being cleared.
   - Settings and the passcode are kept in localStorage.
   - Nothing is stored on the server.
+
+## Interface languages
+
+All the interface text is in `i18n/<code>.json`, one file per language. `en.json` is the source. To change or add text:
+
+1. Edit `i18n/en.json`, then add the same key to the other files.
+2. Run `node scripts/build-i18n.mjs`. It writes `public/i18n.js`, and it stops if any language is missing a key or changes a `{placeholder}`.
+3. Bump the cache name in `public/sw.js`.
+
+Each translation was written once and has not been reviewed by a native speaker. Corrections are welcome.
 
 ## Cost
 

@@ -57,6 +57,7 @@
   .seg .thumb { position:absolute; top:4px; bottom:4px; left:4px; width:calc(50% - 4px); border-radius:12px; background:var(--grad); transition: transform .35s cubic-bezier(.2,.8,.2,1); opacity:.9; }
   .seg[data-dir="speak"] .thumb { transform: translateX(100%); background: linear-gradient(135deg, var(--green), var(--blue)); }
   .seg button { position:relative; border:0; background:none; padding:12px 8px; border-radius:12px; cursor:pointer; text-align:center; font-weight:600; }
+  .seg button b, .orb b { font-weight:inherit; display:block; }
   .seg button small { display:block; font-weight:400; font-size:12px; opacity:.8; }
   .langs { display:grid; grid-template-columns:1fr auto 1fr; gap:8px; align-items:end; }
   .lab { font-size:12px; color:var(--mute); margin:0 0 6px 4px; }
@@ -89,6 +90,16 @@
   .menu li.active { background:var(--glass2); }
   .menu li[aria-selected="true"] { color:#fff; }
   .menu li[aria-selected="true"]::after { content:"✓"; color:var(--green); }
+  .menu li .alt { color:var(--mute); font-size:13px; margin-left:8px; flex:1; }
+  .menu.down ul { bottom:auto; top:calc(100% + 6px); transform: translateY(-8px) scale(.98); }
+  .menu.down.open ul { transform:none; }
+  #lock > .lock-lang { position:absolute; top: calc(env(safe-area-inset-top) + 14px); left:50%; transform:translateX(-50%); z-index:3; display:flex; align-items:center; gap:8px;
+    width:min(260px, calc(100% - 32px)); animation: rise .8s .15s cubic-bezier(.2,.8,.2,1) both; }
+  .lock-lang .globe { font-size:20px; filter: drop-shadow(0 0 8px rgba(79,140,255,.6)); }
+  .lock-lang .menu { flex:1; text-align:left; }
+  .lock-lang .menu > button { border-radius:999px; padding:9px 16px; }
+  .lock-lang.first .menu > button { animation: attention 2.2s ease-in-out 1.2s 3; }
+  @keyframes attention { 50% { box-shadow: 0 0 0 6px rgba(79,140,255,.25), 0 0 30px rgba(139,92,246,.5); border-color: rgba(79,140,255,.8); } }
 
   /* ----- live ----- */
   #live .bar { display:flex; align-items:center; gap:8px; }
@@ -208,7 +219,7 @@
   .dots.busy i { animation: wave .9s ease-in-out infinite; }
   .dots.ok i { background:#6ff2cf; box-shadow: 0 0 16px #22d3a6; }
   .dots.bad i { background: var(--bad); box-shadow: 0 0 14px var(--bad); }
-  .dots.empty::before { content:"Passcode"; color:var(--mute); letter-spacing:3px; font-size:17px; }
+  .dots.empty::before { content: attr(data-ph); color:var(--mute); letter-spacing:3px; font-size:17px; }
   .code:focus-within .dots::after { content:""; width:2px; height:24px; border-radius:2px; background: linear-gradient(var(--blue), var(--violet)); animation: caret 1s steps(1) infinite; }
   .code:focus-within .dots.empty::after { margin-left:4px; }
   @keyframes pop { from { transform: scale(0); } 60% { transform: scale(1.4); } }
@@ -276,14 +287,15 @@
       </svg>
     </div>
   </div>
-  <h1 class="lock-title">Live Interpreter</h1>
-  <p class="lock-sub" id="lock-sub">Enter your passcode to start</p>
+  <div class="lock-lang"><span class="globe" aria-hidden="true">🌐</span><div class="menu down" id="menu-ui" aria-label="My language" data-i18n-aria="myLanguage"></div></div>
+  <h1 class="lock-title" data-i18n="appName">Live Interpreter</h1>
+  <p class="lock-sub" id="lock-sub" data-i18n="lockSub">Enter your passcode to start</p>
   <form class="lock-form" id="lock-form" autocomplete="on">
     <label class="code" id="code">
-      <input type="password" id="lock-input" autocomplete="current-password" aria-label="Passcode" enterkeyhint="go">
+      <input type="password" id="lock-input" autocomplete="current-password" aria-label="Passcode" data-i18n-aria="passcode" enterkeyhint="go">
       <div class="dots empty" id="dots"></div>
     </label>
-    <button class="primary" id="lock-btn" type="submit">Unlock</button>
+    <button class="primary" id="lock-btn" type="submit" data-i18n="unlock">Unlock</button>
     <div class="lock-msg" id="lock-msg" role="status"></div>
   </form>
 </section>
@@ -291,48 +303,48 @@
 <!-- HOME -->
 <section class="screen" id="home" hidden>
   <div class="top">
-    <div class="brand">Live Interpreter</div>
+    <div class="brand" data-i18n="appName">Live Interpreter</div>
     <span class="pill"><span class="dot" id="home-dot"></span><span id="home-status">Ready</span></span>
-    <button class="icon-btn" id="open-history" aria-label="History">🕘</button>
-    <button class="icon-btn" id="lock-now" aria-label="Lock">🔒</button>
+    <button class="icon-btn" id="open-history" aria-label="History" data-i18n-aria="history">🕘</button>
+    <button class="icon-btn" id="lock-now" aria-label="Lock" data-i18n-aria="lock">🔒</button>
   </div>
   <div class="home-body">
     <div class="orb-wrap">
-      <button class="orb" id="go"><span>Start<small id="go-sub"></small></span></button>
+      <button class="orb" id="go"><span><b data-i18n="start">Start</b><small id="go-sub"></small></span></button>
     </div>
     <div class="hint" id="hint"></div>
     <div class="err" id="errors"></div>
     <div class="seg" id="seg" data-dir="listen">
       <div class="thumb"></div>
-      <button id="dir-listen">I listen<small>They speak</small></button>
-      <button id="dir-speak">I speak<small>They listen</small></button>
+      <button id="dir-listen"><b data-i18n="iListen">I listen</b><small data-i18n="theySpeak">They speak</small></button>
+      <button id="dir-speak"><b data-i18n="iSpeak">I speak</b><small data-i18n="theyListen">They listen</small></button>
     </div>
     <div class="langs">
-      <div><p class="lab">I hear</p><div class="menu" id="menu-me"></div></div>
-      <button id="swap" aria-label="Swap direction">⇄</button>
-      <div><p class="lab">They hear</p><div class="menu" id="menu-them"></div></div>
+      <div><p class="lab" data-i18n="myLanguage">My language</p><div class="menu" id="menu-me"></div></div>
+      <button id="swap" aria-label="Swap direction" data-i18n-aria="swap">⇄</button>
+      <div><p class="lab" data-i18n="theyHear">They hear</p><div class="menu" id="menu-them"></div></div>
     </div>
     <details class="card">
-      <summary>Settings</summary>
+      <summary data-i18n="settings">Settings</summary>
       <div class="row" id="labels">
-        <span class="label">Show who is speaking (Speaker 1, 2… tap a name to rename)</span>
-        <button class="chip" data-labels="on" aria-pressed="false">On</button>
-        <button class="chip" data-labels="off" aria-pressed="false">Off</button>
+        <span class="label" data-i18n="labelsLabel">Show who is speaking (Speaker 1, 2… tap a name to rename)</span>
+        <button class="chip" data-labels="on" aria-pressed="false" data-i18n="on">On</button>
+        <button class="chip" data-labels="off" aria-pressed="false" data-i18n="off">Off</button>
       </div>
       <div class="row" id="mics">
-        <span class="label">Microphone: pick the phone's own mic, not the earbuds</span>
-        <button class="chip" data-mic="" aria-pressed="true">Default</button>
+        <span class="label" data-i18n="micLabel">Microphone: pick the phone's own mic, not the earbuds</span>
+        <button class="chip" data-mic="" aria-pressed="true" data-i18n="default">Default</button>
       </div>
       <div class="row" id="noise">
-        <span class="label">Where is the speaker?</span>
-        <button class="chip" data-noise="far_field" aria-pressed="true">Across the table</button>
-        <button class="chip" data-noise="near_field" aria-pressed="false">Close to the phone</button>
+        <span class="label" data-i18n="whereLabel">Where is the speaker?</span>
+        <button class="chip" data-noise="far_field" aria-pressed="true" data-i18n="acrossTable">Across the table</button>
+        <button class="chip" data-noise="near_field" aria-pressed="false" data-i18n="closeToPhone">Close to the phone</button>
       </div>
       <div class="row" id="boost">
-        <span class="label">Mic boost: try Medium if far voices are missed. For people across a room, move the phone or laptop closer to them</span>
-        <button class="chip" data-boost="off" aria-pressed="false">Off</button>
-        <button class="chip" data-boost="medium" aria-pressed="false">Medium</button>
-        <button class="chip" data-boost="strong" aria-pressed="false">Strong</button>
+        <span class="label" data-i18n="boostLabel">Mic boost: try Medium if far voices are missed.</span>
+        <button class="chip" data-boost="off" aria-pressed="false" data-i18n="off">Off</button>
+        <button class="chip" data-boost="medium" aria-pressed="false" data-i18n="medium">Medium</button>
+        <button class="chip" data-boost="strong" aria-pressed="false" data-i18n="strong">Strong</button>
       </div>
     </details>
   </div>
@@ -343,56 +355,57 @@
   <div class="bar">
     <span class="pill"><span class="dot live" id="live-dot"></span><span id="live-status">Listening</span></span>
     <span class="langchip" id="live-langs"></span>
-    <button class="icon-btn" id="diag-btn" aria-label="Connection log">ⓘ</button>
-    <button class="stop" id="stop">Stop</button>
+    <button class="icon-btn" id="diag-btn" aria-label="Connection log" data-i18n-aria="connectionLog">ⓘ</button>
+    <button class="stop" id="stop" data-i18n="stop">Stop</button>
   </div>
   <div id="live-error"></div>
   <div id="diag"></div>
-  <div id="captions" aria-live="polite"><div class="waiting" id="waiting">Listening… start talking</div></div>
+  <div id="captions" aria-live="polite"><div class="waiting" id="waiting" data-i18n="waiting">Listening… start talking</div></div>
   <div class="mini">
     <div class="mini-orb"></div>
     <div class="bars" id="bars"></div>
-    <button class="icon-btn" id="live-swap" aria-label="Swap direction">⇄</button>
+    <button class="icon-btn" id="live-swap" aria-label="Swap direction" data-i18n-aria="swap">⇄</button>
   </div>
 </section>
 
 <!-- HISTORY -->
 <section class="screen" id="history" hidden>
   <div class="top">
-    <button class="icon-btn" id="history-back" aria-label="Back">←</button>
-    <div class="brand">History</div>
+    <button class="icon-btn" id="history-back" aria-label="Back" data-i18n-aria="back">←</button>
+    <div class="brand" data-i18n="history">History</div>
   </div>
-  <div style="padding-top:10px"><input type="search" id="search" placeholder="Search all conversations"></div>
+  <div style="padding-top:10px"><input type="search" id="search" placeholder="Search all conversations" data-i18n-ph="search"></div>
   <div class="list" id="history-list"></div>
 </section>
 
 <!-- TRANSCRIPT -->
 <section class="screen" id="transcript-screen" hidden>
   <div class="top">
-    <button class="icon-btn" id="transcript-back" aria-label="Back">←</button>
+    <button class="icon-btn" id="transcript-back" aria-label="Back" data-i18n-aria="back">←</button>
     <div style="flex:1;min-width:0"><div class="brand" id="t-title">Conversation</div><div class="pill" id="t-sub"></div></div>
   </div>
   <div class="list" id="transcript"></div>
   <div class="actions">
-    <button id="t-copy">Copy</button>
-    <button id="t-share">Share</button>
-    <button id="t-download">Download</button>
-    <button id="t-delete" class="danger">Delete</button>
+    <button id="t-copy" data-i18n="copy">Copy</button>
+    <button id="t-share" data-i18n="share">Share</button>
+    <button id="t-download" data-i18n="download">Download</button>
+    <button id="t-delete" class="danger" data-i18n="delete">Delete</button>
   </div>
 </section>
 
 <div class="sheet" id="name-sheet" hidden>
   <form class="sheet-card" id="name-form">
     <h3 id="name-title">Name this speaker</h3>
-    <p>Shown on every line from this speaker in this conversation.</p>
-    <input type="text" id="name-input" maxlength="40" placeholder="e.g. Terai-san" autocomplete="off">
-    <div class="sheet-actions"><button type="button" id="name-cancel">Cancel</button><button class="primary" type="submit">Save</button></div>
+    <p data-i18n="nameHelp">Shown on every line from this speaker in this conversation.</p>
+    <input type="text" id="name-input" maxlength="40" placeholder="Type a name" data-i18n-ph="namePlaceholder" autocomplete="off">
+    <div class="sheet-actions"><button type="button" id="name-cancel" data-i18n="cancel">Cancel</button><button class="primary" type="submit" data-i18n="save">Save</button></div>
   </form>
 </div>
 
 <audio id="out" autoplay playsinline></audio>
 <div class="toast" id="toast"></div>
 
+<script src="/i18n.js"></script>
 <script>
 // The 13 output languages OpenAI lists for gpt-realtime-translate. The speaker's language is detected automatically.
 const LANGS = [
@@ -402,7 +415,35 @@ const LANGS = [
   ["id", "Bahasa Indonesia"], ["vi", "Tiếng Việt Vietnamese"],
 ];
 const name = (c) => (LANGS.find(([k]) => k === c) || [c, c])[1];
-const short = (c) => name(c).split(" ")[0];
+
+/* ---------------- interface language ----------------
+   "My language" is both the language you hear and the language the whole app is written in.
+   Text lives in /i18n.js (one key per string, English is the source). Language names come from the
+   browser (Intl.DisplayNames), so each name is right in every language without a hand-made table. */
+const I18N = window.I18N || {};
+function t(key, vars = {}) {
+  const s = I18N[state.me]?.[key] ?? I18N.en?.[key] ?? key;
+  return s.replace(/\{(\w+)\}/g, (_, k) => (vars[k] ?? ""));
+}
+const namers = {};
+// cap: true for a name standing alone (buttons, menus); false inside a sentence, where languages such as
+// Spanish, French and Russian write language names in lower case ("Oigo inglés").
+function langName(code, inLang = state.me, cap = true) {
+  try {
+    namers[inLang] ??= new Intl.DisplayNames([inLang], { type: "language" });
+    const n = namers[inLang].of(code);
+    if (n && n !== code) return cap ? n.charAt(0).toLocaleUpperCase(inLang) + n.slice(1) : n;
+  } catch {}
+  return name(code);
+}
+const short = (c) => langName(c);
+function guessLanguage() {
+  for (const l of navigator.languages || [navigator.language || "en"]) {
+    const c = String(l).slice(0, 2).toLowerCase();
+    if (LANGS.some(([k]) => k === c)) return c;
+  }
+  return "en";
+}
 const $ = (s) => document.querySelector(s);
 const saved = (k, d) => localStorage.getItem("li." + k) || d;
 const save = (k, v) => localStorage.setItem("li." + k, v);
@@ -411,10 +452,11 @@ const state = {
   pc: null, dc: null, stream: null, wakeLock: null, current: null, audioCtx: null, raf: 0,
   labels: saved("labels", "on"), ws: null, sx: null, passcode: saved("passcode", ""),
   mic: saved("mic", ""), noise: saved("noise", "far_field"), boost: saved("boost", "off"), sendStream: null,
-  me: saved("me", "en"), them: saved("them", "ja"), dir: saved("dir", "listen"),
+  me: saved("me", guessLanguage()), them: "", dir: saved("dir", "listen"), status: ["ready", ""],
   convo: null, // the conversation being recorded
   open: { src: null, out: null }, last: { src: 0, out: 0 }, counts: {},
 };
+state.them = saved("them", state.me === "ja" ? "en" : "ja");
 const target = () => (state.dir === "listen" ? state.me : state.them);
 
 /* ---------------- screens ---------------- */
@@ -471,12 +513,12 @@ let saveTimer = 0;
 function scheduleSave() { clearTimeout(saveTimer); saveTimer = setTimeout(() => state.convo && Store.put(state.convo), 700); }
 
 /* ---------------- formatting ---------------- */
-const fmtTime = (t) => new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-const fmtDay = (t) => new Date(t).toLocaleDateString([], { weekday: "short", day: "numeric", month: "short", year: "numeric" });
-const fmtShort = (t) => new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-function duration(a, b) { const m = Math.max(1, Math.round((b - a) / 60000)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; }
+const fmtTime = (t) => new Date(t).toLocaleTimeString(state.me, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+const fmtDay = (t) => new Date(t).toLocaleDateString(state.me, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+const fmtShort = (t) => new Date(t).toLocaleTimeString(state.me, { hour: "2-digit", minute: "2-digit" });
+function duration(a, b) { const m = Math.max(1, Math.round((b - a) / 60000)); return m < 60 ? t("minutes", { m }) : t("hoursMinutes", { h: Math.floor(m / 60), m: m % 60 }); }
 function asText(c) {
-  const head = `Live Interpreter: ${fmtDay(c.start)}, ${fmtShort(c.start)}–${fmtShort(c.end || Date.now())}`;
+  const head = `${t("appName")}: ${fmtDay(c.start)}, ${fmtShort(c.start)}–${fmtShort(c.end || Date.now())}`;
   const body = c.segs.map((s) => s.kind === "src"
     ? `\n[${fmtTime(s.t)}] ${who(s, c.names)}: ${s.text.trim()}`
     : `[${fmtTime(s.t)}]   → ${short(s.lang)}${s.speaker ? ` (${who(s, c.names)})` : ""}: ${s.text.trim()}`).join("\n");
@@ -500,9 +542,21 @@ function makeMenu(root, value, onPick) {
   root.innerHTML = '<button type="button" aria-haspopup="listbox" aria-expanded="false"><span></span><span class="chev">▾</span></button><ul role="listbox" tabindex="-1"></ul>';
   const btn = root.querySelector("button"), list = root.querySelector("ul");
   let active = 0;
-  for (const [code, label] of LANGS) { const li = document.createElement("li"); li.role = "option"; li.dataset.v = code; li.textContent = label; list.appendChild(li); }
+  // Each language in its own script, with its name in the app's language beside it when different.
+  const fill = () => {
+    list.textContent = "";
+    for (const [code] of LANGS) {
+      const li = document.createElement("li"); li.role = "option"; li.dataset.v = code;
+      const own = langName(code, code), here = langName(code);
+      li.append(own);
+      if (here !== own) { const a = document.createElement("span"); a.className = "alt"; a.textContent = here; li.append(a); }
+      list.appendChild(li);
+    }
+  };
+  fill();
   const items = () => [...list.children];
-  const set = (v) => { value = v; btn.firstChild.textContent = short(v); items().forEach((li) => li.setAttribute("aria-selected", String(li.dataset.v === v))); };
+  const set = (v) => { value = v; btn.firstChild.textContent = langName(v, root.id === "menu-them" ? state.me : v); items().forEach((li) => li.setAttribute("aria-selected", String(li.dataset.v === v))); };
+  root._set = set; root._refresh = () => { fill(); set(value); };
   const hl = (i) => { active = (i + items().length) % items().length; items().forEach((li, k) => li.classList.toggle("active", k === active)); items()[active].scrollIntoView({ block: "nearest" }); };
   const open = () => { document.querySelectorAll(".menu.open").forEach((m) => m !== root && m.classList.remove("open")); root.classList.add("open"); btn.setAttribute("aria-expanded", "true"); hl(items().findIndex((li) => li.dataset.v === value)); list.focus(); };
   const close = () => { root.classList.remove("open"); btn.setAttribute("aria-expanded", "false"); };
@@ -521,20 +575,20 @@ function makeMenu(root, value, onPick) {
 }
 
 /* ---------------- home controls ---------------- */
-function setStatus(text, kind = "") {
+function setStatus(key, kind = "") {
+  state.status = [key, kind]; const text = t(key);
   $("#home-status").textContent = text; $("#home-dot").className = "dot " + kind;
   $("#live-status").textContent = text; $("#live-dot").className = "dot " + (kind || "live");
 }
-function showError(msg) { $("#errors").textContent = msg; $("#live-error").textContent = msg; setStatus("Error", "err"); diag("ERROR " + msg); }
+function showError(msg) { $("#errors").textContent = msg; $("#live-error").textContent = msg; setStatus("error", "err"); diag("ERROR " + msg); }
 function pressOnly(container, btn) { container.querySelectorAll(".chip").forEach((b) => b.setAttribute("aria-pressed", String(b === btn))); }
 
 function render() {
   $("#seg").dataset.dir = state.dir;
-  $("#go-sub").textContent = state.dir === "listen" ? `I hear ${short(state.me)}` : `they hear ${short(state.them)}`;
-  $("#hint").textContent = state.dir === "listen"
-    ? `Lay the phone near whoever is speaking. You hear ${short(state.me)} in your earbuds.`
-    : `Speak into the phone. They hear ${short(state.them)} on whatever is connected (take an earbud out so they can hear), and read it large on screen.`;
-  $("#live-langs").textContent = state.dir === "listen" ? `They speak → you hear ${short(state.me)}` : `You speak → they hear ${short(state.them)}`;
+  const me = langName(state.me, state.me, false), them = langName(state.them, state.me, false);
+  $("#go-sub").textContent = state.dir === "listen" ? t("goListen", { lang: me }) : t("goSpeak", { lang: them });
+  $("#hint").textContent = state.dir === "listen" ? t("hintListen", { lang: me }) : t("hintSpeak", { lang: them });
+  $("#live-langs").textContent = state.dir === "listen" ? t("liveListen", { lang: me }) : t("liveSpeak", { lang: them });
 }
 
 async function changeDirection(dir) {
@@ -544,7 +598,7 @@ async function changeDirection(dir) {
   if (state.pc) { disconnect(); await connect(); }
 }
 
-makeMenu($("#menu-me"), state.me, async (v) => { state.me = v; save("me", v); render(); });
+makeMenu($("#menu-me"), state.me, (v) => setMyLanguage(v));
 makeMenu($("#menu-them"), state.them, async (v) => { state.them = v; save("them", v); render(); });
 $("#dir-listen").onclick = () => changeDirection("listen");
 $("#dir-speak").onclick = () => changeDirection("speak");
@@ -564,7 +618,7 @@ async function listMics() {
   const mics = devices.filter((d) => d.kind === "audioinput" && d.deviceId && d.deviceId !== "default");
   const row = $("#mics");
   row.querySelectorAll("[data-mic]:not([data-mic=''])").forEach((b) => b.remove());
-  for (const m of mics) { const b = document.createElement("button"); b.className = "chip"; b.dataset.mic = m.deviceId; b.textContent = m.label || "Microphone"; row.appendChild(b); }
+  for (const m of mics) { const b = document.createElement("button"); b.className = "chip"; b.dataset.mic = m.deviceId; b.textContent = m.label || t("microphone"); row.appendChild(b); }
   const chosen = row.querySelector(`[data-mic="${CSS.escape(state.mic)}"]`) || row.querySelector("[data-mic='']");
   state.mic = chosen.dataset.mic; pressOnly(row, chosen);
 }
@@ -580,7 +634,7 @@ const GAP_MS = 2500;
 // A translation with no original speech heard around it is how every invented translation looked in testing.
 const UNCLEAR_MS = 5000;
 
-const who = (s, names) => (s.speaker ? names?.[s.speaker] || `Speaker ${s.speaker}` : s.dir === "speak" ? "Me" : "Them");
+const who = (s, names) => (s.speaker ? names?.[s.speaker] || t("speaker", { n: s.speaker }) : s.dir === "speak" ? t("me") : t("them"));
 function segEl(s, live) {
   const p = document.createElement("div");
   p.className = `line s-${s.kind}` + (s.dir === "speak" ? " speak" : "");
@@ -597,7 +651,7 @@ function setMeta(p, s, live) {
   else {
     if (!live) m.append(fmtTime(s.t) + " · ");
     if (s.speaker) m.append(name(), " · ");
-    m.append(`→ ${short(s.lang)}` + (s.unclear ? " · ⚠ unclear audio, may be wrong" : ""));
+    m.append(`→ ${short(s.lang)}` + (s.unclear ? " · " + t("unclear") : ""));
   }
 }
 function openSeg(kind, o = {}) {
@@ -637,8 +691,8 @@ function onEvent(ev) {
   state.counts[msg.type] = (state.counts[msg.type] || 0) + 1;
   if (state.counts[msg.type] === 1) diag("first " + msg.type);
   switch (msg.type) {
-    case "session.input_transcript.delta": addDelta("src", msg.delta); labelRecent(); setStatus("Hearing…", "live"); break;
-    case "session.output_transcript.delta": addDelta("out", msg.delta); labelRecent(); setStatus("Translating", "live"); break;
+    case "session.input_transcript.delta": addDelta("src", msg.delta); labelRecent(); setStatus("hearing", "live"); break;
+    case "session.output_transcript.delta": addDelta("out", msg.delta); labelRecent(); setStatus("translating", "live"); break;
     case "error": showError(JSON.stringify(msg.error || msg)); break;
     default: if (String(msg.type).includes("error")) showError(JSON.stringify(msg));
   }
@@ -650,8 +704,8 @@ const diagLines = [];
 function diag(text) { diagLines.push(`${new Date().toLocaleTimeString([], { hour12: false })}  ${text}`); if (diagLines.length > 40) diagLines.shift(); renderDiag(); }
 function renderDiag() {
   const c = state.counts;
-  let summary = `Heard ${c["session.input_transcript.delta"] || 0}   Translated ${c["session.output_transcript.delta"] || 0}   Audio out ${c["output_audio_buffer.started"] ? "yes" : "not yet"}`;
-  if (state.sx) summary += `\nSpeaker labels: ${state.sx.speakers.size} speakers, ${c["sx.words"] || 0} words`;
+  let summary = t("diagSummary", { heard: c["session.input_transcript.delta"] || 0, translated: c["session.output_transcript.delta"] || 0, audio: c["output_audio_buffer.started"] ? t("yes") : t("notYet") });
+  if (state.sx) summary += "\n" + t("diagLabels", { n: state.sx.speakers.size, words: c["sx.words"] || 0 });
   $("#diag").textContent = summary + "\n\n" + diagLines.join("\n");
 }
 $("#diag-btn").onclick = () => $("#diag").classList.toggle("open");
@@ -783,7 +837,7 @@ function labelRecent() {
 async function finishSoniox() {
   const ws = state.ws;
   if (!ws || ws.readyState !== 1) return;
-  setStatus("Finishing…");
+  setStatus("finishing");
   await new Promise((done) => { state.sx.done = done; ws.send(""); setTimeout(done, 1500); });
 }
 
@@ -791,7 +845,7 @@ async function finishSoniox() {
 let naming = null;
 function askName(sp, convo, onDone) {
   naming = { sp, convo, onDone };
-  $("#name-title").textContent = `Name Speaker ${sp}`;
+  $("#name-title").textContent = t("nameTitle", { speaker: t("speaker", { n: sp }) });
   $("#name-input").value = convo?.names?.[sp] || "";
   $("#name-sheet").hidden = false;
   setTimeout(() => $("#name-input").focus(), 50);
@@ -814,7 +868,7 @@ $("#captions").addEventListener("click", (e) => {
 });
 $("#transcript").addEventListener("click", (e) => {
   const w = e.target.closest(".who"); if (!w || !openConvo) return;
-  askName(w.dataset.sp, openConvo, () => { refreshMetas($("#transcript"), false); Store.put(openConvo).then(() => toast("Saved")); });
+  askName(w.dataset.sp, openConvo, () => { refreshMetas($("#transcript"), false); Store.put(openConvo).then(() => toast(t("saved"))); });
 });
 
 /* ---------------- session ---------------- */
@@ -833,8 +887,8 @@ async function connect() {
   });
   const s = await r.json();
   diag(r.ok ? "session key OK, hear " + short(s.language || target()) : "session failed " + r.status);
-  if (r.status === 401) { lockApp("Passcode changed. Enter the new one.", true); throw new Error("locked"); }
-  if (!r.ok) throw new Error(s.error || `Session failed (${r.status})`);
+  if (r.status === 401) { lockApp("passcodeChanged", true); throw new Error("locked"); }
+  if (!r.ok) throw new Error(t("couldNotStart", { reason: s.error || r.status }));
 
   const pc = new RTCPeerConnection(); state.pc = pc;
   pc.ontrack = (e) => {
@@ -844,7 +898,7 @@ async function connect() {
   };
   pc.onconnectionstatechange = () => {
     diag("connection " + pc.connectionState);
-    if (["failed", "disconnected"].includes(pc.connectionState)) showError("Connection " + pc.connectionState + ". Tap Stop and start again.");
+    if (["failed", "disconnected"].includes(pc.connectionState)) showError(t("connectionLost"));
   };
   state.sendStream = buildSendStream(state.stream);
   diag("mic boost: " + state.boost);
@@ -861,11 +915,11 @@ async function connect() {
   await pc.setRemoteDescription({ type: "answer", sdp: answer });
   if (state.labels === "on") {
     try { await connectSoniox(); }
-    catch (err) { diag("speaker labels off: " + err.message); toast("Speaker labels unavailable; translation continues"); state.ws?.close(); state.ws = null; state.sx = null; }
+    catch (err) { diag("speaker labels off: " + err.message); toast(t("labelsUnavailable")); state.ws?.close(); state.ws = null; state.sx = null; }
   }
   startMeter();
   state.open = { src: null, out: null };
-  setStatus(state.dir === "listen" ? "Listening" : "Speaking", "live");
+  setStatus(state.dir === "listen" ? "listening" : "speaking", "live");
 }
 
 function disconnect() {
@@ -881,10 +935,10 @@ function disconnect() {
 async function start() {
   $("#errors").textContent = "";
   if (!state.passcode) { lockApp(); return; }
-  $("#go").disabled = true; setStatus("Connecting…");
+  $("#go").disabled = true; setStatus("connecting");
   state.convo = { id: String(Date.now()), start: Date.now(), end: 0, segs: [] };
   state.counts = {}; diagLines.length = 0; $("#live-error").textContent = ""; renderDiag();
-  $("#captions").innerHTML = '<div class="waiting" id="waiting">Listening… start talking</div>';
+  $("#captions").innerHTML = '<div class="waiting" id="waiting" data-i18n="waiting"></div>'; $("#waiting").textContent = t("waiting");
   render();
   try {
     await connect();
@@ -902,9 +956,9 @@ async function stop() {
   disconnect();
   state.wakeLock?.release?.(); state.wakeLock = null;
   const c = state.convo; state.convo = null;
-  setStatus("Ready");
+  setStatus("ready");
   clearTimeout(saveTimer);
-  if (c && c.segs.some((x) => x.text.trim())) { c.end = Date.now(); Store.put(c).then(() => openTranscript(c.id)).catch((e) => { toast("Could not save: " + e.message); show("home"); }); }
+  if (c && c.segs.some((x) => x.text.trim())) { c.end = Date.now(); Store.put(c).then(() => openTranscript(c.id)).catch((e) => { toast(t("couldNotSave", { reason: e.message })); show("home"); }); }
   else show("home");
 }
 
@@ -935,12 +989,12 @@ async function renderHistory() {
       return !!seg;
     });
   }
-  if (!idx.length) { const e = document.createElement("div"); e.className = "empty"; e.textContent = q ? "No conversation mentions that." : "No conversations yet. They appear here after you tap Stop."; list.append(e); return; }
+  if (!idx.length) { const e = document.createElement("div"); e.className = "empty"; e.textContent = q ? t("noMatch") : t("noConversations"); list.append(e); return; }
   for (const x of idx) {
     const b = document.createElement("button"); b.className = "item";
     b.innerHTML = '<div class="when"></div><div class="sub"></div><div class="prev"></div>';
     b.querySelector(".when").textContent = `${fmtDay(x.start)} · ${fmtShort(x.start)}`;
-    b.querySelector(".sub").textContent = `${duration(x.start, x.end)} · ${x.n} lines · ${x.langs.map(short).join(", ")}` + (x.speakers?.length > 1 ? ` · ${x.speakers.length} speakers` : "");
+    b.querySelector(".sub").textContent = `${duration(x.start, x.end)} · ${t("lines", { n: x.n })} · ${x.langs.map(short).join(", ")}` + (x.speakers?.length > 1 ? ` · ${t("speakers", { n: x.speakers.length })}` : "");
     highlight(b.querySelector(".prev"), hits[x.id] || x.preview, q);
     b.onclick = () => openTranscript(x.id, q);
     list.append(b);
@@ -951,7 +1005,7 @@ async function openTranscript(id, q = "") {
   const c = await Store.get(id); if (!c) { show("home"); return; }
   openId = id; openConvo = c;
   $("#t-title").textContent = `${fmtDay(c.start)}`;
-  $("#t-sub").textContent = `${fmtShort(c.start)}–${fmtShort(c.end)} · ${duration(c.start, c.end)} · ${c.segs.filter((g) => g.kind === "out").length} translated lines`;
+  $("#t-sub").textContent = `${fmtShort(c.start)}–${fmtShort(c.end)} · ${duration(c.start, c.end)} · ${t("translatedLines", { n: c.segs.filter((g) => g.kind === "out").length })}`;
   const box = $("#transcript"); box.textContent = "";
   let first = null;
   for (const g of c.segs || []) {
@@ -960,7 +1014,7 @@ async function openTranscript(id, q = "") {
     if (q && !first && g.text.toLowerCase().includes(q.toLowerCase())) first = p;
     box.append(p);
   }
-  $("#t-delete").classList.remove("armed"); $("#t-delete").textContent = "Delete";
+  $("#t-delete").classList.remove("armed"); $("#t-delete").textContent = t("delete");
   show("transcript-screen");
   requestAnimationFrame(() => (first ? first.scrollIntoView({ block: "center" }) : (box.scrollTop = 0)));
 }
@@ -969,11 +1023,11 @@ $("#history-back").onclick = () => show("home");
 $("#transcript-back").onclick = () => { renderHistory(); show("history"); };
 $("#search").addEventListener("input", renderHistory);
 
-$("#t-copy").onclick = async () => { try { await navigator.clipboard.writeText(asText(openConvo)); toast("Copied"); } catch { toast("Copy not allowed here"); } };
+$("#t-copy").onclick = async () => { try { await navigator.clipboard.writeText(asText(openConvo)); toast(t("copied")); } catch { toast(t("copyBlocked")); } };
 $("#t-share").onclick = async () => {
   const text = asText(openConvo);
-  if (navigator.share) { try { await navigator.share({ title: "Live Interpreter transcript", text }); } catch {} }
-  else { await navigator.clipboard?.writeText(text); toast("Sharing not available, copied instead"); }
+  if (navigator.share) { try { await navigator.share({ title: t("shareTitle"), text }); } catch {} }
+  else { await navigator.clipboard?.writeText(text); toast(t("shareFallback")); }
 };
 $("#t-download").onclick = () => {
   const c = openConvo;
@@ -985,8 +1039,8 @@ $("#t-download").onclick = () => {
 };
 $("#t-delete").onclick = () => {
   const b = $("#t-delete");
-  if (!b.classList.contains("armed")) { b.classList.add("armed"); b.textContent = "Tap again"; setTimeout(() => { b.classList.remove("armed"); b.textContent = "Delete"; }, 3000); return; }
-  Store.remove(openId).then(() => { toast("Deleted"); renderHistory(); show("history"); });
+  if (!b.classList.contains("armed")) { b.classList.add("armed"); b.textContent = t("tapAgain"); setTimeout(() => { b.classList.remove("armed"); b.textContent = t("delete"); }, 3000); return; }
+  Store.remove(openId).then(() => { toast(t("deleted")); renderHistory(); show("history"); });
 };
 
 /* ---------------- lock screen ----------------
@@ -1047,7 +1101,7 @@ addEventListener("resize", () => { if (!$("#lock").hidden) fxLayout(); });
 
 function shock(kind) { const e = $("#shock"); e.className = "shock " + kind; void e.offsetWidth; e.classList.add("go"); }
 function restart(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
-function lockMsg(text, tone = "bad") { const m = $("#lock-msg"); m.className = "lock-msg " + tone; m.textContent = text; if (text) restart(m, "show"); }
+function lockMsg(key, tone = "bad") { const m = $("#lock-msg"); m.className = "lock-msg " + tone; m.dataset.key = key; m.textContent = key ? t(key) : ""; if (key) restart(m, "show"); }
 function renderDots() {
   const box = $("#dots"), n = Math.min(14, $("#lock-input").value.length);
   box.classList.toggle("empty", n === 0);
@@ -1065,7 +1119,7 @@ function resetLockVisuals() {
   $("#lock-icon").className = "lock"; $("#lock-stage").className = "lock-stage"; $("#shock").className = "shock";
   $("#code").className = "code"; $("#dots").className = "dots empty"; $("#dots").textContent = "";
   $("#lock-input").value = ""; $("#lock-form").classList.remove("shake");
-  $("#lock-btn").disabled = false; $("#lock-btn").textContent = "Unlock";
+  $("#lock-btn").disabled = false; $("#lock-btn").textContent = t("unlock");
   $("#lock-icon").style.setProperty("--charge", 0);
 }
 
@@ -1076,11 +1130,10 @@ async function checkPasscode(code) {
   throw new Error(`Server error ${r.status}`);
 }
 
-async function lockApp(msg = "", animate = false) {
+async function lockApp(msgKey = "", animate = false) {
   if (state.pc || state.ws) disconnect();
   state.convo = null; state.passcode = ""; localStorage.removeItem("li.passcode");
-  setStatus("Ready"); resetLockVisuals(); lockMsg(msg, msg === "Locked" ? "info" : "bad");
-  $("#lock-sub").textContent = "Enter your passcode to start";
+  setStatus("ready"); resetLockVisuals(); lockMsg(msgKey, msgKey === "locked" ? "info" : "bad");
   const lock = $("#lock");
   if (animate && !reduceMotion && lock.hidden) {
     // The iris closes over the app and the shackle snaps shut.
@@ -1141,23 +1194,23 @@ $("#lock-form").onsubmit = async (e) => {
   const code = $("#lock-input").value.trim();
   const icon = $("#lock-icon"), stage = $("#lock-stage"), btn = $("#lock-btn"), dots = $("#dots");
   if (btn.disabled) return;
-  if (!code) { $("#code").classList.add("bad"); restart($("#lock-form"), "shake"); lockMsg("Type the passcode first"); buzz(30); $("#lock-input").focus(); return; }
-  btn.disabled = true; btn.textContent = "Checking…"; stage.classList.add("busy"); dots.classList.add("busy"); lockMsg("");
+  if (!code) { $("#code").classList.add("bad"); restart($("#lock-form"), "shake"); lockMsg("typeFirst"); buzz(30); $("#lock-input").focus(); return; }
+  btn.disabled = true; btn.textContent = t("checking"); stage.classList.add("busy"); dots.classList.add("busy"); lockMsg("");
   let result;
   try { result = await checkPasscode(code); } catch { result = "error"; }
   stage.classList.remove("busy"); dots.classList.remove("busy");
   if (result === "ok") {
     state.passcode = code; save("passcode", code);
-    btn.textContent = "Unlocked ✓";
+    btn.textContent = t("unlocked");
     await unlockSequence();
     return;
   }
-  btn.disabled = false; btn.textContent = "Unlock";
-  if (result === "error") { lockMsg("Can't reach the server. Check the connection and try again."); return; }
+  btn.disabled = false; btn.textContent = t("unlock");
+  if (result === "error") { lockMsg("noServer"); return; }
   // wrong: red shockwave, the lock shakes, the dots fall away
   $("#code").classList.add("bad"); dots.classList.add("bad"); stage.classList.add("bad");
   restart(icon, "shake"); restart($("#lock-form"), "shake"); shock("bad"); buzz([70, 50, 70]);
-  lockMsg("Wrong passcode. Try again.");
+  lockMsg("wrongPasscode");
   [...dots.children].forEach((d, i) => d.animate(
     [{ transform: "none", opacity: 1 }, { transform: `translateY(${26 + Math.random() * 18}px) rotate(${(Math.random() - 0.5) * 80}deg) scale(.6)`, opacity: 0 }],
     { duration: reduceMotion ? 0 : 480, delay: reduceMotion ? 0 : 120 + i * 45, easing: "cubic-bezier(.5,0,.85,.4)", fill: "forwards" }));
@@ -1165,12 +1218,37 @@ $("#lock-form").onsubmit = async (e) => {
   $("#lock-input").value = ""; renderDots(); $("#lock-input").focus();
   setTimeout(() => stage.classList.remove("bad"), 600);
 };
-$("#lock-now").onclick = () => lockApp("Locked", true);
+$("#lock-now").onclick = () => lockApp("locked", true);
+
+/* Put the whole app into "my language", now and whenever it changes. */
+function applyLanguage() {
+  document.documentElement.lang = state.me; document.title = t("appName");
+  document.querySelectorAll("[data-i18n]").forEach((e) => { e.textContent = t(e.dataset.i18n); });
+  document.querySelectorAll("[data-i18n-ph]").forEach((e) => { e.placeholder = t(e.dataset.i18nPh); });
+  document.querySelectorAll("[data-i18n-aria]").forEach((e) => { e.setAttribute("aria-label", t(e.dataset.i18nAria)); });
+  $("#dots").dataset.ph = t("passcode");
+  const m = $("#lock-msg"); if (m.dataset.key) m.textContent = t(m.dataset.key);
+  ["#menu-ui", "#menu-me", "#menu-them"].forEach((id) => $(id)._refresh?.());
+  setStatus(...state.status); render(); renderDiag();
+  refreshMetas($("#captions"), true);
+  if (!$("#history").hidden) renderHistory();
+  if (!$("#transcript-screen").hidden && openId) openTranscript(openId);
+}
+function setMyLanguage(v) {
+  if (v === state.them) { state.them = state.me; save("them", state.them); $("#menu-them")._set(state.them); }
+  state.me = v; save("me", v); save("langChosen", "1");
+  $("#menu-ui")._set(v); $("#menu-me")._set(v);
+  $(".lock-lang").classList.remove("first");
+  applyLanguage();
+}
+makeMenu($("#menu-ui"), state.me, (v) => setMyLanguage(v));
+if (!saved("langChosen", "")) $(".lock-lang").classList.add("first");
+applyLanguage();
 
 render();
 if (state.passcode) {
   enterApp();
-  checkPasscode(state.passcode).then((r) => { if (r === "wrong" && !state.pc) lockApp("Passcode changed. Enter the new one.", true); }).catch(() => {});
+  checkPasscode(state.passcode).then((r) => { if (r === "wrong" && !state.pc) lockApp("passcodeChanged", true); }).catch(() => {});
 } else {
   lockApp();
 }

@@ -1,6 +1,6 @@
 // App shell cache so the installed app opens instantly; translation itself always needs the network.
-const CACHE = "li-shell-v8";
-const SHELL = ["/", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/maskable-512.png"];
+const CACHE = "li-shell-v9";
+const SHELL = ["/", "/i18n.js", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/maskable-512.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
