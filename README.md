@@ -2,7 +2,7 @@
 
 A live interpreter that runs in the browser. Put the phone or laptop near the conversation and hear it translated in your earbuds, about 1–2 seconds behind the speaker. Captions on screen show what was said, the translation, and who said it.
 
-It works between any two languages it supports. The speaker's language (70+) is detected automatically, and you choose the language you hear from 14: English, Japanese, Chinese, Korean, Hindi, Spanish, French, German, Italian, Portuguese, Russian, Indonesian, Vietnamese and Thai. Thai is not on OpenAI's own list of 13; it was added on 11 Dec 2026, and Thai speech in and English⇄Thai Conversation mode were tested working.
+It works between any two languages it supports. The speaker's language (70+) is detected automatically, and you choose the language you hear from 14: English, Japanese, Chinese, Korean, Hindi, Spanish, French, German, Italian, Portuguese, Russian, Indonesian, Vietnamese and Thai. Thai is not on OpenAI's own list of 13. It was added on 11 Dec 2026 and tested working on the live app: Thai speech in, Thai voice out, and English⇄Thai Conversation mode.
 
 It runs on Android, iPhone and desktop browsers, and can be installed as an app.
 

@@ -1,8 +1,8 @@
 // Mints a short-lived OpenAI translation key for the page; the real key never leaves the Worker.
 const CLIENT_SECRETS_URL = "https://api.openai.com/v1/realtime/translations/client_secrets";
 const MODEL = "gpt-realtime-translate";
-// The 13 output languages OpenAI lists for this model, plus Thai, which is being tried (11 Dec 2026: not in
-// OpenAI's list; if OpenAI refuses it, the error goes back to the page). Codes are ISO 639-1.
+// The 13 output languages OpenAI lists for this model, plus Thai: not on OpenAI's list, but tested live on
+// 11 Dec 2026 (session accepted, Thai voice and text came back). Codes are ISO 639-1.
 const OUTPUT_LANGUAGES = new Set(["en", "ja", "es", "pt", "fr", "ru", "zh", "de", "ko", "hi", "id", "vi", "it", "th"]);
 
 function json(body, status = 200) {

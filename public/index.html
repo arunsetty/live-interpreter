@@ -663,6 +663,9 @@ for (let i = 0; i < BAR_COUNT; i++) $("#bars").appendChild(document.createElemen
    Each stream is grouped into sentences on its own; the screen shows them in arrival order. */
 const SENTENCE_END = /[。．？！?!.…]["」』)）]?\s*$/;
 const GAP_MS = 2500;
+// Thai writes no full stops, so its translation never "ends a sentence". Measured on 11 Dec 2026: pieces
+// inside a Thai sentence came 0.4-0.5 s apart, the pauses between sentences 1.9-3.1 s.
+const NO_STOP_LANGS = new Set(["th"]), NO_STOP_GAP_MS = 1200;
 // A translation with no original speech heard around it is how every invented translation looked in testing.
 const UNCLEAR_MS = 5000;
 
@@ -706,7 +709,8 @@ function addDelta(kind, delta, o = {}) {
   const text = p?._seg.text || "";
   const finished = SENTENCE_END.test(text) && (kind === "src" || /^\s/.test(delta));
   const otherVoice = o.speaker && p && p._seg.speaker !== o.speaker;
-  if (!p || finished || otherVoice || now - state.last[kind] > GAP_MS) p = openSeg(kind, o);
+  const gap = kind === "out" && NO_STOP_LANGS.has(o.lang ?? target()) ? NO_STOP_GAP_MS : GAP_MS;
+  if (!p || finished || otherVoice || now - state.last[kind] > gap) p = openSeg(kind, o);
   p._seg.text += delta; p._seg.tl = now;
   p.querySelector(".txt").textContent = p._seg.text.trim();
   state.last[kind] = now;
