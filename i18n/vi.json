@@ -87,5 +87,10 @@
   "diagSummary": "Đã nghe {heard}   Đã dịch {translated}   Âm thanh ra: {audio}",
   "yes": "có",
   "notYet": "chưa",
-  "diagLabels": "Nhận diện người nói: {n} người nói, {words} từ"
+  "diagLabels": "Nhận diện người nói: {n} người nói, {words} từ",
+  "iTalk": "Hội thoại",
+  "bothSpeak": "Cả hai cùng nói",
+  "hintTalk": "Đặt điện thoại giữa hai người. Mỗi người nói ngôn ngữ của mình. Nửa trên dành cho người kia, được lật ngược để họ dễ đọc. Bạn cũng nghe {lang} qua tai nghe.",
+  "talkTheirs": "Hãy nói bằng ngôn ngữ của bạn. Lời người kia sẽ hiện ở đây bằng ngôn ngữ của bạn.",
+  "talkFailed": "Không thể bắt đầu chế độ hội thoại: {reason}"
 }

@@ -87,5 +87,10 @@
   "diagSummary": "已识别 {heard}   已翻译 {translated}   音频输出：{audio}",
   "yes": "是",
   "notYet": "尚未",
-  "diagLabels": "说话人标记：{n} 位说话人，{words} 个词"
+  "diagLabels": "说话人标记：{n} 位说话人，{words} 个词",
+  "iTalk": "对话",
+  "bothSpeak": "双方说话",
+  "hintTalk": "把手机放在你们中间。每人说自己的语言。上半部分给对方看，倒过来显示，方便对方阅读。你的耳机里也会听到{lang}。",
+  "talkTheirs": "请说您自己的语言。对方说的话会以您的语言显示在这里。",
+  "talkFailed": "无法启动对话模式：{reason}"
 }

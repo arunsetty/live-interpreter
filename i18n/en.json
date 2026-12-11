@@ -87,5 +87,10 @@
   "diagSummary": "Heard {heard}   Translated {translated}   Audio out: {audio}",
   "yes": "yes",
   "notYet": "not yet",
-  "diagLabels": "Speaker labels: {n} speakers, {words} words"
+  "diagLabels": "Speaker labels: {n} speakers, {words} words",
+  "iTalk": "Conversation",
+  "bothSpeak": "Both speak",
+  "hintTalk": "Put the phone between you. Each person speaks their own language. The top half is for them, upside down so they can read it. You also hear {lang} in your earbuds.",
+  "talkTheirs": "Speak in your language. What the other person says appears here in your language.",
+  "talkFailed": "Conversation mode could not start: {reason}"
 }

@@ -53,9 +53,10 @@
   .orb small { display:block; font-weight:500; font-size:12px; opacity:.9; margin-top:2px; }
   .orb:disabled { filter: grayscale(.4) brightness(.8); animation:none; }
 
-  .seg { position:relative; display:grid; grid-template-columns:1fr 1fr; background:var(--glass); border:1px solid var(--line); border-radius:16px; padding:4px; backdrop-filter: blur(10px); }
-  .seg .thumb { position:absolute; top:4px; bottom:4px; left:4px; width:calc(50% - 4px); border-radius:12px; background:var(--grad); transition: transform .35s cubic-bezier(.2,.8,.2,1); opacity:.9; }
-  .seg[data-dir="speak"] .thumb { transform: translateX(100%); background: linear-gradient(135deg, var(--green), var(--blue)); }
+  .seg { position:relative; display:grid; grid-template-columns:1fr 1fr 1fr; background:var(--glass); border:1px solid var(--line); border-radius:16px; padding:4px; backdrop-filter: blur(10px); }
+  .seg .thumb { position:absolute; top:4px; bottom:4px; left:4px; width:calc((100% - 8px) / 3); border-radius:12px; background:var(--grad); transition: transform .35s cubic-bezier(.2,.8,.2,1); opacity:.9; }
+  .seg[data-dir="talk"] .thumb { transform: translateX(100%); background: linear-gradient(135deg, var(--violet), var(--pink)); }
+  .seg[data-dir="speak"] .thumb { transform: translateX(200%); background: linear-gradient(135deg, var(--green), var(--blue)); }
   .seg button { position:relative; border:0; background:none; padding:12px 8px; border-radius:12px; cursor:pointer; text-align:center; font-weight:600; }
   .seg button b, .orb b { font-weight:inherit; display:block; }
   .seg button small { display:block; font-weight:400; font-size:12px; opacity:.8; }
@@ -122,6 +123,21 @@
   #diag.open { display:block; }
   #live-error { color:var(--bad); font-size:13px; white-space:pre-wrap; }
   .waiting { margin:auto; text-align:center; color:var(--mute); }
+  /* Conversation mode: the phone lies between two people. The top half faces them (turned around). */
+  #talk { flex:1; min-height:0; display:flex; flex-direction:column; }
+  #live:not(.talk) #talk, #live.talk #captions, #live.talk #live-swap { display:none; }
+  .pane { flex:1; min-height:0; overflow-y:auto; display:flex; flex-direction:column; gap:12px; padding:14px 4px; }
+  .pane::before { content:""; flex:1; }
+  .pane .waiting { margin:0 auto; padding:0 12px; }
+  .pane.theirs { transform: rotate(180deg); }
+  .divider { height:2px; flex:none; border-radius:2px; background: var(--grad); opacity:.7; box-shadow: 0 0 18px rgba(139,92,246,.6); margin:4px 0; }
+  .tt { animation: rise .45s cubic-bezier(.2,.8,.2,1); }
+  .tt .meta { font-size:11px; color:var(--mute); margin-bottom:2px; }
+  .tt .x { font-size:16px; color:var(--mute); }
+  .tt.in .x { font-size:22px; font-weight:600; color:var(--fg); }
+  .tt.in.latest .x { font-size:28px; background: linear-gradient(90deg, #fff, #cfe0ff); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .theirs .tt.in.latest .x { background: linear-gradient(90deg, #6ff2cf, #22d3a6); -webkit-background-clip:text; background-clip:text; }
+  .tt.ghost .x { opacity:.75; }
   .mini { display:flex; align-items:center; gap:14px; padding-top:8px; }
   .mini-orb { width:54px; height:54px; border-radius:50%; background:var(--grad); flex:none; transform: scale(calc(1 + var(--lvl) * .35));
     box-shadow: 0 0 calc(10px + var(--lvl) * 50px) rgba(79,140,255,.7); transition: transform .08s linear, box-shadow .08s linear; }
@@ -317,6 +333,7 @@
     <div class="seg" id="seg" data-dir="listen">
       <div class="thumb"></div>
       <button id="dir-listen"><b data-i18n="iListen">I listen</b><small data-i18n="theySpeak">They speak</small></button>
+      <button id="dir-talk"><b data-i18n="iTalk">Conversation</b><small data-i18n="bothSpeak">Both speak</small></button>
       <button id="dir-speak"><b data-i18n="iSpeak">I speak</b><small data-i18n="theyListen">They listen</small></button>
     </div>
     <div class="langs">
@@ -361,6 +378,11 @@
   <div id="live-error"></div>
   <div id="diag"></div>
   <div id="captions" aria-live="polite"><div class="waiting" id="waiting" data-i18n="waiting">Listening… start talking</div></div>
+  <div id="talk">
+    <div class="pane theirs" id="pane-them" aria-live="polite"></div>
+    <div class="divider"></div>
+    <div class="pane mine" id="pane-me" aria-live="polite"></div>
+  </div>
   <div class="mini">
     <div class="mini-orb"></div>
     <div class="bars" id="bars"></div>
@@ -421,10 +443,12 @@ const name = (c) => (LANGS.find(([k]) => k === c) || [c, c])[1];
    Text lives in /i18n.js (one key per string, English is the source). Language names come from the
    browser (Intl.DisplayNames), so each name is right in every language without a hand-made table. */
 const I18N = window.I18N || {};
-function t(key, vars = {}) {
-  const s = I18N[state.me]?.[key] ?? I18N.en?.[key] ?? key;
+// tIn: text in any language (the other person's half in conversation mode); t: in my language.
+function tIn(lang, key, vars = {}) {
+  const s = I18N[lang]?.[key] ?? I18N.en?.[key] ?? key;
   return s.replace(/\{(\w+)\}/g, (_, k) => (vars[k] ?? ""));
 }
+const t = (key, vars) => tIn(state.me, key, vars);
 const namers = {};
 // cap: true for a name standing alone (buttons, menus); false inside a sentence, where languages such as
 // Spanish, French and Russian write language names in lower case ("Oigo inglés").
@@ -457,7 +481,7 @@ const state = {
   open: { src: null, out: null }, last: { src: 0, out: 0 }, counts: {},
 };
 state.them = saved("them", state.me === "ja" ? "en" : "ja");
-const target = () => (state.dir === "listen" ? state.me : state.them);
+const target = () => (state.dir === "speak" ? state.them : state.me);
 
 /* ---------------- screens ---------------- */
 const SCREENS = ["lock", "home", "live", "history", "transcript-screen"];
@@ -585,7 +609,14 @@ function pressOnly(container, btn) { container.querySelectorAll(".chip").forEach
 
 function render() {
   $("#seg").dataset.dir = state.dir;
+  $("#live").classList.toggle("talk", state.dir === "talk");
   const me = langName(state.me, state.me, false), them = langName(state.them, state.me, false);
+  if (state.dir === "talk") {
+    const pair = `${short(state.me)} ⇄ ${short(state.them)}`;
+    $("#go-sub").textContent = pair; $("#live-langs").textContent = pair;
+    $("#hint").textContent = t("hintTalk", { lang: me });
+    return;
+  }
   $("#go-sub").textContent = state.dir === "listen" ? t("goListen", { lang: me }) : t("goSpeak", { lang: them });
   $("#hint").textContent = state.dir === "listen" ? t("hintListen", { lang: me }) : t("hintSpeak", { lang: them });
   $("#live-langs").textContent = state.dir === "listen" ? t("liveListen", { lang: me }) : t("liveSpeak", { lang: them });
@@ -602,6 +633,7 @@ makeMenu($("#menu-me"), state.me, (v) => setMyLanguage(v));
 makeMenu($("#menu-them"), state.them, async (v) => { state.them = v; save("them", v); render(); });
 $("#dir-listen").onclick = () => changeDirection("listen");
 $("#dir-speak").onclick = () => changeDirection("speak");
+$("#dir-talk").onclick = () => changeDirection("talk");
 $("#swap").onclick = () => changeDirection(state.dir === "listen" ? "speak" : "listen");
 $("#live-swap").onclick = () => changeDirection(state.dir === "listen" ? "speak" : "listen");
 
@@ -691,8 +723,9 @@ function onEvent(ev) {
   state.counts[msg.type] = (state.counts[msg.type] || 0) + 1;
   if (state.counts[msg.type] === 1) diag("first " + msg.type);
   switch (msg.type) {
-    case "session.input_transcript.delta": addDelta("src", msg.delta); labelRecent(); setStatus("hearing", "live"); break;
-    case "session.output_transcript.delta": addDelta("out", msg.delta); labelRecent(); setStatus("translating", "live"); break;
+    // In conversation mode the words on screen come from Soniox; OpenAI only gives the voice in my earbuds.
+    case "session.input_transcript.delta": if (state.dir !== "talk") { addDelta("src", msg.delta); labelRecent(); } setStatus("hearing", "live"); break;
+    case "session.output_transcript.delta": if (state.dir !== "talk") { addDelta("out", msg.delta); labelRecent(); } setStatus("translating", "live"); break;
     case "error": showError(JSON.stringify(msg.error || msg)); break;
     default: if (String(msg.type).includes("error")) showError(JSON.stringify(msg));
   }
@@ -782,7 +815,9 @@ async function connectSoniox() {
   await new Promise((ok, fail) => { ws.onopen = ok; ws.onerror = () => fail(new Error("Could not reach the speaker label service.")); });
   ws.send(JSON.stringify({
     model: "stt-rt-v6", audio_format: "pcm_s16le", sample_rate: 16000, num_channels: 1,
-    language_hints: [...new Set([state.them, state.me])], enable_speaker_diarization: true,
+    language_hints: [...new Set([state.them, state.me])], enable_speaker_diarization: state.dir !== "talk" || state.labels === "on",
+    // Conversation mode: Soniox tells which language each word is in and translates each way on its own.
+    ...(state.dir === "talk" ? { enable_language_identification: true, translation: { type: "two_way", language_a: state.me, language_b: state.them } } : {}),
   }));
   ws.onmessage = onSoniox;
   ws.onclose = (e) => { diag("speaker labels closed " + e.code); state.sx?.done?.(); };
@@ -804,6 +839,7 @@ function onSoniox(ev) {
   let msg; try { msg = JSON.parse(ev.data); } catch { return; }
   if (msg.error_code || msg.error_message) { diag(`speaker labels error: ${msg.error_message || msg.error_type} (${msg.error_code})`); return; }
   const sx = state.sx; if (!sx) return;
+  if (state.dir === "talk") { onTalk(msg); return; }
   for (const t of msg.tokens || []) {
     if (!t.speaker || t.start_ms == null || /^<\w+>$/.test(t.text || "")) continue;
     sx.words.set(t.start_ms, t.speaker); // a later message (and the final one) overwrites an early guess
@@ -841,6 +877,102 @@ async function finishSoniox() {
   await new Promise((done) => { state.sx.done = done; ws.send(""); setTimeout(done, 1500); });
 }
 
+/* ---------------- conversation mode ----------------
+   Soniox sends each sentence as it was said (translation_status "original", with its language) and then
+   the same sentence in the other language ("translation"). One turn = one sentence and its translation.
+   Each half of the screen shows every turn in that half's language: what the other side said large,
+   what this side said small (so each person can see they were understood). Words Soniox has not settled
+   yet (is_final false) are drawn on top of the last turn and replaced by the next message. */
+let T = { turns: [], view: [] };
+function feedTalk(list, tk, real) {
+  const tr = tk.translation_status === "translation";
+  let cur = list.at(-1);
+  if (!tr) {
+    const otherLang = tk.language && cur?.lang && tk.language !== cur.lang;
+    const otherVoice = state.labels === "on" && tk.speaker && cur?.speaker && tk.speaker !== cur.speaker;
+    if (!cur || cur.trans || otherLang || otherVoice) { cur = { t: Date.now(), lang: "", tlang: "", speaker: "", orig: "", trans: "" }; list.push(cur); }
+    cur.orig += tk.text; cur.lang ||= tk.language || ""; if (state.labels === "on") cur.speaker ||= tk.speaker || "";
+  } else {
+    if (!cur) { cur = { t: Date.now(), lang: tk.source_language || "", tlang: "", speaker: "", orig: "", trans: "" }; list.push(cur); }
+    cur.trans += tk.text; cur.tlang ||= tk.language || "";
+  }
+  cur.tl = Date.now();
+  if (real) talkSegs(cur);
+}
+// Each turn is saved as the usual pair of transcript lines, so History, export and search work unchanged.
+function talkSegs(tr) {
+  const c = state.convo; if (!c) return;
+  const dir = tr.lang === state.me ? "speak" : "listen";
+  const base = { dir, ...(tr.speaker ? { speaker: tr.speaker } : {}) };
+  if (!tr.src) { tr.src = { t: tr.t, kind: "src", text: "" }; c.segs.push(tr.src); }
+  Object.assign(tr.src, base, { lang: tr.lang, text: tr.orig, tl: tr.tl });
+  if (tr.trans) {
+    if (!tr.out) { tr.out = { t: tr.tl, kind: "out", text: "" }; c.segs.push(tr.out); }
+    Object.assign(tr.out, base, { lang: tr.tlang, text: tr.trans, tl: tr.tl });
+  }
+  scheduleSave();
+}
+function onTalk(msg) {
+  const sx = state.sx, pending = [];
+  for (const tk of msg.tokens || []) {
+    if (!tk.text || /^<\w+>$/.test(tk.text)) continue;
+    if (!tk.is_final) { pending.push(tk); continue; }
+    feedTalk(T.turns, tk, true);
+    if (tk.speaker) sx.speakers.add(tk.speaker);
+    state.counts["sx.words"] = (state.counts["sx.words"] || 0) + 1;
+  }
+  const last = T.turns.at(-1);
+  T.view = last ? [{ ...last }] : [];
+  for (const tk of pending) feedTalk(T.view, tk, false);
+  if (pending.length) setStatus(pending.some((x) => x.translation_status !== "translation") ? "hearing" : "translating", "live");
+  drawTalk();
+  if (msg.finished) sx.done?.();
+  renderDiag();
+}
+function talkCell(pane, ghost) {
+  pane.querySelector(".waiting")?.remove();
+  const e = document.createElement("div"); e.className = "tt" + (ghost ? " ghost" : "");
+  e.innerHTML = '<div class="meta"></div><div class="x"></div>'; pane.append(e); return e;
+}
+function paintTalk(tr, el) {
+  for (const side of ["me", "them"]) {
+    const L = side === "me" ? state.me : state.them, e = el[side], own = tr.lang === L;
+    e.classList.toggle("in", !own);
+    e.querySelector(".x").textContent = (own ? tr.orig : tr.trans || tr.orig && "…").trim();
+    const m = e.querySelector(".meta"); m.textContent = "";
+    if (tr.speaker) {
+      const w = document.createElement("span"); w.className = "who"; w.dataset.sp = tr.speaker;
+      w.textContent = state.convo?.names?.[tr.speaker] || tIn(L, "speaker", { n: tr.speaker }); m.append(w);
+    }
+  }
+}
+function drawTalk(all = false) {
+  const panes = { me: $("#pane-me"), them: $("#pane-them") };
+  document.querySelectorAll("#talk .ghost").forEach((e) => e.remove());
+  for (const tr of T.turns) if (!tr.el) tr.el = { me: talkCell(panes.me), them: talkCell(panes.them) };
+  for (const tr of all ? T.turns : T.turns.slice(-2)) paintTalk(tr, tr.el);
+  const last = T.turns.at(-1);
+  T.view.forEach((v, i) => {
+    if (i === 0 && last) paintTalk(v, last.el);
+    else paintTalk(v, { me: talkCell(panes.me, true), them: talkCell(panes.them, true) });
+  });
+  for (const p of Object.values(panes)) {
+    const ins = p.querySelectorAll(".tt.in");
+    p.querySelectorAll(".latest").forEach((e) => e.classList.remove("latest"));
+    ins[ins.length - 1]?.classList.add("latest");
+    p.scrollTop = p.scrollHeight;
+  }
+}
+function resetTalk() {
+  T = { turns: [], view: [] };
+  $("#pane-me").innerHTML = '<div class="waiting"></div>'; $("#pane-me .waiting").textContent = t("waiting");
+  $("#pane-them").innerHTML = '<div class="waiting"></div>'; $("#pane-them .waiting").textContent = tIn(state.them, "talkTheirs");
+}
+$("#talk").addEventListener("click", (e) => {
+  const w = e.target.closest(".who"); if (!w || !state.convo) return;
+  askName(w.dataset.sp, state.convo, () => { drawTalk(true); scheduleSave(); });
+});
+
 /* ---------------- speaker names ---------------- */
 let naming = null;
 function askName(sp, convo, onDone) {
@@ -874,7 +1006,8 @@ $("#transcript").addEventListener("click", (e) => {
 /* ---------------- session ---------------- */
 async function connect() {
   const passcode = state.passcode;
-  const audio = { echoCancellation: false, noiseSuppression: false, autoGainControl: true };
+  // Conversation mode on a laptop may play the translation out loud: cancel it so it is not heard as a third speaker.
+  const audio = { echoCancellation: state.dir === "talk", noiseSuppression: false, autoGainControl: true };
   if (state.mic) audio.deviceId = { exact: state.mic };
   diag("asking for microphone");
   state.stream = await navigator.mediaDevices.getUserMedia({ audio });
@@ -913,7 +1046,9 @@ async function connect() {
   const answer = await sdp.text();
   if (!sdp.ok) throw new Error(`OpenAI ${sdp.status}: ${answer.slice(0, 300)}`);
   await pc.setRemoteDescription({ type: "answer", sdp: answer });
-  if (state.labels === "on") {
+  if (state.dir === "talk") {
+    try { await connectSoniox(); } catch (err) { throw new Error(t("talkFailed", { reason: err.message })); }
+  } else if (state.labels === "on") {
     try { await connectSoniox(); }
     catch (err) { diag("speaker labels off: " + err.message); toast(t("labelsUnavailable")); state.ws?.close(); state.ws = null; state.sx = null; }
   }
@@ -939,6 +1074,7 @@ async function start() {
   state.convo = { id: String(Date.now()), start: Date.now(), end: 0, segs: [] };
   state.counts = {}; diagLines.length = 0; $("#live-error").textContent = ""; renderDiag();
   $("#captions").innerHTML = '<div class="waiting" id="waiting" data-i18n="waiting"></div>'; $("#waiting").textContent = t("waiting");
+  resetTalk();
   render();
   try {
     await connect();

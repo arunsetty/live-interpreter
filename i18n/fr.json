@@ -87,5 +87,10 @@
   "diagSummary": "Entendu {heard}   Traduit {translated}   Sortie audio : {audio}",
   "yes": "oui",
   "notYet": "pas encore",
-  "diagLabels": "Identification des intervenants : {n} intervenants, {words} mots"
+  "diagLabels": "Identification des intervenants : {n} intervenants, {words} mots",
+  "iTalk": "Conversation",
+  "bothSpeak": "Chacun parle",
+  "hintTalk": "Pose le téléphone entre vous. Chacun parle sa propre langue. La moitié du haut est pour l'autre personne, à l'envers pour qu'elle puisse la lire. Tu entends aussi la traduction en {lang} dans tes écouteurs.",
+  "talkTheirs": "Parle dans ta langue. Ce que dit l'autre personne s'affiche ici dans ta langue.",
+  "talkFailed": "Impossible de lancer le mode conversation : {reason}"
 }

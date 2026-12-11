@@ -87,5 +87,10 @@
   "diagSummary": "Gehört {heard}   Übersetzt {translated}   Audioausgabe: {audio}",
   "yes": "ja",
   "notYet": "noch nicht",
-  "diagLabels": "Sprechererkennung: {n} Sprecher, {words} Wörter"
+  "diagLabels": "Sprechererkennung: {n} Sprecher, {words} Wörter",
+  "iTalk": "Gespräch",
+  "bothSpeak": "Beide sprechen",
+  "hintTalk": "Leg das Handy zwischen euch. Jeder spricht seine eigene Sprache. Die obere Hälfte ist für die andere Person und steht auf dem Kopf, damit sie sie lesen kann. In deinen Ohrhörern hörst du außerdem {lang}.",
+  "talkTheirs": "Sprich in deiner Sprache. Was die andere Person sagt, erscheint hier in deiner Sprache.",
+  "talkFailed": "Gesprächsmodus konnte nicht starten: {reason}"
 }

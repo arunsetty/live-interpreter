@@ -87,5 +87,10 @@
   "diagSummary": "Didengar {heard}   Diterjemahkan {translated}   Audio keluar: {audio}",
   "yes": "ya",
   "notYet": "belum",
-  "diagLabels": "Label pembicara: {n} pembicara, {words} kata"
+  "diagLabels": "Label pembicara: {n} pembicara, {words} kata",
+  "iTalk": "Percakapan",
+  "bothSpeak": "Keduanya bicara",
+  "hintTalk": "Letakkan ponsel di antara kalian. Masing-masing berbicara dalam bahasanya sendiri. Bagian atas untuk lawan bicara, terbalik agar mudah dibaca. Anda juga mendengar {lang} di earbud.",
+  "talkTheirs": "Bicaralah dalam bahasa Anda. Ucapan lawan bicara akan muncul di sini dalam bahasa Anda.",
+  "talkFailed": "Mode percakapan tidak bisa dimulai: {reason}"
 }
