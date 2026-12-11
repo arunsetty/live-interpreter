@@ -1,5 +1,5 @@
 // App shell cache so the installed app opens instantly; translation itself always needs the network.
-const CACHE = "li-shell-v6";
+const CACHE = "li-shell-v7";
 const SHELL = ["/", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/maskable-512.png"];
 
 self.addEventListener("install", (e) => {

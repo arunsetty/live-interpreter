@@ -135,35 +135,96 @@
   .toast { position:fixed; left:50%; bottom:calc(env(safe-area-inset-bottom) + 90px); transform: translate(-50%, 20px); background:#1d2240; border:1px solid var(--line); padding:10px 16px; border-radius:999px; font-size:14px; opacity:0; transition: all .3s; pointer-events:none; z-index:50; }
   .toast.show { opacity:1; transform: translate(-50%, 0); }
   /* ----- lock screen ----- */
-  #lock { justify-content:center; align-items:center; text-align:center; gap:22px; }
-  #lock.leaving { opacity:0; transform: scale(1.08); transition: opacity .5s ease .25s, transform .6s ease .2s; }
-  .lock { position:relative; width:150px; height:170px; display:grid; place-items:center; animation: bob 4s ease-in-out infinite; }
-  .lock::before { content:""; position:absolute; inset:10px -10px -6px; border-radius:50%; background: radial-gradient(circle, rgba(139,92,246,.45), transparent 65%); filter: blur(18px); animation: glow 3.2s ease-in-out infinite; }
-  .lock svg { position:relative; overflow:visible; filter: drop-shadow(0 12px 30px rgba(79,140,255,.45)); }
-  .lock .shackle { transform-box: view-box; transform-origin: 88px 60px; transition: transform .55s cubic-bezier(.3,1.7,.5,1); }
-  .lock .keyhole { transform-box: fill-box; transform-origin: center; }
-  .lock.open .shackle { transform: translateY(-16px) rotate(28deg); }
-  .lock.open { animation: none; transform: scale(1.06); transition: transform .4s; }
-  .lock.open::before { background: radial-gradient(circle, rgba(34,211,166,.6), transparent 65%); }
-  .lock.shake { animation: shake .5s cubic-bezier(.36,.07,.19,.97); }
+  @property --hole { syntax: '<length>'; inherits: false; initial-value: 0px; }
+  #lock { z-index:10; justify-content:center; align-items:center; text-align:center; gap:18px; overflow:hidden;
+    background: radial-gradient(60% 45% at 50% 30%, rgba(139,92,246,.24), transparent 70%),
+                radial-gradient(50% 40% at 12% 88%, rgba(34,211,166,.14), transparent 70%),
+                radial-gradient(45% 40% at 92% 80%, rgba(79,140,255,.18), transparent 70%), var(--bg); }
+  #lock.iris, #lock.closing { transition:none; opacity:1; transform:none; visibility:visible;
+    -webkit-mask-image: radial-gradient(circle at var(--cx, 50%) var(--cy, 35%), transparent var(--hole), #000 calc(var(--hole) + 2px));
+            mask-image: radial-gradient(circle at var(--cx, 50%) var(--cy, 35%), transparent var(--hole), #000 calc(var(--hole) + 2px)); }
+  #lock.iris { animation: iris 1.05s cubic-bezier(.6,0,.3,1) forwards; }
+  #lock.closing { animation: iris .7s cubic-bezier(.6,0,.3,1) reverse both; }
+  @keyframes iris { from { --hole: 0px; } to { --hole: 160vmax; } }
+  #fx { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+  #lock > :not(canvas) { position:relative; z-index:1; }
+
+  .lock-stage { width:250px; height:250px; display:grid; place-items:center; margin-bottom:-6px; animation: drop 1s cubic-bezier(.2,1.35,.4,1) both; }
+  .lock-stage > * { grid-area: 1 / 1; }
+  @keyframes drop { from { opacity:0; transform: translateY(-60px) scale(.6) rotate(-8deg); } }
+  .halo { width:210px; height:210px; border-radius:50%; opacity:.9;
+    background: conic-gradient(transparent 0 12%, #4f8cff 30%, #8b5cf6 52%, #22d3a6 74%, transparent 92%);
+    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+            mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+    animation: spin 7s linear infinite; transition: opacity .6s, transform .8s cubic-bezier(.2,.8,.2,1); }
+  .halo.soft { filter: blur(16px); opacity:.7; width:220px; height:220px; }
+  .halo.inner { width:170px; height:170px; opacity:.35; animation-duration: 11s; animation-direction: reverse; }
+  @keyframes spin { to { transform: rotate(1turn); } }
+  .lock-stage.busy .halo { animation-duration: .8s; }
+  .lock-stage.busy .halo.inner { animation-duration: 1.2s; }
+  .lock-stage.bad .halo { background: conic-gradient(transparent 0 12%, #ff6b81 40%, #f472b6 70%, transparent 92%); }
+  .lock-stage.ok .halo { background: conic-gradient(#22d3a6, #6ff2cf, #4f8cff, #22d3a6); opacity:0; transform: scale(1.6); }
+  .shock { width:120px; height:120px; border-radius:50%; border:2px solid #fff; opacity:0; pointer-events:none; }
+  .shock.go { animation: shock .9s cubic-bezier(.15,.8,.25,1); }
+  .shock.ok { border-color:#6ff2cf; box-shadow: 0 0 40px #22d3a6, inset 0 0 40px #22d3a6; }
+  .shock.bad { border-color: var(--bad); box-shadow: 0 0 30px var(--bad), inset 0 0 20px var(--bad); }
+  .shock.shut { border-color:#a9b8ff; box-shadow: 0 0 30px #8b5cf6; }
+  @keyframes shock { from { opacity:1; transform: scale(.55); } to { opacity:0; transform: scale(3.2); } }
+
+  .lock { width:132px; height:154px; display:grid; place-items:center; animation: bob 4.2s ease-in-out infinite; transition: transform .45s cubic-bezier(.3,1.6,.5,1); }
+  .lock svg { overflow:visible; filter: drop-shadow(0 14px 34px rgba(79,140,255,.5)) drop-shadow(0 0 2px rgba(255,255,255,.3)); transition: filter .5s; }
+  .lock .shackle { transform-box: view-box; transform-origin: 88px 62px; transition: transform .6s cubic-bezier(.25,1.8,.45,1); }
+  .lock .keyhole { transform-box: fill-box; transform-origin: 50% 35%; transition: transform .28s cubic-bezier(.4,1.6,.5,1), fill .3s; }
+  .lock .core { opacity: calc(.15 + var(--charge, 0) * .85); transition: opacity .25s; }
+  .lock .sheen { transform-box: view-box; animation: sweep 4.6s ease-in-out infinite; }
+  @keyframes sweep { 0%, 55% { transform: translateX(-70px) skewX(-22deg); } 80%, 100% { transform: translateX(190px) skewX(-22deg); } }
+  @keyframes bob { 50% { transform: translateY(-9px); } }
+  .lock.tick { animation: tick .18s ease-out; }
+  @keyframes tick { 50% { transform: scale(1.05) translateY(-2px); } }
+  .lock.turn .keyhole { transform: rotate(90deg); }
+  .lock.open { animation:none; transform: scale(1.1); }
+  .lock.open .shackle { transform: translateY(-20px) rotate(32deg); }
+  .lock.open svg { filter: drop-shadow(0 14px 40px rgba(34,211,166,.75)) drop-shadow(0 0 3px rgba(255,255,255,.5)); }
+  .lock.open .keyhole { fill:#06372c; }
+  .lock.shake { animation: shake .55s cubic-bezier(.36,.07,.19,.97); }
   .lock.shake .keyhole { fill: var(--bad); }
-  .lock.busy .keyhole { animation: blink .8s ease-in-out infinite; }
-  @keyframes bob { 50% { transform: translateY(-8px); } }
-  @keyframes glow { 50% { opacity:.55; transform: scale(1.08); } }
-  @keyframes shake { 10%,90% { transform: translateX(-2px); } 20%,80% { transform: translateX(5px); } 30%,50%,70% { transform: translateX(-10px) rotate(-4deg); } 40%,60% { transform: translateX(10px) rotate(4deg); } }
-  @keyframes blink { 50% { opacity:.3; } }
-  .lock-title { font-size:26px; font-weight:800; background:var(--grad); -webkit-background-clip:text; background-clip:text; color:transparent; margin:0; }
-  .lock-sub { color:var(--mute); font-size:14px; margin:-12px 0 0; }
-  .lock-form { width:min(340px, 100%); display:flex; flex-direction:column; gap:12px; }
-  .lock-form input { text-align:center; font-size:20px; letter-spacing:6px; padding:14px; border-radius:16px; transition: border-color .2s, box-shadow .2s; }
-  .lock-form input:focus { box-shadow: 0 0 0 4px rgba(79,140,255,.2); }
-  .lock-form input.bad { border-color: var(--bad); box-shadow: 0 0 0 4px rgba(255,107,129,.2); }
-  .primary { border:0; border-radius:16px; padding:14px; font-weight:700; font-size:16px; color:#fff; background:var(--grad); background-size:200% 200%; cursor:pointer; animation: sheen 6s ease infinite; transition: transform .15s, filter .2s; }
+  .lock.shake svg { filter: drop-shadow(0 12px 30px rgba(255,107,129,.6)); }
+  @keyframes shake { 10%,90% { transform: translateX(-2px); } 20%,80% { transform: translateX(5px) rotate(2deg); } 30%,50%,70% { transform: translateX(-11px) rotate(-6deg); } 40%,60% { transform: translateX(11px) rotate(6deg); } }
+
+  .lock-title { margin:0; font-size:30px; font-weight:800; letter-spacing:.3px; background: linear-gradient(90deg, #4f8cff, #8b5cf6, #22d3a6, #8b5cf6, #4f8cff); background-size:300% 100%;
+    -webkit-background-clip:text; background-clip:text; color:transparent; animation: shimmer 8s linear infinite, rise .8s .25s cubic-bezier(.2,.8,.2,1) both; }
+  @keyframes shimmer { to { background-position: 300% 0; } }
+  .lock-sub { margin:-8px 0 4px; color:var(--mute); font-size:14px; animation: rise .8s .35s cubic-bezier(.2,.8,.2,1) both; }
+  .lock-form { width:min(340px, 100%); display:flex; flex-direction:column; gap:12px; animation: rise .8s .45s cubic-bezier(.2,.8,.2,1) both; }
+  .lock-form.shake { animation: shake .55s cubic-bezier(.36,.07,.19,.97); }
+  .code { position:relative; display:flex; align-items:center; justify-content:center; height:60px; border-radius:18px; border:1px solid var(--line); background: rgba(255,255,255,.05);
+    backdrop-filter: blur(12px); cursor:text; transition: border-color .25s, box-shadow .25s; }
+  .code:focus-within { border-color: rgba(79,140,255,.75); box-shadow: 0 0 0 4px rgba(79,140,255,.16), 0 12px 40px rgba(79,140,255,.18); }
+  .code.bad { border-color: var(--bad); box-shadow: 0 0 0 4px rgba(255,107,129,.18); }
+  .code.ok { border-color: var(--green); box-shadow: 0 0 0 4px rgba(34,211,166,.2), 0 12px 40px rgba(34,211,166,.25); }
+  .code input { position:absolute; inset:0; width:100%; height:100%; opacity:0; border:0; padding:0; font-size:16px; caret-color:transparent; cursor:text; }
+  .dots { display:flex; align-items:center; gap:11px; pointer-events:none; }
+  .dots i { width:13px; height:13px; border-radius:50%; background: var(--grad); box-shadow: 0 0 14px rgba(139,92,246,.8); animation: pop .32s cubic-bezier(.3,1.9,.5,1) both; }
+  .dots.busy i { animation: wave .9s ease-in-out infinite; }
+  .dots.ok i { background:#6ff2cf; box-shadow: 0 0 16px #22d3a6; }
+  .dots.bad i { background: var(--bad); box-shadow: 0 0 14px var(--bad); }
+  .dots.empty::before { content:"Passcode"; color:var(--mute); letter-spacing:3px; font-size:17px; }
+  .code:focus-within .dots::after { content:""; width:2px; height:24px; border-radius:2px; background: linear-gradient(var(--blue), var(--violet)); animation: caret 1s steps(1) infinite; }
+  .code:focus-within .dots.empty::after { margin-left:4px; }
+  @keyframes pop { from { transform: scale(0); } 60% { transform: scale(1.4); } }
+  @keyframes wave { 50% { transform: translateY(-8px) scale(1.1); } }
+  @keyframes caret { 50% { opacity:0; } }
+  .primary { position:relative; overflow:hidden; border:0; border-radius:18px; padding:15px; font-weight:700; font-size:16px; color:#fff; background:var(--grad); background-size:200% 200%; cursor:pointer;
+    box-shadow: 0 10px 34px rgba(79,140,255,.35); animation: sheen 6s ease infinite; transition: transform .15s, filter .2s, box-shadow .2s; }
+  .primary::after { content:""; position:absolute; inset:0; background: linear-gradient(105deg, transparent 35%, rgba(255,255,255,.35) 50%, transparent 65%); transform: translateX(-100%); animation: glint 3.8s ease-in-out infinite; }
+  @keyframes glint { 0%, 60% { transform: translateX(-100%); } 85%, 100% { transform: translateX(100%); } }
   .primary:active { transform: scale(.97); }
-  .primary:disabled { filter: grayscale(.5) brightness(.8); }
+  .primary:disabled { filter: saturate(.6) brightness(.85); box-shadow:none; }
   @keyframes sheen { 50% { background-position: 100% 100%; } }
-  .lock-msg { min-height:1.4em; font-size:14px; color:var(--bad); transition: opacity .2s; }
-  .lock-msg.ok { color: var(--green); }
+  .lock-msg { min-height:1.4em; font-size:14px; color:var(--bad); }
+  .lock-msg.ok { color:#6ff2cf; }
+  .lock-msg.info { color:var(--mute); }
+  .lock-msg.show { animation: rise .35s cubic-bezier(.2,.8,.2,1); }
   /* staggered entrance of the home screen */
   #home:not([hidden]) .home-body > * { animation: rise .55s cubic-bezier(.2,.8,.2,1) both; }
   #home:not([hidden]) .home-body > *:nth-child(2) { animation-delay: .06s; }
@@ -190,18 +251,38 @@
 
 <!-- LOCK -->
 <section class="screen" id="lock">
-  <div class="lock" id="lock-icon" aria-hidden="true">
-    <svg viewBox="0 0 120 140" width="120" height="140">
-      <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4f8cff"/><stop offset=".5" stop-color="#8b5cf6"/><stop offset="1" stop-color="#22d3a6"/></linearGradient></defs>
-      <path class="shackle" d="M32 64 V44 a28 28 0 0 1 56 0 V64" fill="none" stroke="url(#lg)" stroke-width="12" stroke-linecap="round"/>
-      <rect x="12" y="58" width="96" height="76" rx="20" fill="url(#lg)"/>
-      <g class="keyhole" fill="#0b0d14"><circle cx="60" cy="90" r="10"/><rect x="55.5" y="94" width="9" height="20" rx="4.5"/></g>
-    </svg>
+  <canvas id="fx" aria-hidden="true"></canvas>
+  <div class="lock-stage" id="lock-stage" aria-hidden="true">
+    <div class="halo soft"></div><div class="halo"></div><div class="halo inner"></div>
+    <div class="shock" id="shock"></div>
+    <div class="lock" id="lock-icon">
+      <svg viewBox="0 0 120 140" width="120" height="140">
+        <defs>
+          <linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b95ff"/><stop offset=".5" stop-color="#8b5cf6"/><stop offset="1" stop-color="#22d3a6"/></linearGradient>
+          <linearGradient id="metal" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8fa6ff"/><stop offset=".45" stop-color="#eef2ff"/><stop offset="1" stop-color="#9d86f8"/></linearGradient>
+          <linearGradient id="gloss" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+          <radialGradient id="coreg"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".5" stop-color="#cfe0ff" stop-opacity=".35"/><stop offset="1" stop-color="#cfe0ff" stop-opacity="0"/></radialGradient>
+          <clipPath id="bodyclip"><rect x="12" y="58" width="96" height="76" rx="20"/></clipPath>
+        </defs>
+        <path class="shackle" d="M32 64 V44 a28 28 0 0 1 56 0 V64" fill="none" stroke="url(#metal)" stroke-width="12" stroke-linecap="round"/>
+        <rect x="12" y="58" width="96" height="76" rx="20" fill="url(#lg)"/>
+        <g clip-path="url(#bodyclip)">
+          <rect x="12" y="58" width="96" height="22" fill="#fff" opacity=".16"/>
+          <rect class="sheen" x="0" y="40" width="30" height="110" fill="url(#gloss)"/>
+          <circle class="core" cx="60" cy="98" r="30" fill="url(#coreg)"/>
+        </g>
+        <rect x="12.5" y="58.5" width="95" height="75" rx="19.5" fill="none" stroke="#fff" stroke-opacity=".25"/>
+        <g class="keyhole" fill="#0b0d14"><circle cx="60" cy="92" r="10"/><rect x="55.5" y="96" width="9" height="20" rx="4.5"/></g>
+      </svg>
+    </div>
   </div>
   <h1 class="lock-title">Live Interpreter</h1>
   <p class="lock-sub" id="lock-sub">Enter your passcode to start</p>
   <form class="lock-form" id="lock-form" autocomplete="on">
-    <input type="password" id="lock-input" placeholder="Passcode" autocomplete="current-password" aria-label="Passcode">
+    <label class="code" id="code">
+      <input type="password" id="lock-input" autocomplete="current-password" aria-label="Passcode" enterkeyhint="go">
+      <div class="dots empty" id="dots"></div>
+    </label>
     <button class="primary" id="lock-btn" type="submit">Unlock</button>
     <div class="lock-msg" id="lock-msg" role="status"></div>
   </form>
@@ -748,7 +829,7 @@ async function connect() {
   });
   const s = await r.json();
   diag(r.ok ? "session key OK, hear " + short(s.language || target()) : "session failed " + r.status);
-  if (r.status === 401) { lockApp("Passcode changed. Enter the new one."); throw new Error("locked"); }
+  if (r.status === 401) { lockApp("Passcode changed. Enter the new one.", true); throw new Error("locked"); }
   if (!r.ok) throw new Error(s.error || `Session failed (${r.status})`);
 
   const pc = new RTCPeerConnection(); state.pc = pc;
@@ -907,63 +988,188 @@ $("#t-delete").onclick = () => {
 /* ---------------- lock screen ----------------
    First visit: the lock. The right passcode opens it and is remembered on this device. Next visits open
    straight to Home while the passcode is re-checked quietly; if it was changed on the server, or any call
-   later says it is wrong, the app goes back to the lock. The 🔒 button locks and forgets it. */
+   later says it is wrong, the app goes back to the lock. The 🔒 button locks and forgets it.
+   Haptics only, no sound: unlocking in a meeting stays silent. */
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const sleep = (ms) => new Promise((r) => setTimeout(r, reduceMotion ? 0 : ms));
+const buzz = (p) => { try { navigator.vibrate?.(p); } catch {} };
+
+/* particles: motes orbit the lock; on unlock they are pulled in, then burst out */
+const FX_COLORS = ["91,149,255", "139,92,246", "34,211,166", "244,114,182", "255,255,255"];
+const fx = { cv: $("#fx"), ctx: null, ps: [], raf: 0, cx: 0, cy: 0, w: 0, h: 0, mode: "idle", last: 0 };
+function fxLayout() {
+  const dpr = Math.min(2, devicePixelRatio || 1), r = fx.cv.getBoundingClientRect();
+  fx.w = r.width; fx.h = r.height; fx.cv.width = r.width * dpr; fx.cv.height = r.height * dpr;
+  fx.ctx = fx.cv.getContext("2d"); fx.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const l = $("#lock-icon").getBoundingClientRect(); fx.cx = l.left + l.width / 2 - r.left; fx.cy = l.top + l.height / 2 - r.top;
+}
+function mote(i) {
+  return { kind: "mote", a: Math.random() * 6.283, d: 90 + Math.random() * Math.max(fx.w, fx.h) * 0.55, sp: (0.00012 + Math.random() * 0.0004) * (Math.random() < 0.5 ? -1 : 1),
+    r: 0.6 + Math.random() * 1.9, c: FX_COLORS[i % FX_COLORS.length], tw: Math.random() * 6.283, tws: 0.0015 + Math.random() * 0.003 };
+}
+function fxBurst(colors, n = 160, power = 9) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * 6.283, v = 1.5 + Math.random() * power;
+    fx.ps.push({ kind: "spark", x: fx.cx, y: fx.cy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 0.8 + Math.random() * 2.6, life: 1, decay: 0.008 + Math.random() * 0.016, c: colors[i % colors.length] });
+  }
+}
+function fxFrame(t) {
+  const dt = Math.min(48, t - (fx.last || t)); fx.last = t;
+  const g = fx.ctx; g.clearRect(0, 0, fx.w, fx.h); g.globalCompositeOperation = "lighter";
+  for (const p of fx.ps) {
+    if (p.kind === "mote") {
+      p.a += p.sp * dt * (fx.mode === "pull" ? 6 : 1); p.tw += p.tws * dt;
+      if (fx.mode === "pull") p.d *= 0.9;
+      else if (p.d < 60) p.d += (90 + Math.random() * 200 - p.d) * 0.02;
+      p.x = fx.cx + Math.cos(p.a) * p.d; p.y = fx.cy + Math.sin(p.a) * p.d * 0.78;
+      p.al = 0.25 + 0.4 * (0.5 + 0.5 * Math.sin(p.tw));
+    } else {
+      p.x += p.vx * dt / 16; p.y += p.vy * dt / 16; p.vx *= 0.965; p.vy *= 0.965; p.vy += 0.02; p.life -= p.decay * dt / 16; p.al = Math.max(0, p.life);
+    }
+    g.fillStyle = `rgba(${p.c},${p.al * 0.18})`; g.beginPath(); g.arc(p.x, p.y, p.r * 4, 0, 6.283); g.fill();
+    g.fillStyle = `rgba(${p.c},${p.al})`; g.beginPath(); g.arc(p.x, p.y, p.r, 0, 6.283); g.fill();
+  }
+  fx.ps = fx.ps.filter((p) => p.kind === "mote" || p.life > 0);
+  fx.raf = requestAnimationFrame(fxFrame);
+}
+function fxStart() {
+  if (reduceMotion) return;
+  cancelAnimationFrame(fx.raf); fxLayout(); fx.mode = "idle"; fx.last = 0;
+  fx.ps = Array.from({ length: 80 }, (_, i) => mote(i));
+  fx.raf = requestAnimationFrame(fxFrame);
+}
+function fxStop() { cancelAnimationFrame(fx.raf); fx.ps = []; fx.ctx?.clearRect(0, 0, fx.w, fx.h); }
+addEventListener("resize", () => { if (!$("#lock").hidden) fxLayout(); });
+
+function shock(kind) { const e = $("#shock"); e.className = "shock " + kind; void e.offsetWidth; e.classList.add("go"); }
+function restart(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
+function lockMsg(text, tone = "bad") { const m = $("#lock-msg"); m.className = "lock-msg " + tone; m.textContent = text; if (text) restart(m, "show"); }
+function renderDots() {
+  const box = $("#dots"), n = Math.min(14, $("#lock-input").value.length);
+  box.classList.toggle("empty", n === 0);
+  while (box.children.length < n) { const d = document.createElement("i"); d.style.animationDelay = ""; box.appendChild(d); }
+  while (box.children.length > n) box.lastElementChild.remove();
+  [...box.children].forEach((d, i) => d.style.setProperty("--i", i));
+  $("#lock-icon").style.setProperty("--charge", Math.min(1, n / 8).toFixed(2));
+}
+function setIrisCenter() {
+  const l = $("#lock-icon").getBoundingClientRect();
+  $("#lock").style.setProperty("--cx", l.left + l.width / 2 + "px");
+  $("#lock").style.setProperty("--cy", l.top + l.height / 2 + "px");
+}
+function resetLockVisuals() {
+  $("#lock-icon").className = "lock"; $("#lock-stage").className = "lock-stage"; $("#shock").className = "shock";
+  $("#code").className = "code"; $("#dots").className = "dots empty"; $("#dots").textContent = "";
+  $("#lock-input").value = ""; $("#lock-form").classList.remove("shake");
+  $("#lock-btn").disabled = false; $("#lock-btn").textContent = "Unlock";
+  $("#lock-icon").style.setProperty("--charge", 0);
+}
+
 async function checkPasscode(code) {
   const r = await fetch("/api/unlock", { method: "POST", headers: { "x-passcode": code } });
   if (r.ok) return "ok";
   if (r.status === 401) return "wrong";
   throw new Error(`Server error ${r.status}`);
 }
-function lockApp(msg = "") {
+
+async function lockApp(msg = "", animate = false) {
   if (state.pc || state.ws) disconnect();
   state.convo = null; state.passcode = ""; localStorage.removeItem("li.passcode");
-  const icon = $("#lock-icon"); icon.classList.remove("open", "shake", "busy");
-  $("#lock").classList.remove("leaving");
-  $("#lock-input").value = ""; $("#lock-input").classList.remove("bad");
-  $("#lock-msg").className = "lock-msg"; $("#lock-msg").textContent = msg;
+  setStatus("Ready"); resetLockVisuals(); lockMsg(msg, msg === "Locked" ? "info" : "bad");
   $("#lock-sub").textContent = "Enter your passcode to start";
-  $("#lock-btn").disabled = false; $("#lock-btn").textContent = "Unlock";
-  setStatus("Ready"); show("lock");
-  setTimeout(() => $("#lock-input").focus(), 350);
+  const lock = $("#lock");
+  if (animate && !reduceMotion && lock.hidden) {
+    // The iris closes over the app and the shackle snaps shut.
+    $("#lock-icon").classList.add("open", "turn");
+    lock.classList.add("closing"); lock.hidden = false; setIrisCenter(); fxStart();
+    await sleep(720);
+    show("lock"); lock.classList.remove("closing");
+    $("#lock-icon").classList.remove("open"); shock("shut"); buzz(25);
+    await sleep(200); $("#lock-icon").classList.remove("turn");
+  } else {
+    show("lock"); fxStart();
+  }
+  setTimeout(() => $("#lock-input").focus(), 300);
 }
 function enterApp() {
   $("#errors").textContent = "";
   render(); show("home");
   listMics().catch(() => {});
 }
+async function unlockSequence() {
+  const lock = $("#lock"), icon = $("#lock-icon"), stage = $("#lock-stage");
+  $("#code").classList.add("ok"); $("#dots").className = "dots ok"; lockMsg("");
+  // 1. the dots fly into the keyhole while the particles are pulled in
+  const k = icon.querySelector(".keyhole").getBoundingClientRect(), kx = k.left + k.width / 2, ky = k.top + k.height / 3;
+  [...$("#dots").children].forEach((d, i) => {
+    const r = d.getBoundingClientRect();
+    d.animate([{ transform: "none", opacity: 1 }, { transform: `translate(${kx - r.left - r.width / 2}px, ${ky - r.top - r.height / 2}px) scale(.25)`, opacity: 0 }],
+      { duration: reduceMotion ? 0 : 460, delay: reduceMotion ? 0 : i * 40, easing: "cubic-bezier(.55,0,.25,1)", fill: "forwards" });
+  });
+  fx.mode = "pull";
+  await sleep(430 + 40 * $("#dots").children.length);
+  // 2. the key turns
+  icon.classList.add("turn"); buzz(12);
+  await sleep(280);
+  // 3. the shackle springs open, a shockwave and a burst
+  icon.classList.add("open"); stage.classList.add("ok"); shock("ok"); fx.mode = "idle";
+  fxBurst(["34,211,166", "111,242,207", "91,149,255", "139,92,246", "255,255,255"]); buzz([18, 40, 30]);
+  await sleep(560);
+  // 4. the screen opens like an iris onto Home
+  setIrisCenter(); lock.classList.add("iris");
+  render(); $("#home").hidden = false; listMics().catch(() => {});
+  ["live", "history", "transcript-screen"].forEach((id) => { $("#" + id).hidden = true; });
+  await sleep(1080);
+  // Hide with no fade: once the iris is fully open, a fade would flash the whole lock screen back.
+  lock.style.transition = "none"; lock.hidden = true; lock.classList.remove("iris"); fxStop();
+  void lock.offsetWidth; lock.style.transition = "";
+  resetLockVisuals();
+}
+
+$("#lock-input").addEventListener("input", () => {
+  $("#code").classList.remove("bad"); $("#dots").classList.remove("bad");
+  $("#lock-icon").classList.remove("shake"); $("#lock-stage").classList.remove("bad");
+  if ($("#lock-msg").textContent) lockMsg("");
+  renderDots(); restart($("#lock-icon"), "tick");
+});
 $("#lock-form").onsubmit = async (e) => {
   e.preventDefault();
   const code = $("#lock-input").value.trim();
-  const icon = $("#lock-icon"), msg = $("#lock-msg"), btn = $("#lock-btn"), input = $("#lock-input");
-  if (!code) { input.classList.add("bad"); icon.classList.remove("shake"); void icon.offsetWidth; icon.classList.add("shake"); msg.textContent = "Type the passcode first"; return; }
-  btn.disabled = true; btn.textContent = "Checking…"; icon.classList.add("busy"); msg.textContent = "";
+  const icon = $("#lock-icon"), stage = $("#lock-stage"), btn = $("#lock-btn"), dots = $("#dots");
+  if (btn.disabled) return;
+  if (!code) { $("#code").classList.add("bad"); restart($("#lock-form"), "shake"); lockMsg("Type the passcode first"); buzz(30); $("#lock-input").focus(); return; }
+  btn.disabled = true; btn.textContent = "Checking…"; stage.classList.add("busy"); dots.classList.add("busy"); lockMsg("");
   let result;
-  try { result = await checkPasscode(code); } catch (err) { result = "error"; msg.textContent = "Can't reach the server. Check the connection and try again."; }
-  icon.classList.remove("busy"); btn.disabled = false; btn.textContent = "Unlock";
+  try { result = await checkPasscode(code); } catch { result = "error"; }
+  stage.classList.remove("busy"); dots.classList.remove("busy");
   if (result === "ok") {
     state.passcode = code; save("passcode", code);
-    input.classList.remove("bad"); msg.className = "lock-msg ok"; msg.textContent = "Unlocked";
-    icon.classList.remove("shake"); icon.classList.add("open"); btn.disabled = true;
-    setTimeout(() => $("#lock").classList.add("leaving"), 450);
-    setTimeout(enterApp, 1050);
-  } else if (result === "wrong") {
-    input.classList.add("bad"); input.select();
-    icon.classList.remove("shake"); void icon.offsetWidth; icon.classList.add("shake");
-    navigator.vibrate?.([60, 40, 60]);
-    msg.className = "lock-msg"; msg.textContent = "Wrong passcode. Try again.";
+    btn.textContent = "Unlocked ✓";
+    await unlockSequence();
+    return;
   }
+  btn.disabled = false; btn.textContent = "Unlock";
+  if (result === "error") { lockMsg("Can't reach the server. Check the connection and try again."); return; }
+  // wrong: red shockwave, the lock shakes, the dots fall away
+  $("#code").classList.add("bad"); dots.classList.add("bad"); stage.classList.add("bad");
+  restart(icon, "shake"); restart($("#lock-form"), "shake"); shock("bad"); buzz([70, 50, 70]);
+  lockMsg("Wrong passcode. Try again.");
+  [...dots.children].forEach((d, i) => d.animate(
+    [{ transform: "none", opacity: 1 }, { transform: `translateY(${26 + Math.random() * 18}px) rotate(${(Math.random() - 0.5) * 80}deg) scale(.6)`, opacity: 0 }],
+    { duration: reduceMotion ? 0 : 480, delay: reduceMotion ? 0 : 120 + i * 45, easing: "cubic-bezier(.5,0,.85,.4)", fill: "forwards" }));
+  await sleep(650 + dots.children.length * 45);
+  $("#lock-input").value = ""; renderDots(); $("#lock-input").focus();
+  setTimeout(() => stage.classList.remove("bad"), 600);
 };
-$("#lock-input").addEventListener("input", () => { $("#lock-input").classList.remove("bad"); $("#lock-icon").classList.remove("shake"); if ($("#lock-msg").textContent !== "Unlocked") $("#lock-msg").textContent = ""; });
-$("#lock-now").onclick = () => lockApp("Locked");
+$("#lock-now").onclick = () => lockApp("Locked", true);
 
 render();
 if (state.passcode) {
   enterApp();
-  checkPasscode(state.passcode).then((r) => { if (r === "wrong" && !state.pc) lockApp("Passcode changed. Enter the new one."); }).catch(() => {});
+  checkPasscode(state.passcode).then((r) => { if (r === "wrong" && !state.pc) lockApp("Passcode changed. Enter the new one.", true); }).catch(() => {});
 } else {
   lockApp();
 }
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 </script>
 </body>
 </html>
