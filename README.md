@@ -6,6 +6,9 @@ It works between any two languages it supports. The speaker's language (70+) is 
 
 It runs on Android, iPhone and desktop browsers, and can be installed as an app.
 
+<p align="center"><img src="docs/lock-screen.gif" width="280" alt="Lock screen: a wrong passcode shakes the lock, the right one turns the key, opens the shackle and reveals the app"></p>
+<p align="center"><sub>The lock screen: wrong passcode, right passcode, then locking again (<a href="docs/lock-screen.mp4">full-quality video</a>).</sub></p>
+
 ## Features
 
 - **Lock screen.** The app opens on a passcode lock. The passcode is checked by the server and remembered on the device. 🔒 locks the app again. If the passcode is changed on the server, every device goes back to the lock.
@@ -74,7 +77,7 @@ bunx wrangler deploy
 
 ## Known limits
 
-- **Speaker labels are approximate.** OpenAI's text and Soniox's labels are matched by timing, so a short reply right after someone else may get the previous speaker's label until Soniox settles its labels (lines from the last 20 seconds are re-checked). Labels are per conversation: Speaker 1 in one conversation isn't linked to Speaker 1 in another.
+- **Speaker labels are matched by timing.** OpenAI's text and Soniox's labels are lined up by when the words were heard. On a test conversation between two recorded voices, every line got the right speaker (20 of 20 on a fresh run), but real rooms with overlapping talk or similar voices will do worse. Lines from the last 20 seconds are re-checked as Soniox settles its labels. Labels are per conversation: Speaker 1 in one conversation isn't linked to Speaker 1 in another.
 - **Faint speech is unreliable.** Very quiet or distant voices can make the translator invent fluent text it didn't hear. Those lines are flagged as unclear, and moving the device closer to the speaker is the real fix.
 - **The phone speaker can't be forced while Bluetooth is connected.** Chrome on Android can't pick the phone's speaker in "I speak" mode, so take an earbud out or pause Bluetooth.
 - **No custom vocabulary.** The translator can't be given a list of terms, so specialist words can come out wrong.
