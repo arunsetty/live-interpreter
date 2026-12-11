@@ -32,3 +32,12 @@ Output language is `OUTPUT_LANGUAGE` in `wrangler.jsonc` (default `en`).
 ## Install as an app
 
 Open the site in Chrome on the phone, then ⋮ → **Add to Home screen**. It opens full screen; settings and passcode are remembered.
+
+## Storage
+
+- Conversations: IndexedDB (`live-interpreter` / `conversations`) on the device only; the app asks the browser to keep it persistent.
+- Settings (languages, mode, mic, boost, passcode): localStorage, so the app opens with the last choices.
+
+## Far-away voices
+
+Tested with recorded Japanese made quieter and noisier: clear and moderately distant speech translate well; very faint speech makes the model invent fluent English with no Japanese heard. Any translation that arrives with no original speech around it is marked "⚠ unclear audio, may be wrong". Mic boost (Settings) is off by default because it showed no consistent gain in those tests.

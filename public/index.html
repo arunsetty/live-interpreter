@@ -103,6 +103,8 @@
   .line.s-src .txt { color:var(--mute); font-size:15px; }
   .line.s-out .txt { font-size:20px; font-weight:500; }
   .line.s-out.speak .txt { color:var(--green); }
+  .line.unclear .meta { color:#f5b86b; }
+  .line.unclear .txt { opacity:.6; font-style:italic; }
   #captions .line.s-out.latest .txt { font-size:27px; font-weight:600; background: linear-gradient(90deg, #fff, #cfe0ff); -webkit-background-clip:text; background-clip:text; color:transparent; }
   #captions .line.s-out.speak.latest .txt { background: linear-gradient(90deg, #6ff2cf, #22d3a6); -webkit-background-clip:text; background-clip:text; color:transparent; font-size:32px; }
   #diag { display:none; max-height:34vh; overflow-y:auto; font:12px/1.5 ui-monospace, Menlo, monospace; color:#b9c2da; background:rgba(0,0,0,.35); border:1px solid var(--line); border-radius:12px; padding:8px 10px; white-space:pre-wrap; }
@@ -172,6 +174,12 @@
         <button class="chip" data-noise="far_field" aria-pressed="true">Across the table</button>
         <button class="chip" data-noise="near_field" aria-pressed="false">Close to the phone</button>
       </div>
+      <div class="row" id="boost">
+        <span class="label">Mic boost: try Medium if far voices are missed. For people across a room, move the phone or laptop closer to them</span>
+        <button class="chip" data-boost="off" aria-pressed="false">Off</button>
+        <button class="chip" data-boost="medium" aria-pressed="false">Medium</button>
+        <button class="chip" data-boost="strong" aria-pressed="false">Strong</button>
+      </div>
     </details>
   </div>
 </section>
@@ -238,7 +246,7 @@ const save = (k, v) => localStorage.setItem("li." + k, v);
 
 const state = {
   pc: null, dc: null, stream: null, wakeLock: null, current: null, audioCtx: null, raf: 0,
-  mic: saved("mic", ""), noise: saved("noise", "far_field"),
+  mic: saved("mic", ""), noise: saved("noise", "far_field"), boost: saved("boost", "off"), sendStream: null,
   me: saved("me", "en"), them: saved("them", "ja"), dir: saved("dir", "listen"),
   convo: null, // the conversation being recorded
   open: { src: null, out: null }, last: { src: 0, out: 0 }, counts: {},
@@ -250,23 +258,51 @@ const SCREENS = ["home", "live", "history", "transcript-screen"];
 function show(id) { SCREENS.forEach((s) => { $("#" + s).hidden = s !== id; }); }
 function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 1800); }
 
-/* ---------------- storage: conversations live only on this phone ---------------- */
+/* ---------------- storage: conversations live only on this device, in IndexedDB ----------------
+   Settings stay in localStorage (a few short values, read instantly at start-up). */
+const DB_NAME = "live-interpreter", DB_STORE = "conversations";
+let dbPromise = null;
+function db() {
+  dbPromise ??= new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = () => req.result.createObjectStore(DB_STORE, { keyPath: "id" }).createIndex("start", "start");
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+  return dbPromise;
+}
+async function tx(mode, fn) {
+  const d = await db();
+  return new Promise((resolve, reject) => {
+    const t = d.transaction(DB_STORE, mode), st = t.objectStore(DB_STORE);
+    const req = fn(st);
+    t.oncomplete = () => resolve(req?.result);
+    t.onerror = () => reject(t.error);
+  });
+}
 const Store = {
-  index() { try { return JSON.parse(localStorage.getItem("li.sessions") || "[]"); } catch { return []; } },
-  setIndex(list) { localStorage.setItem("li.sessions", JSON.stringify(list)); },
-  get(id) { try { return JSON.parse(localStorage.getItem("li.s." + id)); } catch { return null; } },
-  put(c) {
-    const segs = c.segs.filter((s) => s.text.trim());
+  async all() { const list = (await tx("readonly", (st) => st.getAll())) || []; return list.sort((a, b) => b.start - a.start); },
+  get(id) { return tx("readonly", (st) => st.get(id)); },
+  async put(c) {
+    const segs = c.segs.filter((g) => g.text.trim());
     if (!segs.length) return;
-    localStorage.setItem("li.s." + c.id, JSON.stringify({ ...c, segs }));
-    const idx = this.index().filter((x) => x.id !== c.id);
-    const outs = segs.filter((s) => s.kind === "out");
-    const preview = (outs.length ? outs : segs).slice(-2).map((s) => s.text.trim()).join(" ");
-    idx.unshift({ id: c.id, start: c.start, end: c.end || Date.now(), langs: [...new Set(outs.map((s) => s.lang))], n: outs.length, preview });
-    this.setIndex(idx);
+    const outs = segs.filter((g) => g.kind === "out");
+    const preview = (outs.length ? outs : segs).slice(-2).map((g) => g.text.trim()).join(" ");
+    const speakers = [...new Set(segs.map((g) => g.speaker).filter(Boolean))];
+    await tx("readwrite", (st) => st.put({ ...c, end: c.end || Date.now(), segs, preview, n: outs.length, langs: [...new Set(outs.map((g) => g.lang))], speakers }));
   },
-  remove(id) { localStorage.removeItem("li.s." + id); this.setIndex(this.index().filter((x) => x.id !== id)); },
+  remove(id) { return tx("readwrite", (st) => st.delete(id)); },
+  async migrateFromLocalStorage() {
+    let ids = []; try { ids = JSON.parse(localStorage.getItem("li.sessions") || "[]").map((x) => x.id); } catch {}
+    for (const id of ids) {
+      try { const c = JSON.parse(localStorage.getItem("li.s." + id)); if (c?.segs) await this.put(c); } catch {}
+      localStorage.removeItem("li.s." + id);
+    }
+    localStorage.removeItem("li.sessions");
+  },
 };
+Store.migrateFromLocalStorage().catch(() => {});
+navigator.storage?.persist?.().catch(() => {});
 let saveTimer = 0;
 function scheduleSave() { clearTimeout(saveTimer); saveTimer = setTimeout(() => state.convo && Store.put(state.convo), 700); }
 
@@ -353,6 +389,8 @@ $("#live-swap").onclick = () => changeDirection(state.dir === "listen" ? "speak"
 
 $("#passcode").value = saved("passcode", "");
 pressOnly($("#noise"), $(`[data-noise="${state.noise}"]`));
+pressOnly($("#boost"), $(`[data-boost="${state.boost}"]`));
+$("#boost").addEventListener("click", (e) => { const b = e.target.closest("[data-boost]"); if (!b) return; state.boost = b.dataset.boost; save("boost", state.boost); pressOnly($("#boost"), b); });
 $("#noise").addEventListener("click", (e) => { const b = e.target.closest("[data-noise]"); if (!b) return; state.noise = b.dataset.noise; save("noise", state.noise); pressOnly($("#noise"), b); });
 $("#mics").addEventListener("click", (e) => { const b = e.target.closest("[data-mic]"); if (!b) return; state.mic = b.dataset.mic; save("mic", state.mic); pressOnly($("#mics"), b); });
 
@@ -374,19 +412,26 @@ for (let i = 0; i < BAR_COUNT; i++) $("#bars").appendChild(document.createElemen
    Each stream is grouped into sentences on its own; the screen shows them in arrival order. */
 const SENTENCE_END = /[。．？！?!.…]["」』)）]?\s*$/;
 const GAP_MS = 2500;
+// A translation with no original speech heard around it is how every invented translation looked in testing.
+const UNCLEAR_MS = 5000;
 
 function segEl(s, live) {
   const p = document.createElement("div");
   p.className = `line s-${s.kind}` + (s.dir === "speak" ? " speak" : "");
   p.innerHTML = '<div class="meta"></div><div class="txt"></div>';
+  setMeta(p, s, live);
+  return p;
+}
+function setMeta(p, s, live) {
+  p.classList.toggle("unclear", !!s.unclear);
   p.querySelector(".meta").textContent = s.kind === "src"
     ? `${fmtTime(s.t)} · ${s.dir === "speak" ? "Me" : "Them"}`
-    : `${live ? "" : fmtTime(s.t) + " · "}→ ${short(s.lang)}`;
-  return p;
+    : `${live ? "" : fmtTime(s.t) + " · "}→ ${short(s.lang)}` + (s.unclear ? " · ⚠ unclear audio, may be wrong" : "");
 }
 function openSeg(kind) {
   $("#waiting")?.remove();
   const s = { t: Date.now(), kind, dir: state.dir, lang: kind === "out" ? target() : "", text: "" };
+  if (kind === "out") s.unclear = Date.now() - state.last.src > UNCLEAR_MS;
   state.convo?.segs.push(s);
   const p = segEl(s, true); p._seg = s;
   $("#captions").appendChild(p);
@@ -405,6 +450,11 @@ function addDelta(kind, delta) {
   p._seg.text += delta;
   p.querySelector(".txt").textContent = p._seg.text.trim();
   state.last[kind] = now;
+  if (kind === "src") {
+    document.querySelectorAll("#captions .line.s-out.unclear").forEach((e) => {
+      if (now - e._seg.t < 4000) { e._seg.unclear = false; setMeta(e, e._seg, true); }
+    });
+  }
   const c = $("#captions"); c.scrollTop = c.scrollHeight;
   scheduleSave();
 }
@@ -431,10 +481,26 @@ function renderDiag() {
 }
 $("#diag-btn").onclick = () => $("#diag").classList.toggle("open");
 
-function startMeter(stream) {
+/* Mic boost: cut low rumble, even out loud and quiet voices, raise the level, and cap peaks so nothing clips. */
+const BOOST_GAIN = { off: 1, medium: 4, strong: 10 };
+function buildSendStream(raw) {
+  state.audioCtx = new AudioContext();
+  const ctx = state.audioCtx, src = ctx.createMediaStreamSource(raw);
+  if (state.boost === "off") { state.meterSource = src; return raw; }
+  const hp = ctx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 90;
+  const comp = ctx.createDynamicsCompressor();
+  comp.threshold.value = -45; comp.knee.value = 20; comp.ratio.value = 6; comp.attack.value = 0.005; comp.release.value = 0.25;
+  const gain = ctx.createGain(); gain.gain.value = BOOST_GAIN[state.boost] || 4;
+  const limit = ctx.createDynamicsCompressor();
+  limit.threshold.value = -3; limit.knee.value = 0; limit.ratio.value = 20; limit.attack.value = 0.001; limit.release.value = 0.1;
+  const dest = ctx.createMediaStreamDestination();
+  src.connect(hp); hp.connect(comp); comp.connect(gain); gain.connect(limit); limit.connect(dest);
+  state.meterSource = limit;
+  return dest.stream;
+}
+function startMeter() {
   try {
-    state.audioCtx = new AudioContext();
-    const src = state.audioCtx.createMediaStreamSource(stream);
+    const src = state.meterSource;
     const an = state.audioCtx.createAnalyser(); an.fftSize = 256; src.connect(an);
     const data = new Uint8Array(an.frequencyBinCount);
     const bars = [...$("#bars").children];
@@ -448,7 +514,7 @@ function startMeter(stream) {
     tick();
   } catch {}
 }
-function stopMeter() { cancelAnimationFrame(state.raf); state.audioCtx?.close(); state.audioCtx = null; document.documentElement.style.setProperty("--lvl", 0); }
+function stopMeter() { cancelAnimationFrame(state.raf); state.audioCtx?.close(); state.audioCtx = null; state.meterSource = null; document.documentElement.style.setProperty("--lvl", 0); }
 
 /* ---------------- session ---------------- */
 async function connect() {
@@ -478,7 +544,9 @@ async function connect() {
     diag("connection " + pc.connectionState);
     if (["failed", "disconnected"].includes(pc.connectionState)) showError("Connection " + pc.connectionState + ". Tap Stop and start again.");
   };
-  state.stream.getTracks().forEach((t) => pc.addTrack(t, state.stream));
+  state.sendStream = buildSendStream(state.stream);
+  diag("mic boost: " + state.boost);
+  state.sendStream.getAudioTracks().forEach((t) => pc.addTrack(t, state.sendStream));
   state.dc = pc.createDataChannel("oai-events"); state.dc.onmessage = onEvent;
   state.dc.onopen = () => diag("event channel open");
   state.dc.onclose = () => diag("event channel closed");
@@ -489,7 +557,7 @@ async function connect() {
   const answer = await sdp.text();
   if (!sdp.ok) throw new Error(`OpenAI ${sdp.status}: ${answer.slice(0, 300)}`);
   await pc.setRemoteDescription({ type: "answer", sdp: answer });
-  startMeter(state.stream);
+  startMeter();
   state.open = { src: null, out: null };
   setStatus(state.dir === "listen" ? "Listening" : "Speaking", "live");
 }
@@ -525,8 +593,9 @@ function stop() {
   state.wakeLock?.release?.(); state.wakeLock = null;
   const c = state.convo; state.convo = null;
   setStatus("Ready");
-  if (c) { c.end = Date.now(); Store.put(c); }
-  if (c && c.segs.some((x) => x.text.trim())) openTranscript(c.id); else show("home");
+  clearTimeout(saveTimer);
+  if (c && c.segs.some((x) => x.text.trim())) { c.end = Date.now(); Store.put(c).then(() => openTranscript(c.id)).catch((e) => { toast("Could not save: " + e.message); show("home"); }); }
+  else show("home");
 }
 
 $("#go").onclick = start;
@@ -540,17 +609,19 @@ document.addEventListener("visibilitychange", async () => {
 
 /* ---------------- history + transcript ---------------- */
 let openId = null;
-function renderHistory() {
+let historyRun = 0;
+async function renderHistory() {
+  const run = ++historyRun;
   const q = $("#search").value.trim();
+  let idx = await Store.all();
+  if (run !== historyRun) return;
   const list = $("#history-list"); list.textContent = "";
-  let idx = Store.index();
   const hits = {};
   if (q) {
     const ql = q.toLowerCase();
-    idx = idx.filter((x) => {
-      const c = Store.get(x.id); if (!c) return false;
+    idx = idx.filter((c) => {
       const seg = (c.segs || []).find((g) => g.text.toLowerCase().includes(ql));
-      if (seg) hits[x.id] = seg.text.trim();
+      if (seg) hits[c.id] = seg.text.trim();
       return !!seg;
     });
   }
@@ -559,15 +630,16 @@ function renderHistory() {
     const b = document.createElement("button"); b.className = "item";
     b.innerHTML = '<div class="when"></div><div class="sub"></div><div class="prev"></div>';
     b.querySelector(".when").textContent = `${fmtDay(x.start)} · ${fmtShort(x.start)}`;
-    b.querySelector(".sub").textContent = `${duration(x.start, x.end)} · ${x.n} lines · ${x.langs.map(short).join(", ")}`;
+    b.querySelector(".sub").textContent = `${duration(x.start, x.end)} · ${x.n} lines · ${x.langs.map(short).join(", ")}` + (x.speakers?.length > 1 ? ` · ${x.speakers.length} speakers` : "");
     highlight(b.querySelector(".prev"), hits[x.id] || x.preview, q);
     b.onclick = () => openTranscript(x.id, q);
     list.append(b);
   }
 }
-function openTranscript(id, q = "") {
-  const c = Store.get(id); if (!c) { show("home"); return; }
-  openId = id;
+let openConvo = null;
+async function openTranscript(id, q = "") {
+  const c = await Store.get(id); if (!c) { show("home"); return; }
+  openId = id; openConvo = c;
   $("#t-title").textContent = `${fmtDay(c.start)}`;
   $("#t-sub").textContent = `${fmtShort(c.start)}–${fmtShort(c.end)} · ${duration(c.start, c.end)} · ${c.segs.filter((g) => g.kind === "out").length} translated lines`;
   const box = $("#transcript"); box.textContent = "";
@@ -587,14 +659,14 @@ $("#history-back").onclick = () => show("home");
 $("#transcript-back").onclick = () => { renderHistory(); show("history"); };
 $("#search").addEventListener("input", renderHistory);
 
-$("#t-copy").onclick = async () => { try { await navigator.clipboard.writeText(asText(Store.get(openId))); toast("Copied"); } catch { toast("Copy not allowed here"); } };
+$("#t-copy").onclick = async () => { try { await navigator.clipboard.writeText(asText(openConvo)); toast("Copied"); } catch { toast("Copy not allowed here"); } };
 $("#t-share").onclick = async () => {
-  const c = Store.get(openId); const text = asText(c);
+  const text = asText(openConvo);
   if (navigator.share) { try { await navigator.share({ title: "Live Interpreter transcript", text }); } catch {} }
   else { await navigator.clipboard?.writeText(text); toast("Sharing not available, copied instead"); }
 };
 $("#t-download").onclick = () => {
-  const c = Store.get(openId);
+  const c = openConvo;
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([asText(c)], { type: "text/plain;charset=utf-8" }));
   const d = new Date(c.start), pad = (n) => String(n).padStart(2, "0");
@@ -604,7 +676,7 @@ $("#t-download").onclick = () => {
 $("#t-delete").onclick = () => {
   const b = $("#t-delete");
   if (!b.classList.contains("armed")) { b.classList.add("armed"); b.textContent = "Tap again"; setTimeout(() => { b.classList.remove("armed"); b.textContent = "Delete"; }, 3000); return; }
-  Store.remove(openId); toast("Deleted"); renderHistory(); show("history");
+  Store.remove(openId).then(() => { toast("Deleted"); renderHistory(); show("history"); });
 };
 
 render();
