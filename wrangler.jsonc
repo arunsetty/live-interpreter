@@ -1,0 +1,15 @@
+{
+	"name": "live-interpreter",
+	"compatibility_date": "2026-12-11",
+	"main": "src/worker.js",
+	"assets": {
+		"directory": "./public/",
+		"binding": "ASSETS"
+	},
+	"vars": {
+		"OUTPUT_LANGUAGE": "en"
+	}
+	// Secrets (set with `wrangler secret put`, never in this file):
+	//   OPENAI_API_KEY  - personal OpenAI key, ideally with a monthly cap
+	//   APP_PASSCODE    - the passcode the page asks for before it can start a session
+}
