@@ -22,3 +22,13 @@ bunx wrangler deploy
 ```
 
 Output language is `OUTPUT_LANGUAGE` in `wrangler.jsonc` (default `en`).
+
+## Modes and languages
+
+- **I listen**: others speak any of 70+ languages (detected automatically); you hear the "I hear" language in your earbuds.
+- **I speak** (⇄ to swap): you speak; the "They hear" language plays on whatever audio output is connected, and the text shows large on screen for them. Chrome on Android cannot pick the phone speaker while Bluetooth is connected, so take an earbud out or pause Bluetooth.
+- 13 languages to hear: English, Japanese, Chinese, Korean, Hindi, Spanish, French, German, Italian, Portuguese, Russian, Indonesian, Vietnamese.
+
+## Install as an app
+
+Open the site in Chrome on the phone, then ⋮ → **Add to Home screen**. It opens full screen; settings and passcode are remembered.

@@ -1,6 +1,8 @@
 // Mints a short-lived OpenAI translation key for the page; the real key never leaves the Worker.
 const CLIENT_SECRETS_URL = "https://api.openai.com/v1/realtime/translations/client_secrets";
 const MODEL = "gpt-realtime-translate";
+// The 13 output languages OpenAI lists for this model; codes are ISO 639-1 (not confirmed by the docs).
+const OUTPUT_LANGUAGES = new Set(["en", "ja", "es", "pt", "fr", "ru", "zh", "de", "ko", "hi", "id", "vi", "it"]);
 
 function json(body, status = 200) {
 	return new Response(JSON.stringify(body), {
@@ -27,9 +29,7 @@ async function createSession(request, env) {
 		return json({ error: "Wrong passcode." }, 401);
 	}
 	const body = await request.json().catch(() => ({}));
-	const language = typeof body.language === "string" && /^[a-z]{2}(-[A-Za-z]{2,4})?$/.test(body.language)
-		? body.language
-		: env.OUTPUT_LANGUAGE || "en";
+	const language = OUTPUT_LANGUAGES.has(body.language) ? body.language : env.OUTPUT_LANGUAGE || "en";
 	const noiseReduction = body.noiseReduction === "near_field" ? "near_field" : "far_field";
 
 	const upstream = await fetch(CLIENT_SECRETS_URL, {
