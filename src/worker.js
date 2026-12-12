@@ -97,6 +97,11 @@ export default {
 		if (url.pathname === "/api/session" && request.method === "POST") {
 			return createSession(request, env);
 		}
+		// Tells the page whether this server has its own keys behind a passcode. Without them the page asks for the
+		// visitor's own OpenAI key, which never comes here.
+		if (url.pathname === "/api/config") {
+			return json({ passcode: Boolean(env.APP_PASSCODE && env.OPENAI_API_KEY) });
+		}
 		if (url.pathname === "/api/unlock" && request.method === "POST") {
 			return unlock(request, env);
 		}

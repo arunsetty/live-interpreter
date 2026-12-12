@@ -4,7 +4,11 @@ A live interpreter that runs in the browser. Put the phone or laptop near the co
 
 It works between any two languages it supports. The speaker's language (70+) is detected automatically, and you choose the language you hear from 14: English, Japanese, Chinese, Korean, Hindi, Spanish, French, German, Italian, Portuguese, Russian, Indonesian, Vietnamese and Thai. Thai is not on OpenAI's own list of 13. It was added on 11 Dec 2026 and tested working on the live app: Thai speech in, Thai voice out, and English⇄Thai Conversation mode.
 
-It runs on Android, iPhone and desktop browsers, and can be installed as an app.
+It runs on Android, iPhone and desktop browsers, and can be installed as an app. It's open source under the MIT licence.
+
+**Use it with your own OpenAI key.** Open the app, tap **Use your own OpenAI key** and paste a key from [platform.openai.com/api-keys](https://platform.openai.com/api-keys). The key is kept in your browser only and is sent straight to OpenAI. No server of ours sees it, and you pay OpenAI directly for what you use. For Conversation mode and speaker labels, also add a [Soniox](https://soniox.com) key under Settings. Tip: make a key with a monthly spending limit.
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/arunsetty/live-interpreter)
 
 <p align="center"><img src="docs/lock-screen.gif" width="280" alt="Lock screen: a wrong passcode shakes the lock, the right one turns the key, opens the shackle and reveals the app"></p>
 <p align="center"><sub>The lock screen: wrong passcode, right passcode, then locking again (<a href="docs/lock-screen.mp4">full-quality video</a>).</sub></p>
@@ -12,10 +16,10 @@ It runs on Android, iPhone and desktop browsers, and can be installed as an app.
 ## Features
 
 - **The whole app in your language.** Pick your language once, from the 🌐 menu on the lock screen or "My language" on Home. Every screen, button and message switches to it, and it's also the language you hear. The first time, the app starts in the phone's language if it's one of the 14. Language names come from the browser, so each one shows in its own script with its name in your language beside it.
-- **Lock screen.** The app opens on a passcode lock. The passcode is checked by the server and remembered on the device. 🔒 locks the app again. If the passcode is changed on the server, every device goes back to the lock.
-- **Listen or speak.**
-  - **I listen**: others talk and you hear your language in your earbuds.
-  - **I speak** (⇄ swaps): you talk, the other person hears their language, and the text shows large on screen for them to read.
+- **Your key or a passcode.** The app opens on a lock screen that takes either your own OpenAI API key or, on a server that has its own keys, a passcode. Either one is remembered on the device. 🔒 locks the app again and forgets the key or passcode. If the passcode is changed on the server, every device goes back to the lock.
+- **Two modes.**
+  - **I listen**: others talk and you hear your language in your earbuds. Tap it again, or ⇄, to flip it to **I speak**: you talk, the other person hears their language, and the text shows large on screen for them to read.
+  - **Conversation**: described next.
 - **Conversation mode.** No switching: lay the phone between you and both people talk. Soniox works out which language each sentence is in and translates it the other way. The screen splits in two: the bottom half shows everything in your language, and the top half, upside down, shows everything in theirs. On a laptop, tablet or any screen at least 820 px wide, the two halves sit side by side instead, both upright: yours on the left, theirs on the right. What the other person says is large, and what you said is small, so you can each check you were understood. You still hear their words in your earbuds. The transcript is saved like any other.
 - **Who is speaking.** Each line is labelled Speaker 1, Speaker 2, and so on. Tap a label to type the person's name; the name then appears on all their lines in that conversation and in the saved transcript.
 - **Transcripts.** Every conversation is saved on the device, with the original words, the translation, the time and the speaker. History has search across all conversations, and each conversation can be copied, shared, downloaded as text or deleted.
@@ -35,18 +39,24 @@ mic ──► OpenAI gpt-realtime-translate (WebRTC) ──► translated voice 
 ```
 
 - **The page** (`public/index.html`) is a single file with no build step. The mic audio goes to OpenAI for the voice and captions. When speaker labels are on, the same audio also goes to Soniox, which is used only to tell the speakers apart. In Conversation mode, Soniox also provides the words on screen, using its language detection and two-way translation; OpenAI then gives only the voice in your earbuds. Each caption line takes the speaker who said most of the words in the stretch of audio that line came from.
-- **The Worker** (`src/worker.js`) on Cloudflare keeps the real API keys. The page never sees them. Every endpoint checks the passcode first:
+- **With your own key** the page asks OpenAI (and Soniox) directly for a short-lived session key; both services allow this from a browser. The page carries a Content Security Policy that lets it connect only to itself, OpenAI and Soniox, so a saved key can't be sent anywhere else.
+- **The Worker** (`src/worker.js`) on Cloudflare serves the page and, if it has been given keys, lets passcode holders use them. The page never sees those keys. Every endpoint except `/api/config` checks the passcode first:
 
   | Endpoint | What it does |
   |---|---|
+  | `GET /api/config` | Tells the page whether this server has its own keys behind a passcode. If not, the lock screen asks only for your own key. |
   | `POST /api/unlock` | Checks the passcode for the lock screen. A wrong one is answered after a short delay, to slow guessing. |
   | `POST /api/session` | Creates a short-lived OpenAI key for one translation session. |
   | `POST /api/soniox-key` | Creates a single-use Soniox key, valid for 60 seconds, to open one speaker-label stream. |
 
 - **Storage:**
   - Conversations are kept on the device only, in IndexedDB (database `live-interpreter`, store `conversations`). The app asks the browser to keep it from being cleared.
-  - Settings and the passcode are kept in localStorage.
+  - Settings, the passcode and your own keys are kept in localStorage on the device.
   - Nothing is stored on the server.
+
+## Privacy
+
+Your audio goes to OpenAI, and to Soniox when Conversation mode or speaker labels are on. It goes nowhere else. Transcripts stay on your device, and the server stores nothing.
 
 ## Interface languages
 
@@ -73,17 +83,24 @@ You pay only while a session is running. Tap **Stop** when you're done.
 - **iPhone (Safari):** open the site, then Share → **Add to Home Screen**.
 - **Desktop Chrome/Edge:** use the install icon in the address bar.
 
-## Deploy
+## Deploy your own copy
 
-On a Cloudflare account, using Wrangler:
+Use the **Deploy to Cloudflare** button above, or with Wrangler:
 
 ```sh
 bunx wrangler login
-bunx wrangler secret put OPENAI_API_KEY
-bunx wrangler secret put SONIOX_API_KEY   # optional: without it, speaker labels are skipped and translation still works
-bunx wrangler secret put APP_PASSCODE
 bunx wrangler deploy
 ```
+
+That's enough: everyone who opens your copy uses their own key. To also let people in with a passcode and your keys, add these secrets:
+
+```sh
+bunx wrangler secret put OPENAI_API_KEY
+bunx wrangler secret put SONIOX_API_KEY   # optional: without it, passcode users get no speaker labels or Conversation mode
+bunx wrangler secret put APP_PASSCODE
+```
+
+The page is plain static files, so `public/` can also be served from any static host. With no Worker behind it, the app works with each person's own key.
 
 `OUTPUT_LANGUAGE` in `wrangler.jsonc` is the fallback language to hear (default `en`). When you change the shell files, bump the cache name in `public/sw.js` so installed apps pick up the new version.
 
@@ -93,6 +110,10 @@ bunx wrangler deploy
 - **Faint speech is unreliable.** Very quiet or distant voices can make the translator invent fluent text it didn't hear. Those lines are flagged as unclear, and moving the device closer to the speaker is the real fix.
 - **The phone speaker can't be forced while Bluetooth is connected.** Chrome on Android can't pick the phone's speaker in "I speak" mode, so take an earbud out or pause Bluetooth.
 - **No custom vocabulary.** The translator can't be given a list of terms, so specialist words can come out wrong.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Translation fixes from native speakers are especially welcome.
 
 ## Possible next steps
 

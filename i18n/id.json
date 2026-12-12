@@ -93,5 +93,15 @@
   "hintTalk": "Letakkan ponsel di antara kalian. Masing-masing berbicara dalam bahasanya sendiri. Bagian atas untuk lawan bicara, terbalik agar mudah dibaca. Anda juga mendengar {lang} di earbud.",
   "hintTalkWide": "Buka ini di laptop atau tablet di depan kalian. Masing-masing berbicara dalam bahasanya sendiri. Sisi Anda di kiri, sisi lawan bicara di kanan. Anda juga mendengar {lang} di earbud.",
   "talkTheirs": "Bicaralah dalam bahasa Anda. Ucapan lawan bicara akan muncul di sini dalam bahasa Anda.",
-  "talkFailed": "Mode percakapan tidak bisa dimulai: {reason}"
+  "talkFailed": "Mode percakapan tidak bisa dimulai: {reason}",
+  "useOwnKey": "Pakai kunci OpenAI sendiri",
+  "usePasscode": "Saya punya kode akses",
+  "keySub": "Tempel kunci API OpenAI Anda untuk mulai",
+  "apiKey": "Kunci API OpenAI",
+  "keyNote": "Kunci Anda tetap di perangkat ini dan hanya dikirim ke OpenAI.",
+  "getKey": "Dapatkan kunci",
+  "typeKeyFirst": "Tempel kuncinya dulu",
+  "wrongKey": "OpenAI tidak menerima kunci ini. Periksa lalu coba lagi.",
+  "sonioxLabel": "Kunci Soniox (opsional): diperlukan untuk mode Percakapan dan label pembicara. Tetap di perangkat ini.",
+  "needSoniox": "Mode Percakapan memerlukan kunci Soniox. Tambahkan di Pengaturan."
 }

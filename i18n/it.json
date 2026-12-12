@@ -93,5 +93,15 @@
   "hintTalk": "Metti il telefono tra voi. Ognuno parla la propria lingua. La metà in alto è per l'altra persona, capovolta così può leggerla. Nelle cuffie senti anche la traduzione in {lang}.",
   "hintTalkWide": "Apri questa pagina su un portatile o un tablet davanti a voi. Ognuno parla la propria lingua. La tua parte è a sinistra, quella dell'altra persona a destra. Nelle cuffie senti anche la traduzione in {lang}.",
   "talkTheirs": "Parla nella tua lingua. Quello che dice l'altra persona appare qui nella tua lingua.",
-  "talkFailed": "Impossibile avviare la modalità conversazione: {reason}"
+  "talkFailed": "Impossibile avviare la modalità conversazione: {reason}",
+  "useOwnKey": "Usa la tua chiave OpenAI",
+  "usePasscode": "Ho un codice",
+  "keySub": "Incolla la tua chiave API di OpenAI per iniziare",
+  "apiKey": "Chiave API di OpenAI",
+  "keyNote": "La chiave resta su questo dispositivo e viene inviata solo a OpenAI.",
+  "getKey": "Ottieni una chiave",
+  "typeKeyFirst": "Incolla prima la chiave",
+  "wrongKey": "OpenAI non ha accettato questa chiave. Controllala e riprova.",
+  "sonioxLabel": "Chiave Soniox (facoltativa): serve per Conversazione e per sapere chi parla. Resta su questo dispositivo.",
+  "needSoniox": "Conversazione richiede una chiave Soniox. Aggiungila in Impostazioni."
 }

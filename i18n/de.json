@@ -93,5 +93,15 @@
   "hintTalk": "Leg das Handy zwischen euch. Jeder spricht seine eigene Sprache. Die obere Hälfte ist für die andere Person und steht auf dem Kopf, damit sie sie lesen kann. In deinen Ohrhörern hörst du außerdem {lang}.",
   "hintTalkWide": "Öffne das auf einem Laptop oder Tablet vor euch beiden. Jeder spricht seine eigene Sprache. Deine Seite ist links, die der anderen Person rechts. In deinen Ohrhörern hörst du außerdem {lang}.",
   "talkTheirs": "Sprich in deiner Sprache. Was die andere Person sagt, erscheint hier in deiner Sprache.",
-  "talkFailed": "Gesprächsmodus konnte nicht starten: {reason}"
+  "talkFailed": "Gesprächsmodus konnte nicht starten: {reason}",
+  "useOwnKey": "Eigenen OpenAI-Schlüssel verwenden",
+  "usePasscode": "Ich habe einen Zugangscode",
+  "keySub": "Füge deinen OpenAI-API-Schlüssel ein, um zu starten",
+  "apiKey": "OpenAI-API-Schlüssel",
+  "keyNote": "Dein Schlüssel bleibt auf diesem Gerät und wird nur an OpenAI gesendet.",
+  "getKey": "Schlüssel holen",
+  "typeKeyFirst": "Füge zuerst den Schlüssel ein",
+  "wrongKey": "OpenAI hat diesen Schlüssel nicht angenommen. Prüfe ihn und versuche es erneut.",
+  "sonioxLabel": "Soniox-Schlüssel (optional): nötig für den Gesprächsmodus und die Sprecheranzeige. Bleibt auf diesem Gerät.",
+  "needSoniox": "Der Gesprächsmodus braucht einen Soniox-Schlüssel. Füge ihn unter Einstellungen hinzu."
 }

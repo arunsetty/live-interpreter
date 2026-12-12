@@ -93,5 +93,15 @@
   "hintTalk": "Put the phone between you. Each person speaks their own language. The top half is for them, upside down so they can read it. You also hear {lang} in your earbuds.",
   "hintTalkWide": "Open this on a laptop or tablet between you. Each person speaks their own language. Your side is on the left, theirs on the right. You also hear {lang} in your earbuds.",
   "talkTheirs": "Speak in your language. What the other person says appears here in your language.",
-  "talkFailed": "Conversation mode could not start: {reason}"
+  "talkFailed": "Conversation mode could not start: {reason}",
+  "useOwnKey": "Use your own OpenAI key",
+  "usePasscode": "I have a passcode",
+  "keySub": "Paste your OpenAI API key to start",
+  "apiKey": "OpenAI API key",
+  "keyNote": "Your key stays on this device and is sent only to OpenAI.",
+  "getKey": "Get a key",
+  "typeKeyFirst": "Paste the key first",
+  "wrongKey": "OpenAI did not accept this key. Check it and try again.",
+  "sonioxLabel": "Soniox key (optional): needed for Conversation and speaker labels. Stays on this device.",
+  "needSoniox": "Conversation needs a Soniox key. Add it under Settings."
 }
