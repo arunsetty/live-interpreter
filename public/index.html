@@ -252,8 +252,12 @@
   .dots.ok i { background:#6ff2cf; box-shadow: 0 0 16px #22d3a6; }
   .dots.bad i { background: var(--bad); box-shadow: 0 0 14px var(--bad); }
   .dots.empty::before { content: attr(data-ph); color:var(--mute); letter-spacing:3px; font-size:17px; }
-  .code:focus-within .dots::after { content:""; width:2px; height:24px; border-radius:2px; background: linear-gradient(var(--blue), var(--violet)); animation: caret 1s steps(1) infinite; }
-  .code:focus-within .dots.empty::after { margin-left:4px; }
+  /* The caret hangs just after the dots without moving them off centre. With nothing typed it sits in the
+     exact middle, and the placeholder steps aside while the field has focus. */
+  .code:focus-within .dots::after { content:""; position:absolute; left:calc(100% + 8px); top:50%; transform:translateY(-50%); width:2px; height:24px; border-radius:2px;
+    background: linear-gradient(var(--blue), var(--violet)); animation: caret 1s steps(1) infinite; }
+  .code:focus-within .dots.empty::before { content:none; }
+  .code:focus-within .dots.empty::after { left:0; transform:translate(-50%, -50%); }
   @keyframes pop { from { transform: scale(0); } 60% { transform: scale(1.4); } }
   @keyframes wave { 50% { transform: translateY(-8px) scale(1.1); } }
   @keyframes caret { 50% { opacity:0; } }
