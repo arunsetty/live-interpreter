@@ -12,4 +12,5 @@
 	// Secrets (set with `wrangler secret put`, never in this file):
 	//   OPENAI_API_KEY  - personal OpenAI key, ideally with a monthly cap
 	//   APP_PASSCODE    - the passcode the page asks for before it can start a session
+	//   APP_PASSCODE_OWN_KEYS - optional second passcode: opens the app, but only with the visitor's own API keys
 }

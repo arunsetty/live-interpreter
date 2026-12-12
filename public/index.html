@@ -244,8 +244,9 @@
   .code:focus-within { border-color: rgba(79,140,255,.75); box-shadow: 0 0 0 4px rgba(79,140,255,.16), 0 12px 40px rgba(79,140,255,.18); }
   .code.bad { border-color: var(--bad); box-shadow: 0 0 0 4px rgba(255,107,129,.18); }
   .code.ok { border-color: var(--green); box-shadow: 0 0 0 4px rgba(34,211,166,.2), 0 12px 40px rgba(34,211,166,.25); }
-  .code input { position:absolute; inset:0; width:100%; height:100%; opacity:0; border:0; padding:0; font-size:16px; caret-color:transparent; cursor:text; }
-  .dots { display:flex; align-items:center; gap:11px; pointer-events:none; }
+  .code input { position:absolute; inset:0; width:100%; height:100%; opacity:0; border:0; padding:0; font-size:16px; color:transparent; caret-color:transparent; text-align:center; cursor:text; }
+  /* Pinned to the middle of the field, so nothing the browser does with the hidden input can push it sideways. */
+  .dots { position:absolute; left:50%; top:50%; transform:translate(-50%, -50%); max-width:calc(100% - 24px); display:flex; align-items:center; justify-content:center; gap:11px; pointer-events:none; }
   .dots i { width:13px; height:13px; border-radius:50%; background: var(--grad); box-shadow: 0 0 14px rgba(139,92,246,.8); animation: pop .32s cubic-bezier(.3,1.9,.5,1) both; }
   .dots.busy i { animation: wave .9s ease-in-out infinite; }
   .dots.ok i { background:#6ff2cf; box-shadow: 0 0 16px #22d3a6; }
@@ -285,6 +286,26 @@
   .sheet-card p { margin:0; font-size:13px; color:var(--mute); }
   .sheet-actions { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
   .sheet-actions button:not(.primary) { border:1px solid var(--line); background:var(--glass); border-radius:16px; padding:14px; cursor:pointer; }
+  .keys-step { display:flex; flex-direction:column; gap:10px; text-align:left; animation: rise .45s cubic-bezier(.2,.8,.2,1) both; }
+  .keys-step[hidden] { display:none; }
+  .keys-step label { display:flex; flex-direction:column; gap:5px; font-size:13px; color:var(--mute); }
+  .keys-step label b { color:var(--fg); font-weight:600; font-size:14px; }
+  .keys-step label a { color:var(--blue); font-size:12px; }
+  .keys-step input.bad { border-color: var(--bad); box-shadow: 0 0 0 3px rgba(255,107,129,.18); }
+  .keys-step input.ok { border-color: var(--green); }
+  #keys-row .klab { display:block; width:100%; font-size:12px; color:var(--mute); margin-top:4px; }
+  #keys-row input { margin-top:4px; }
+  /* Start: the orb spins while the connection is made, then opens into the live screen. */
+  .code[hidden] { display:none; }
+  .orb.connecting { animation: breathe 1s ease-in-out infinite; cursor:progress; filter:none; }
+  .orb.connecting::before { inset:-12px; border:3px solid transparent; border-top-color:#fff; border-right-color: rgba(255,255,255,.45); animation: spin .8s linear infinite; }
+  .orb.connecting::after { animation-duration: 1.1s; }
+  .orb.connecting b { animation: blink 1.1s ease-in-out infinite; }
+  @keyframes spin { from { transform: rotate(0); opacity:1; } to { transform: rotate(360deg); opacity:1; } }
+  @keyframes blink { 50% { opacity:.55; } }
+  #warp { position:fixed; inset:0; z-index:30; pointer-events:none; background:var(--grad); visibility:hidden; }
+  #warp.go { visibility:visible; animation: warp .6s cubic-bezier(.6,0,.3,1) forwards; }
+  @keyframes warp { 0% { clip-path: circle(85px at var(--x) var(--y)); opacity:1; } 60% { clip-path: circle(150% at var(--x) var(--y)); opacity:1; } 100% { clip-path: circle(150% at var(--x) var(--y)); opacity:0; } }
   .lock-alt { background:none; border:0; color:var(--mute); font-size:13px; text-decoration:underline; text-underline-offset:3px; cursor:pointer; padding:4px; }
   .lock-note { margin:0; font-size:12px; color:var(--mute); line-height:1.5; }
   .lock-note a { color:var(--blue); }
@@ -329,6 +350,14 @@
       <input type="password" id="lock-input" autocomplete="current-password" aria-label="Passcode" enterkeyhint="go" spellcheck="false">
       <div class="dots empty" id="dots"></div>
     </label>
+    <div class="keys-step" id="keys-step" hidden>
+      <label><b data-i18n="apiKey"></b><span data-i18n="openaiFor"></span>
+        <input type="password" id="k-openai" autocomplete="off" spellcheck="false" placeholder="sk-…">
+        <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener" data-i18n="getKey"></a></label>
+      <label><b data-i18n="sonioxKey"></b><span data-i18n="sonioxFor"></span>
+        <input type="password" id="k-soniox" autocomplete="off" spellcheck="false" placeholder="Soniox">
+        <a href="https://console.soniox.com" target="_blank" rel="noopener" data-i18n="getKey"></a></label>
+    </div>
     <button class="primary" id="lock-btn" type="submit" data-i18n="unlock">Unlock</button>
     <div class="lock-msg" id="lock-msg" role="status"></div>
     <p class="lock-note" id="key-note" hidden><span data-i18n="keyNote"></span> <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener" data-i18n="getKey"></a></p>
@@ -367,9 +396,10 @@
         <button class="chip" data-labels="on" aria-pressed="false" data-i18n="on">On</button>
         <button class="chip" data-labels="off" aria-pressed="false" data-i18n="off">Off</button>
       </div>
-      <div class="row" id="skey-row" hidden>
-        <span class="label" data-i18n="sonioxLabel"></span>
-        <input type="password" id="skey" autocomplete="off" spellcheck="false" placeholder="Soniox">
+      <div class="row" id="keys-row">
+        <span class="label" id="keys-label"></span>
+        <label class="klab"><span data-i18n="apiKey">OpenAI API key</span><input type="password" id="okey" autocomplete="off" spellcheck="false" placeholder="sk-…"></label>
+        <label class="klab"><span data-i18n="sonioxKey">Soniox API key</span><input type="password" id="skey" autocomplete="off" spellcheck="false" placeholder="Soniox"></label>
       </div>
       <div class="row" id="mics">
         <span class="label" data-i18n="micLabel">Microphone: pick the phone's own mic, not the earbuds</span>
@@ -389,6 +419,8 @@
     </details>
   </div>
 </section>
+
+<div id="warp" aria-hidden="true"></div>
 
 <!-- LIVE -->
 <section class="screen" id="live" hidden>
@@ -500,6 +532,7 @@ const state = {
   pc: null, dc: null, stream: null, wakeLock: null, current: null, audioCtx: null, raf: 0,
   labels: saved("labels", "on"), ws: null, sx: null, passcode: saved("passcode", ""),
   okey: saved("okey", ""), skey: saved("skey", ""), // your own OpenAI / Soniox keys: kept on this device only
+  gate: saved("gate", ""), // which passcode opened the app: "ours" (this server's keys) or "own" (your keys only)
   mic: saved("mic", ""), noise: saved("noise", "far_field"), boost: saved("boost", "off"), sendStream: null,
   me: saved("me", guessLanguage()), them: "", dir: saved("dir", "listen"), status: ["ready", ""],
   convo: null, // the conversation being recorded
@@ -861,16 +894,20 @@ async function mintOpenAI(language, key = state.okey) {
   if (!r.ok) return { status: r.status, error: `OpenAI ${r.status}: ${j.error?.message || text.slice(0, 300)}` };
   return { status: 200, value: j.value ?? j.client_secret?.value, language };
 }
+async function mintSoniox(key) {
+  const r = await fetch(SONIOX_KEY_URL, {
+    method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+    body: JSON.stringify({ usage_type: "transcribe_websocket", expires_in_seconds: 60, single_use: true, max_session_duration_seconds: 14400 }),
+  });
+  const j = await r.json().catch(() => ({}));
+  return { status: r.status, key: j.api_key, error: r.ok && j.api_key ? "" : `Soniox ${r.status}: ${j.message || j.error_message || "no key"}` };
+}
 async function sonioxKey() {
   if (state.skey) {
-    const r = await fetch(SONIOX_KEY_URL, {
-      method: "POST", headers: { authorization: `Bearer ${state.skey}`, "content-type": "application/json" },
-      body: JSON.stringify({ usage_type: "transcribe_websocket", expires_in_seconds: 60, single_use: true, max_session_duration_seconds: 14400 }),
-    });
-    const j = await r.json().catch(() => ({}));
-    diag(r.ok ? "speaker labels key OK" : "speaker labels key failed " + r.status);
-    if (!r.ok || !j.api_key) throw new Error(`Soniox ${r.status}: ${j.message || j.error_message || "no key"}`);
-    return j.api_key;
+    const m = await mintSoniox(state.skey);
+    diag(m.key ? "speaker labels key OK" : "speaker labels key failed " + m.status);
+    if (!m.key) throw new Error(m.error);
+    return m.key;
   }
   if (!state.passcode) throw new Error(t("needSoniox"));
   const r = await fetch("/api/soniox-key", { method: "POST", headers: { "x-passcode": state.passcode } });
@@ -1085,7 +1122,8 @@ async function connect() {
 
   const s = await mintOpenAI(target());
   diag(s.status === 200 ? "session key OK, hear " + short(s.language || target()) : "session failed " + s.status);
-  if (s.status === 401) { lockApp(state.okey ? "wrongKey" : "passcodeChanged", true); throw new Error("locked"); }
+  if (s.status === 401 && state.okey) { $("details.card").open = true; throw new Error(t("wrongKey")); }
+  if (s.status === 401) { lockApp("passcodeChanged", true); throw new Error("locked"); }
   if (s.status !== 200 || !s.value) throw new Error(t("couldNotStart", { reason: s.error || s.status }));
 
   const pc = new RTCPeerConnection(); state.pc = pc;
@@ -1135,10 +1173,14 @@ function disconnect() {
 async function start() {
   $("#errors").textContent = "";
   if (!state.passcode && !state.okey) { lockApp(); return; }
+  if (state.gate === "own" && (!state.okey || !state.skey)) {
+    showError(t("needKeys")); $("details.card").open = true; $(state.okey ? "#skey" : "#okey").focus(); return;
+  }
   if (state.dir === "talk" && !state.passcode && !state.skey) {
     showError(t("needSoniox")); $("details.card").open = true; $("#skey").focus(); return;
   }
-  $("#go").disabled = true; setStatus("connecting");
+  const go = $("#go");
+  go.disabled = true; go.classList.add("connecting"); go.querySelector("b").textContent = t("connecting"); setStatus("connecting");
   state.convo = { id: String(Date.now()), start: Date.now(), end: 0, segs: [] };
   state.counts = {}; diagLines.length = 0; $("#live-error").textContent = ""; renderDiag();
   $("#captions").innerHTML = '<div class="waiting" id="waiting" data-i18n="waiting"></div>'; $("#waiting").textContent = t("waiting");
@@ -1147,10 +1189,19 @@ async function start() {
   try {
     await connect();
     try { state.wakeLock = await navigator.wakeLock?.request("screen"); } catch {}
-    show("live");
+    await warpTo("live");
   } catch (err) {
     disconnect(); state.convo = null; if (err.message !== "locked") showError(err.message || String(err));
-  } finally { $("#go").disabled = false; }
+  } finally { go.disabled = false; go.classList.remove("connecting"); go.querySelector("b").textContent = t("start"); }
+}
+/* The orb's colour fills the screen from where it sits, and the next screen appears underneath. */
+async function warpTo(id) {
+  const w = $("#warp"), r = $("#go").getBoundingClientRect();
+  if (reduceMotion) { show(id); return; }
+  w.style.setProperty("--x", r.left + r.width / 2 + "px"); w.style.setProperty("--y", r.top + r.height / 2 + "px");
+  restart(w, "go"); buzz(15);
+  await sleep(340); show(id);
+  await sleep(300); w.classList.remove("go");
 }
 
 async function stop() {
@@ -1325,29 +1376,34 @@ function resetLockVisuals() {
   $("#lock-input").value = ""; $("#lock-form").classList.remove("shake");
   $("#lock-btn").disabled = false; $("#lock-btn").textContent = t("unlock");
   $("#lock-icon").style.setProperty("--charge", 0);
+  ["#k-openai", "#k-soniox"].forEach((id) => { $(id).value = ""; $(id).className = ""; });
 }
 
-/* The lock takes either the passcode (this server's own keys) or your own OpenAI key. A server with no
-   passcode set offers only the key. */
-let lockMode = "passcode", hasPasscode = true;
+/* A server with a passcode asks only for the passcode; one without asks for your own OpenAI key.
+   The second passcode (APP_PASSCODE_OWN_KEYS on the server) opens a second step: your OpenAI and Soniox
+   keys, both required, checked with OpenAI and Soniox before the lock opens. */
+let lockMode = "passcode", hasPasscode = true, lockStep = "code", pendingPass = "";
 function renderLockMode() {
-  const key = lockMode === "key";
-  $("#lock-sub").textContent = t(key ? "keySub" : "lockSub");
+  const key = lockMode === "key", keys = lockStep === "keys";
+  $("#lock-sub").textContent = t(keys ? "ownKeysSub" : key ? "keySub" : "lockSub");
+  $("#code").hidden = keys; $("#keys-step").hidden = !keys;
   $("#dots").dataset.ph = t(key ? "apiKey" : "passcode");
   $("#lock-input").setAttribute("aria-label", t(key ? "apiKey" : "passcode"));
   $("#lock-input").autocomplete = key ? "off" : "current-password";
-  $("#key-note").hidden = !key;
-  $("#lock-mode").hidden = key && !hasPasscode;
-  $("#lock-mode").textContent = t(key ? "usePasscode" : "useOwnKey");
+  $("#key-note").hidden = !key || keys;
+  $("#lock-mode").hidden = !keys; $("#lock-mode").textContent = t("otherPasscode");
+  if (!$("#lock-btn").disabled) $("#lock-btn").textContent = t(keys ? "continue" : "unlock");
 }
 function setLockMode(m) { lockMode = m; renderLockMode(); }
 $("#lock-mode").onclick = () => {
-  setLockMode(lockMode === "key" ? "passcode" : "key"); lockMsg("");
-  $("#lock-input").value = ""; renderDots(); $("#lock-input").focus();
+  lockStep = "code"; pendingPass = ""; renderLockMode(); lockMsg("");
+  $("#lock-icon").classList.remove("turn"); $("#lock-input").value = ""; renderDots(); $("#lock-input").focus();
 };
 fetch("/api/config").then((r) => (r.ok ? r.json() : {})).catch(() => ({})).then((c) => {
   hasPasscode = !!c.passcode;
-  setLockMode(hasPasscode && !state.okey ? lockMode : "key");
+  setLockMode(hasPasscode ? "passcode" : "key");
+  // Opened earlier with only an OpenAI key, but this server wants a passcode now.
+  if (hasPasscode && !state.passcode && state.okey && !state.pc) lockApp();
 });
 async function checkKey(code) {
   const s = await mintOpenAI(state.me, code);
@@ -1355,21 +1411,35 @@ async function checkKey(code) {
   if (s.status === 401) return "wrong";
   return { error: s.error || String(s.status) };
 }
-function syncKeyRow() { $("#skey-row").hidden = !state.okey; $("#skey").value = state.skey; }
-$("#skey").addEventListener("change", () => { state.skey = $("#skey").value.trim(); save("skey", state.skey); toast(t("saved")); });
+async function checkSoniox(key) {
+  const m = await mintSoniox(key);
+  if (m.key) return "ok";
+  if (m.status === 401 || m.status === 403) return "wrong";
+  return { error: m.error };
+}
+/* Settings: your own keys. Optional with the main passcode (used instead of this server's keys), required
+   with the own-keys passcode. Saved on this device only. */
+function syncKeyRow() {
+  $("#okey").value = state.okey; $("#skey").value = state.skey;
+  $("#keys-label").textContent = t(state.passcode && state.gate !== "own" ? "ownKeysLabel" : "keysLabel");
+}
+[["okey", "#okey"], ["skey", "#skey"]].forEach(([k, id]) => $(id).addEventListener("change", () => {
+  state[k] = $(id).value.trim();
+  if (state[k]) save(k, state[k]); else localStorage.removeItem("li." + k);
+  toast(t("saved"));
+}));
 
 async function checkPasscode(code) {
   const r = await fetch("/api/unlock", { method: "POST", headers: { "x-passcode": code } });
-  if (r.ok) return "ok";
+  if (r.ok) return (await r.json().catch(() => ({}))).keys === "own" ? "own" : "ok";
   if (r.status === 401) return "wrong";
   throw new Error(`Server error ${r.status}`);
 }
 
 async function lockApp(msgKey = "", animate = false) {
   if (state.pc || state.ws) disconnect();
-  if (state.okey) lockMode = "key";
-  state.convo = null; state.passcode = ""; state.okey = ""; state.skey = "";
-  ["passcode", "okey", "skey"].forEach((k) => localStorage.removeItem("li." + k));
+  state.convo = null; state.passcode = ""; state.okey = ""; state.skey = ""; state.gate = ""; lockStep = "code"; pendingPass = "";
+  ["passcode", "okey", "skey", "gate"].forEach((k) => localStorage.removeItem("li." + k));
   renderLockMode();
   setStatus("ready"); resetLockVisuals(); lockMsg(msgKey, msgKey === "locked" ? "info" : "bad");
   const lock = $("#lock");
@@ -1429,6 +1499,7 @@ $("#lock-input").addEventListener("input", () => {
 });
 $("#lock-form").onsubmit = async (e) => {
   e.preventDefault();
+  if (lockStep === "keys") { submitKeys(); return; }
   const code = $("#lock-input").value.trim();
   const icon = $("#lock-icon"), stage = $("#lock-stage"), btn = $("#lock-btn"), dots = $("#dots");
   if (btn.disabled) return;
@@ -1438,9 +1509,15 @@ $("#lock-form").onsubmit = async (e) => {
   let result;
   try { result = keyMode ? await checkKey(code) : await checkPasscode(code); } catch { result = "error"; }
   stage.classList.remove("busy"); dots.classList.remove("busy");
+  if (result === "own") {
+    // Right passcode, but it opens only with your own keys: the key turns halfway and asks for them.
+    pendingPass = code; lockStep = "keys"; btn.disabled = false; renderLockMode(); lockMsg("");
+    icon.classList.add("turn"); buzz(12); setTimeout(() => $("#k-openai").focus(), 250);
+    return;
+  }
   if (result === "ok") {
-    if (keyMode) { state.okey = code; state.passcode = ""; save("okey", code); localStorage.removeItem("li.passcode"); }
-    else { state.passcode = code; state.okey = ""; state.skey = ""; save("passcode", code); localStorage.removeItem("li.okey"); localStorage.removeItem("li.skey"); }
+    if (keyMode) { state.okey = code; state.passcode = ""; state.gate = ""; save("okey", code); ["passcode", "gate"].forEach((k) => localStorage.removeItem("li." + k)); }
+    else { state.passcode = code; state.gate = "ours"; state.okey = ""; state.skey = ""; save("passcode", code); save("gate", "ours"); localStorage.removeItem("li.okey"); localStorage.removeItem("li.skey"); }
     btn.textContent = t("unlocked");
     await unlockSequence();
     return;
@@ -1459,6 +1536,36 @@ $("#lock-form").onsubmit = async (e) => {
   $("#lock-input").value = ""; renderDots(); $("#lock-input").focus();
   setTimeout(() => stage.classList.remove("bad"), 600);
 };
+async function submitKeys() {
+  const btn = $("#lock-btn"), stage = $("#lock-stage"), o = $("#k-openai"), x = $("#k-soniox");
+  const ok = o.value.trim(), sk = x.value.trim();
+  if (btn.disabled) return;
+  [o, x].forEach((e) => e.classList.remove("bad", "ok"));
+  const missing = [!ok && o, !sk && x].filter(Boolean);
+  if (missing.length) {
+    missing.forEach((e) => e.classList.add("bad")); restart($("#lock-form"), "shake"); lockMsg("typeKeysFirst"); buzz(30); missing[0].focus(); return;
+  }
+  btn.disabled = true; btn.textContent = t("checking"); stage.classList.add("busy"); lockMsg("");
+  let a, b;
+  try { [a, b] = await Promise.all([checkKey(ok), checkSoniox(sk)]); } catch { a = b = "error"; }
+  stage.classList.remove("busy");
+  if (a === "ok" && b === "ok") {
+    Object.assign(state, { passcode: pendingPass, gate: "own", okey: ok, skey: sk });
+    save("passcode", pendingPass); save("gate", "own"); save("okey", ok); save("skey", sk);
+    o.classList.add("ok"); x.classList.add("ok"); btn.textContent = t("unlocked"); pendingPass = ""; lockStep = "code";
+    await unlockSequence();
+    return;
+  }
+  btn.disabled = false; btn.textContent = t("continue");
+  if (a === "error" || b === "error") { lockMsg("noServer"); return; }
+  if (a !== "ok") o.classList.add("bad");
+  if (b !== "ok") x.classList.add("bad");
+  restart($("#lock-form"), "shake"); restart($("#lock-icon"), "shake"); buzz([70, 50, 70]);
+  if (a === "wrong") lockMsg("wrongKey");
+  else if (b === "wrong") lockMsg("wrongSoniox");
+  else { lockMsg(""); const m = $("#lock-msg"); m.textContent = t("couldNotStart", { reason: (a.error || b.error) }); restart(m, "show"); }
+  (a !== "ok" ? o : x).focus();
+}
 $("#lock-now").onclick = () => lockApp("locked", true);
 
 /* Put the whole app into "my language", now and whenever it changes. */
@@ -1467,7 +1574,7 @@ function applyLanguage() {
   document.querySelectorAll("[data-i18n]").forEach((e) => { e.textContent = t(e.dataset.i18n); });
   document.querySelectorAll("[data-i18n-ph]").forEach((e) => { e.placeholder = t(e.dataset.i18nPh); });
   document.querySelectorAll("[data-i18n-aria]").forEach((e) => { e.setAttribute("aria-label", t(e.dataset.i18nAria)); });
-  renderLockMode();
+  renderLockMode(); syncKeyRow();
   const m = $("#lock-msg"); if (m.dataset.key) m.textContent = t(m.dataset.key);
   ["#menu-ui", "#menu-me", "#menu-them"].forEach((id) => $(id)._refresh?.());
   setStatus(...state.status); render(); renderDiag();
@@ -1487,11 +1594,18 @@ if (!saved("langChosen", "")) $(".lock-lang").classList.add("first");
 applyLanguage();
 
 render();
-if (state.okey) {
-  lockMode = "key"; enterApp();
+if (state.passcode && state.gate === "own" && !(state.okey && state.skey)) {
+  lockApp();
 } else if (state.passcode) {
   enterApp();
-  checkPasscode(state.passcode).then((r) => { if (r === "wrong" && !state.pc) lockApp("passcodeChanged", true); }).catch(() => {});
+  // Re-check quietly. A passcode that now opens only with your own keys sends you back to the lock too.
+  checkPasscode(state.passcode).then((r) => {
+    if (state.pc) return;
+    if (r === "wrong" || (r === "own" && state.gate !== "own")) lockApp("passcodeChanged", true);
+    else if (r === "ok" && state.gate !== "ours") { state.gate = "ours"; save("gate", "ours"); syncKeyRow(); }
+  }).catch(() => {});
+} else if (state.okey) {
+  enterApp();
 } else {
   lockApp();
 }

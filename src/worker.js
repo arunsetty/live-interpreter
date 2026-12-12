@@ -83,10 +83,15 @@ async function createSonioxKey(request, env) {
 	return json({ key });
 }
 
-// The lock screen checks the passcode here. A wrong one waits a moment, to slow down guessing.
+// The lock screen checks the passcode here. APP_PASSCODE opens the app on this server's keys. The optional
+// APP_PASSCODE_OWN_KEYS opens it too, but only with the visitor's own OpenAI and Soniox keys: /api/session and
+// /api/soniox-key still accept APP_PASSCODE alone, so that passcode can never spend this server's keys.
+// A wrong one waits a moment, to slow down guessing.
 async function unlock(request, env) {
 	if (!env.APP_PASSCODE) return json({ error: "Server is missing APP_PASSCODE." }, 500);
-	if (sameSecret(request.headers.get("x-passcode") || "", env.APP_PASSCODE)) return json({ ok: true });
+	const given = request.headers.get("x-passcode") || "";
+	if (sameSecret(given, env.APP_PASSCODE)) return json({ ok: true, keys: "ours" });
+	if (env.APP_PASSCODE_OWN_KEYS && sameSecret(given, env.APP_PASSCODE_OWN_KEYS)) return json({ ok: true, keys: "own" });
 	await new Promise((r) => setTimeout(r, 700));
 	return json({ error: "Wrong passcode." }, 401);
 }

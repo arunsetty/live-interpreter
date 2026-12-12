@@ -6,7 +6,7 @@ It works between any two languages it supports. The speaker's language (70+) is 
 
 It runs on Android, iPhone and desktop browsers, and can be installed as an app. It's open source under the MIT licence.
 
-**Use it with your own OpenAI key.** Open the app, tap **Use your own OpenAI key** and paste a key from [platform.openai.com/api-keys](https://platform.openai.com/api-keys). The key is kept in your browser only and is sent straight to OpenAI. No server of ours sees it, and you pay OpenAI directly for what you use. For Conversation mode and speaker labels, also add a [Soniox](https://soniox.com) key under Settings. Tip: make a key with a monthly spending limit.
+**Use it with your own OpenAI key.** On a copy with no passcode set, the lock screen asks for a key: paste one from [platform.openai.com/api-keys](https://platform.openai.com/api-keys). The key is kept in your browser only and is sent straight to OpenAI. No server of ours sees it, and you pay OpenAI directly for what you use. For Conversation mode and speaker labels, also add a [Soniox](https://soniox.com) key under Settings. A copy that has a passcode can also hand out a second passcode that works only with your own OpenAI and Soniox keys (see below). Tip: make a key with a monthly spending limit.
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/arunsetty/live-interpreter)
 
@@ -16,7 +16,7 @@ It runs on Android, iPhone and desktop browsers, and can be installed as an app.
 ## Features
 
 - **The whole app in your language.** Pick your language once, from the 🌐 menu on the lock screen or "My language" on Home. Every screen, button and message switches to it, and it's also the language you hear. The first time, the app starts in the phone's language if it's one of the 14. Language names come from the browser, so each one shows in its own script with its name in your language beside it.
-- **Your key or a passcode.** The app opens on a lock screen that takes either your own OpenAI API key or, on a server that has its own keys, a passcode. Either one is remembered on the device. 🔒 locks the app again and forgets the key or passcode. If the passcode is changed on the server, every device goes back to the lock.
+- **Your key or a passcode.** On a server with its own keys, the app opens on a lock screen that asks for a passcode. The main passcode uses the server's keys, and you can still put your own OpenAI and Soniox keys under Settings to use them instead. An optional second passcode opens the app only with your own keys: after it, the lock asks for both keys and checks each with OpenAI and Soniox before it opens. On a server with no keys, the lock asks for your own OpenAI key instead. Whatever opened the app is remembered on the device. 🔒 locks the app again and forgets the key or passcode. If the passcode is changed on the server, every device goes back to the lock.
 - **Two modes.**
   - **I listen**: others talk and you hear your language in your earbuds. Tap it again, or ⇄, to flip it to **I speak**: you talk, the other person hears their language, and the text shows large on screen for them to read.
   - **Conversation**: described next.
@@ -45,7 +45,7 @@ mic ──► OpenAI gpt-realtime-translate (WebRTC) ──► translated voice 
   | Endpoint | What it does |
   |---|---|
   | `GET /api/config` | Tells the page whether this server has its own keys behind a passcode. If not, the lock screen asks only for your own key. |
-  | `POST /api/unlock` | Checks the passcode for the lock screen. A wrong one is answered after a short delay, to slow guessing. |
+  | `POST /api/unlock` | Checks the passcode for the lock screen and says which kind it is: the main one (this server's keys) or the own-keys one, which `/api/session` and `/api/soniox-key` refuse. A wrong one is answered after a short delay, to slow guessing. |
   | `POST /api/session` | Creates a short-lived OpenAI key for one translation session. |
   | `POST /api/soniox-key` | Creates a single-use Soniox key, valid for 60 seconds, to open one speaker-label stream. |
 
@@ -98,6 +98,7 @@ That's enough: everyone who opens your copy uses their own key. To also let peop
 bunx wrangler secret put OPENAI_API_KEY
 bunx wrangler secret put SONIOX_API_KEY   # optional: without it, passcode users get no speaker labels or Conversation mode
 bunx wrangler secret put APP_PASSCODE
+bunx wrangler secret put APP_PASSCODE_OWN_KEYS   # optional: a second passcode that opens the app only with the visitor's own keys
 ```
 
 The page is plain static files, so `public/` can also be served from any static host. With no Worker behind it, the app works with each person's own key.
