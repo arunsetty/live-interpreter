@@ -14,7 +14,7 @@
   :root {
     color-scheme: dark;
     --bg:#0b0d14; --bg2:#12152a; --fg:#eef1f8; --mute:#8a93ab; --glass:rgba(255,255,255,.06); --glass2:rgba(255,255,255,.1);
-    --line:rgba(255,255,255,.1); --blue:#4f8cff; --violet:#8b5cf6; --green:#22d3a6; --pink:#f472b6; --bad:#ff6b81;
+    --line:rgba(255,255,255,.1); --blue:#4f8cff; --violet:#8b5cf6; --green:#22d3a6; --pink:#f472b6; --bad:#ff6b81; --amber:#f5b86b;
     --grad: linear-gradient(135deg, var(--blue), var(--violet) 50%, var(--green));
     --lvl: 0;
   }
@@ -31,60 +31,76 @@
     transition: opacity .3s ease .14s, transform .3s ease .14s, visibility 0s; }
   .screen[hidden] { display:flex; opacity:0; transform: translateY(16px); pointer-events:none; visibility:hidden;
     transition: opacity .12s ease, transform .12s ease, visibility 0s .12s; }
-  .top { display:flex; align-items:center; gap:10px; min-height:40px; }
-  .brand { flex:1; font-weight:700; font-size:18px; letter-spacing:.2px; background:var(--grad); -webkit-background-clip:text; background-clip:text; color:transparent; }
-  .icon-btn { border:1px solid var(--line); background:var(--glass); border-radius:12px; height:40px; min-width:40px; padding:0 12px; cursor:pointer; backdrop-filter: blur(10px); transition: transform .15s, background .2s; }
+  .top { position:relative; z-index:5; display:flex; align-items:center; gap:8px; min-height:48px; }
+  .brand { flex:1; min-width:0; display:flex; align-items:center; gap:10px; font-weight:700; font-size:17px; letter-spacing:.1px; }
+  .mark { width:34px; height:34px; flex:none; border-radius:11px; display:grid; place-items:center; color:#fff; background:var(--grad);
+    box-shadow: 0 6px 22px rgba(79,140,255,.4), inset 0 0 0 1px rgba(255,255,255,.22), inset 0 8px 14px rgba(255,255,255,.16); }
+  .mark .i { width:20px; height:20px; stroke-width:2; }
+  .brand .name { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; background: linear-gradient(90deg, #fff, #c7d4ff); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .title { flex:1; min-width:0; margin:0; font-size:20px; font-weight:700; letter-spacing:.1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  /* Icons: inline SVG from the sprite at the top of <body>, drawn in the text colour. */
+  .i { width:20px; height:20px; flex:none; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+  .icon-btn { display:inline-grid; place-items:center; flex:none; border:1px solid var(--line); background:var(--glass); color:var(--fg); border-radius:14px; height:42px; min-width:42px; padding:0 10px; cursor:pointer;
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); transition: transform .15s, background .2s, border-color .2s, box-shadow .2s; }
+  .icon-btn:hover { background:var(--glass2); border-color: rgba(255,255,255,.16); }
   .icon-btn:active { transform: scale(.94); }
-  .pill { display:inline-flex; align-items:center; gap:6px; font-size:13px; color:var(--mute); }
-  .dot { width:8px; height:8px; border-radius:50%; background:var(--mute); }
+  .icon-btn[aria-expanded="true"] { background:var(--glass2); border-color: rgba(139,92,246,.6); box-shadow: 0 0 0 3px rgba(139,92,246,.2); }
+  :focus-visible { outline: 2px solid rgba(139,92,246,.85); outline-offset: 2px; }
+  .pill { display:inline-flex; align-items:center; gap:7px; font-size:12.5px; color:var(--mute); padding:6px 11px; border-radius:999px; background: rgba(255,255,255,.04); border:1px solid var(--line); white-space:nowrap; }
+  .dot { width:8px; height:8px; flex:none; border-radius:50%; background:var(--mute); }
   .dot.live { background:var(--green); box-shadow:0 0 0 0 rgba(34,211,166,.6); animation: ping 1.6s infinite; }
   .dot.err { background:var(--bad); }
   @keyframes ping { 70% { box-shadow:0 0 0 8px rgba(34,211,166,0); } 100% { box-shadow:0 0 0 0 rgba(34,211,166,0); } }
 
-  /* ----- home ----- */
-  .home-body { flex:1; display:flex; flex-direction:column; justify-content:center; gap:22px; overflow-y:auto; }
-  .orb-wrap { display:grid; place-items:center; padding:10px 0; }
-  .orb { position:relative; width:170px; height:170px; border-radius:50%; border:0; cursor:pointer; background:var(--grad);
-    box-shadow: 0 10px 60px rgba(79,140,255,.45), inset 0 0 30px rgba(255,255,255,.25); animation: breathe 3.2s ease-in-out infinite; transition: transform .2s; }
+  /* ----- home: the orb, the mode and the two languages; everything else is in the menu ----- */
+  .home-body { flex:1; display:flex; flex-direction:column; justify-content:center; gap:20px; overflow-y:auto; width:min(480px, 100%); margin:0 auto; padding:6px 0 2px; }
+  .orb-wrap { display:grid; place-items:center; padding:16px 0 4px; }
+  .orb { position:relative; width:176px; height:176px; border-radius:50%; border:0; cursor:pointer; background:var(--grad);
+    box-shadow: 0 12px 60px rgba(79,140,255,.45), inset 0 0 30px rgba(255,255,255,.25), inset 0 -18px 40px rgba(11,13,20,.25); animation: breathe 3.2s ease-in-out infinite; transition: transform .2s; }
   .orb:active { transform: scale(.95); }
   .orb::before, .orb::after { content:""; position:absolute; inset:-14px; border-radius:50%; border:2px solid rgba(139,92,246,.35); animation: ring 3.2s ease-out infinite; }
   .orb::after { animation-delay: 1.6s; }
-  @keyframes breathe { 50% { transform: scale(1.04); box-shadow: 0 14px 80px rgba(34,211,166,.45), inset 0 0 30px rgba(255,255,255,.3); } }
+  @keyframes breathe { 50% { transform: scale(1.04); box-shadow: 0 16px 80px rgba(34,211,166,.45), inset 0 0 30px rgba(255,255,255,.3), inset 0 -18px 40px rgba(11,13,20,.2); } }
   @keyframes ring { from { transform: scale(.9); opacity:.9; } to { transform: scale(1.35); opacity:0; } }
-  .orb span { position:relative; display:block; font-size:19px; font-weight:700; color:#fff; text-shadow:0 2px 10px rgba(0,0,0,.25); }
-  .orb small { display:block; font-weight:500; font-size:12px; opacity:.9; margin-top:2px; }
+  .orb > span { position:relative; display:flex; flex-direction:column; align-items:center; font-size:19px; font-weight:700; color:#fff; text-shadow:0 2px 10px rgba(0,0,0,.25); }
+  .orb .orb-i { width:32px; height:32px; stroke-width:1.9; margin-bottom:5px; filter: drop-shadow(0 2px 8px rgba(0,0,0,.25)); }
+  .orb small { display:block; font-weight:500; font-size:12px; opacity:.92; margin-top:2px; max-width:130px; }
   .orb:disabled { filter: grayscale(.4) brightness(.8); animation:none; }
 
-  .seg { position:relative; display:grid; grid-template-columns:1fr 1fr; background:var(--glass); border:1px solid var(--line); border-radius:16px; padding:4px; backdrop-filter: blur(10px); }
-  .seg .thumb { position:absolute; top:4px; bottom:4px; left:4px; width:calc((100% - 8px) / 2); border-radius:12px; background:var(--grad); transition: transform .35s cubic-bezier(.2,.8,.2,1); opacity:.9; }
-  .seg[data-dir="talk"] .thumb { transform: translateX(100%); background: linear-gradient(135deg, var(--violet), var(--pink)); }
+  .seg { position:relative; display:grid; grid-template-columns:1fr 1fr; background:var(--glass); border:1px solid var(--line); border-radius:18px; padding:4px; backdrop-filter: blur(10px); }
+  .seg .thumb { position:absolute; top:4px; bottom:4px; left:4px; width:calc((100% - 8px) / 2); border-radius:14px; background:var(--grad); transition: transform .35s cubic-bezier(.2,.8,.2,1); opacity:.92; box-shadow: 0 6px 20px rgba(79,140,255,.3); }
+  .seg[data-dir="talk"] .thumb { transform: translateX(100%); background: linear-gradient(135deg, var(--violet), var(--pink)); box-shadow: 0 6px 20px rgba(244,114,182,.3); }
   .seg[data-dir="speak"] .thumb { transform: none; background: linear-gradient(135deg, var(--green), var(--blue)); }
-  .seg button { position:relative; border:0; background:none; padding:12px 8px; border-radius:12px; cursor:pointer; text-align:center; font-weight:600; }
+  .seg button { position:relative; display:flex; align-items:center; justify-content:center; gap:10px; border:0; background:none; padding:12px 8px; border-radius:14px; cursor:pointer; text-align:left; font-weight:600; color:var(--mute); transition: color .25s; }
+  .seg[data-dir="listen"] #dir-listen, .seg[data-dir="speak"] #dir-listen, .seg[data-dir="talk"] #dir-talk { color:#fff; }
+  .seg button .i { width:22px; height:22px; }
+  .seg button > span { display:flex; flex-direction:column; min-width:0; }
   .seg button b, .orb b { font-weight:inherit; display:block; }
-  .seg button small { display:block; font-weight:400; font-size:12px; opacity:.8; }
-  .langs { display:grid; grid-template-columns:1fr auto 1fr; gap:8px; align-items:end; }
+  .seg button small { display:block; font-weight:400; font-size:12px; opacity:.85; }
+  .langs { display:grid; grid-template-columns:1fr auto 1fr; gap:10px; align-items:end; padding:12px; border-radius:20px; background:var(--glass); border:1px solid var(--line); backdrop-filter: blur(10px); }
   .lab { font-size:12px; color:var(--mute); margin:0 0 6px 4px; }
-  #swap { height:46px; width:46px; border-radius:50%; border:1px solid var(--line); background:var(--glass); cursor:pointer; font-size:18px; transition: transform .4s cubic-bezier(.2,.8,.2,1); }
+  #swap { display:grid; place-items:center; height:44px; width:44px; border-radius:50%; border:1px solid var(--line); background: rgba(255,255,255,.06); color:var(--fg); cursor:pointer; transition: transform .45s cubic-bezier(.2,.8,.2,1), background .2s; }
+  #swap:hover { background:var(--glass2); }
   #swap.spin { transform: rotate(180deg); }
-  .hint { font-size:13px; color:var(--mute); text-align:center; min-height:2.9em; }
+  .hint { text-wrap:pretty; font-size:13.5px; color:var(--mute); text-align:center; min-height:2.9em; line-height:1.5; max-width:400px; margin:0 auto; }
   .err { color:var(--bad); font-size:13px; text-align:center; white-space:pre-wrap; }
+  .err:empty { display:none; }
+  .callout { display:flex; align-items:center; gap:10px; padding:10px 10px 10px 14px; border-radius:16px; background: rgba(245,184,107,.09); border:1px solid rgba(245,184,107,.35); color:#f7d29b; font-size:13.5px; line-height:1.4; }
+  .callout[hidden] { display:none; }
+  .callout > span { flex:1; text-wrap:balance; }
+  /* Japanese and other unspaced text: break between phrases, not inside a word (Chrome; others wrap as usual). */
+  .callout > span, .opts button, .hint, .stext small, .pop-head { word-break: auto-phrase; }
+  .callout button { flex:none; border:0; border-radius:11px; padding:9px 13px; background:#f5b86b; color:#1b1306; font-weight:700; font-size:13.5px; cursor:pointer; }
   .card { background:var(--glass); border:1px solid var(--line); border-radius:16px; padding:12px 14px; backdrop-filter: blur(10px); }
-  details.card summary { cursor:pointer; color:var(--mute); font-size:14px; list-style:none; display:flex; justify-content:space-between; }
-  details.card summary::after { content:"▾"; transition: transform .2s; }
-  details.card[open] summary::after { transform: rotate(180deg); }
-  details.card[open] summary { margin-bottom:10px; }
-  .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:10px; }
-  .row .label { width:100%; font-size:12px; color:var(--mute); }
-  .chip { border:1px solid var(--line); background:var(--glass); border-radius:999px; padding:7px 12px; font-size:14px; cursor:pointer; transition: background .2s, border-color .2s; }
-  .chip[aria-pressed="true"] { border-color:transparent; background:var(--grad); color:#fff; }
-  input[type=password], input[type=search] { width:100%; padding:11px 14px; border-radius:12px; border:1px solid var(--line); background:var(--glass); color:var(--fg); font-size:16px; outline:none; }
-  input:focus { border-color: var(--blue); }
+  input[type=password], input[type=search], input[type=text] { width:100%; padding:12px 14px; border-radius:12px; border:1px solid var(--line); background: rgba(255,255,255,.05); color:var(--fg); font-size:16px; outline:none; transition: border-color .2s, box-shadow .2s; }
+  input:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(79,140,255,.16); }
+  input::placeholder { color:#636c88; }
 
   /* ----- custom dropdown ----- */
   .menu { position:relative; }
   .menu > button { width:100%; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:11px 14px; border-radius:14px; border:1px solid var(--line); background:var(--glass); font-size:15px; cursor:pointer; backdrop-filter: blur(10px); }
   .menu > button span:first-child { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .menu .chev { transition: transform .2s; color:var(--mute); }
+  .menu .chev { width:18px; height:18px; transition: transform .2s; color:var(--mute); }
   .menu.open .chev { transform: rotate(180deg); }
   .menu ul { position:absolute; z-index:20; left:0; right:0; bottom:calc(100% + 6px); margin:0; padding:6px; list-style:none; background:#161a2e; border:1px solid var(--line); border-radius:14px;
     max-height:55vh; overflow-y:auto; box-shadow:0 18px 50px rgba(0,0,0,.5); opacity:0; transform: translateY(8px) scale(.98); pointer-events:none; transition: opacity .18s, transform .18s; }
@@ -92,13 +108,15 @@
   .menu li { padding:10px 12px; border-radius:10px; cursor:pointer; display:flex; justify-content:space-between; }
   .menu li.active { background:var(--glass2); }
   .menu li[aria-selected="true"] { color:#fff; }
-  .menu li[aria-selected="true"]::after { content:"✓"; color:var(--green); }
+  .menu li[aria-selected="true"]::after { content:""; flex:none; width:18px; height:18px; margin-left:auto; padding-left:8px; background:var(--green);
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / 18px no-repeat;
+            mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / 18px no-repeat; }
   .menu li .alt { color:var(--mute); font-size:13px; margin-left:8px; flex:1; }
   .menu.down ul { bottom:auto; top:calc(100% + 6px); transform: translateY(-8px) scale(.98); }
   .menu.down.open ul { transform:none; }
   #lock > .lock-lang { position:absolute; top: calc(env(safe-area-inset-top) + 14px); left:50%; transform:translateX(-50%); z-index:3; display:flex; align-items:center; gap:8px;
     width:min(260px, calc(100% - 32px)); animation: rise .8s .15s cubic-bezier(.2,.8,.2,1) both; }
-  .lock-lang .globe { font-size:20px; filter: drop-shadow(0 0 8px rgba(79,140,255,.6)); }
+  .lock-lang .globe { width:22px; height:22px; color:#a9c4ff; filter: drop-shadow(0 0 8px rgba(79,140,255,.6)); }
   .lock-lang .menu { flex:1; text-align:left; }
   .lock-lang .menu > button { border-radius:999px; padding:9px 16px; }
   .lock-lang.first .menu > button { animation: attention 2.2s ease-in-out 1.2s 3; }
@@ -106,8 +124,9 @@
 
   /* ----- live ----- */
   #live .bar { display:flex; align-items:center; gap:8px; }
-  #live .bar .langchip { flex:1; min-width:0; font-size:13px; color:var(--mute); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .stop { border:0; background: linear-gradient(135deg, #ff6b81, #f472b6); color:#fff; border-radius:12px; height:40px; padding:0 16px; font-weight:700; cursor:pointer; }
+  #live .bar .langchip { flex:1; min-width:0; font-size:13px; line-height:1.3; color:var(--mute); overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; text-wrap:balance; }
+  .stop { display:inline-flex; align-items:center; gap:7px; border:0; background: linear-gradient(135deg, #ff6b81, #f472b6); color:#fff; border-radius:14px; height:42px; padding:0 16px 0 13px; font-weight:700; cursor:pointer; box-shadow: 0 8px 24px rgba(255,107,129,.3); }
+  .stop .i { width:17px; height:17px; }
   #captions { flex:1; overflow-y:auto; padding:18px 2px 10px; display:flex; flex-direction:column; gap:16px; scroll-behavior:smooth; mask-image: linear-gradient(to bottom, transparent, #000 8%); }
   .line { animation: rise .45s cubic-bezier(.2,.8,.2,1); transition: opacity .4s, font-size .3s; }
   #captions .line { opacity:.6; }
@@ -118,6 +137,9 @@
   .line.s-out .txt { font-size:20px; font-weight:500; }
   .line.s-out.speak .txt { color:var(--green); }
   .line.unclear .meta { color:#f5b86b; }
+  .meta .mi { width:12px; height:12px; stroke-width:2.2; vertical-align:-2px; margin-right:4px; }
+  .pair-i { width:14px; height:14px; stroke-width:2.2; vertical-align:-2px; margin:0 5px; }
+  .btn-i { width:18px; height:18px; stroke-width:2.6; vertical-align:-3px; margin-right:7px; }
   .line.unclear .txt { opacity:.6; font-style:italic; }
   #captions .line.s-out.latest .txt { font-size:27px; font-weight:600; background: linear-gradient(90deg, #fff, #cfe0ff); -webkit-background-clip:text; background-clip:text; color:transparent; }
   #captions .line.s-out.speak.latest .txt { background: linear-gradient(90deg, #6ff2cf, #22d3a6); -webkit-background-clip:text; background-clip:text; color:transparent; font-size:32px; }
@@ -161,20 +183,40 @@
   .mini .icon-btn { flex:none; }
 
   /* ----- history ----- */
-  .list { flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:10px; padding:12px 0; }
-  .item { text-align:left; border:1px solid var(--line); background:var(--glass); border-radius:16px; padding:12px 14px; cursor:pointer; animation: rise .35s ease; }
-  .item .when { font-weight:600; }
-  .item .sub { font-size:12px; color:var(--mute); margin:2px 0 6px; }
-  .item .prev { font-size:14px; color:#cdd3e4; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .count { font-size:13px; color:var(--mute); }
+  .searchbox { position:relative; margin-top:12px; }
+  .searchbox .i { position:absolute; left:15px; top:50%; transform:translateY(-50%); color:var(--mute); pointer-events:none; }
+  .searchbox input { padding-left:46px; height:50px; border-radius:16px; }
+  .list { flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:10px; padding:14px 0; }
+  .item { position:relative; text-align:left; border:1px solid var(--line); background: linear-gradient(180deg, rgba(255,255,255,.055), rgba(255,255,255,.025)); border-radius:18px; padding:14px 16px 14px 20px;
+    cursor:pointer; overflow:hidden; animation: rise .35s ease both; transition: border-color .2s, transform .15s, background .2s; }
+  .item::before { content:""; position:absolute; left:0; top:14px; bottom:14px; width:3px; border-radius:0 3px 3px 0; background:var(--grad); }
+  .item:hover { border-color: rgba(139,92,246,.45); background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.035)); }
+  .item:active { transform: scale(.99); }
+  .item-top { display:flex; align-items:center; gap:8px; }
+  .item .when { flex:1; font-weight:600; font-size:15.5px; }
+  .item-top .i { width:18px; height:18px; color:var(--mute); }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0 9px; }
+  .chips span { font-size:12px; color:#b9c1da; background: rgba(255,255,255,.06); border:1px solid var(--line); border-radius:999px; padding:3px 9px; }
+  .item .prev { font-size:14px; color:#cdd3e4; line-height:1.5; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
   mark { background: rgba(244,114,182,.35); color:#fff; border-radius:4px; padding:0 2px; }
-  .empty { margin:auto; color:var(--mute); text-align:center; }
-  .actions { display:grid; grid-template-columns: repeat(4, 1fr); gap:8px; padding-top:10px; }
-  .actions button { border:1px solid var(--line); background:var(--glass); border-radius:12px; padding:10px 4px; cursor:pointer; font-size:13px; }
-  .actions button.danger { color:var(--bad); }
-  .actions button.armed { background: var(--bad); color:#fff; }
-  #transcript .line { animation:none; }
+  .empty { margin:auto; color:var(--mute); text-align:center; display:flex; flex-direction:column; align-items:center; gap:14px; max-width:300px; line-height:1.5; font-size:14.5px; }
+  .empty .i { width:30px; height:30px; padding:16px; box-sizing:content-box; border-radius:50%; color:#8f9bd0; stroke-width:1.6; background: rgba(139,92,246,.1); border:1px solid rgba(139,92,246,.25); }
+  /* ----- transcript ----- */
+  .ttl { flex:1; min-width:0; }
+  .ttl .sub { font-size:12.5px; color:var(--mute); margin-top:1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #transcript { gap:6px; }
+  #transcript .line { animation:none; padding:2px 0 2px 14px; border-left:2px solid rgba(255,255,255,.08); }
+  #transcript .line.s-out { border-left-color: rgba(79,140,255,.6); margin-bottom:10px; }
+  #transcript .line.s-out.speak { border-left-color: rgba(34,211,166,.65); }
   #transcript .line.s-out .txt { font-size:18px; }
-  .toast { position:fixed; left:50%; bottom:calc(env(safe-area-inset-bottom) + 90px); transform: translate(-50%, 20px); background:#1d2240; border:1px solid var(--line); padding:10px 16px; border-radius:999px; font-size:14px; opacity:0; transition: all .3s; pointer-events:none; z-index:50; }
+  .toolbar { display:grid; grid-template-columns: repeat(4, 1fr); gap:4px; padding:6px; border-radius:20px; background: rgba(255,255,255,.05); border:1px solid var(--line); backdrop-filter: blur(14px); }
+  .toolbar button { display:flex; flex-direction:column; align-items:center; gap:4px; border:0; background:none; border-radius:14px; padding:9px 4px 8px; font-size:12px; color:var(--fg); cursor:pointer; transition: background .2s; }
+  .toolbar button:hover { background:var(--glass2); }
+  .toolbar .danger { color:var(--bad); }
+  .toolbar .armed { background:var(--bad); color:#fff; }
+  .toast { position:fixed; left:50%; bottom:calc(env(safe-area-inset-bottom) + 96px); transform: translate(-50%, 20px); display:flex; align-items:center; gap:8px; background: rgba(29,34,64,.92); backdrop-filter: blur(14px);
+    border:1px solid var(--line); padding:10px 16px; border-radius:999px; font-size:14px; opacity:0; transition: all .3s; pointer-events:none; z-index:70; box-shadow: 0 12px 40px rgba(0,0,0,.4); }
   .toast.show { opacity:1; transform: translate(-50%, 0); }
   /* ----- lock screen ----- */
   @property --hole { syntax: '<length>'; inherits: false; initial-value: 0px; }
@@ -282,14 +324,99 @@
   /* speaker names */
   .who { cursor:pointer; color:#c9b8ff; border-bottom:1px dashed rgba(201,184,255,.5); }
   .who:hover { color:#fff; }
-  .sheet { position:fixed; inset:0; z-index:60; display:flex; align-items:flex-end; justify-content:center; background: rgba(5,7,14,.55); backdrop-filter: blur(6px); transition: opacity .2s; }
-  .sheet[hidden] { display:flex; opacity:0; pointer-events:none; }
-  .sheet-card { width:min(460px, 100%); margin:12px; padding:18px; border-radius:22px; background:#161a2e; border:1px solid var(--line); display:flex; flex-direction:column; gap:12px; transform: translateY(0); transition: transform .3s cubic-bezier(.2,.8,.2,1); }
+  .sheet { position:fixed; inset:0; z-index:60; display:flex; align-items:flex-end; justify-content:center; background: rgba(5,7,14,.6); backdrop-filter: blur(6px); transition: opacity .2s; }
+  .sheet[hidden] { display:flex; opacity:0; pointer-events:none; visibility:hidden; transition: opacity .2s, visibility 0s .2s; }
+  .sheet-card { width:min(440px, 100%); margin:12px; padding:22px; border-radius:24px; background: linear-gradient(180deg, #181d38, #12162b); border:1px solid var(--line); display:flex; flex-direction:column; gap:12px;
+    box-shadow: 0 30px 80px rgba(0,0,0,.55); transform: translateY(0); transition: transform .3s cubic-bezier(.2,.8,.2,1); }
   .sheet[hidden] .sheet-card { transform: translateY(40px); }
-  .sheet-card h3 { margin:0; font-size:17px; }
-  .sheet-card p { margin:0; font-size:13px; color:var(--mute); }
-  .sheet-actions { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
-  .sheet-actions button:not(.primary) { border:1px solid var(--line); background:var(--glass); border-radius:16px; padding:14px; cursor:pointer; }
+  @media (min-width: 600px) { .sheet { align-items:center; } }
+  .sheet-card h3 { margin:0; font-size:18px; }
+  .sheet-card p { margin:0; font-size:13.5px; color:var(--mute); line-height:1.5; }
+  .sheet-icon { width:48px; height:48px; border-radius:15px; display:grid; place-items:center; background: rgba(255,107,129,.14); color:var(--bad); border:1px solid rgba(255,107,129,.3); }
+  .sheet-icon .i { width:24px; height:24px; }
+  .sheet-actions { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:4px; }
+  .sheet-actions button:not(.primary) { border:1px solid var(--line); background:var(--glass); border-radius:16px; padding:14px; cursor:pointer; font-weight:600; }
+  .sheet-actions .danger-btn { border:0 !important; color:#fff; background: linear-gradient(135deg, #ff6b81, #f472b6) !important; box-shadow: 0 10px 30px rgba(255,107,129,.3); }
+
+  /* ----- the menu (top right) ----- */
+  .acct { position:relative; flex:none; }
+  .pop { position:absolute; right:0; top:calc(100% + 10px); width:272px; padding:6px; border-radius:20px; background: rgba(21,25,48,.94); backdrop-filter: blur(22px) saturate(1.3); -webkit-backdrop-filter: blur(22px) saturate(1.3);
+    border:1px solid rgba(255,255,255,.1); box-shadow: 0 26px 70px rgba(0,0,0,.6); transform-origin: top right; animation: popin .2s cubic-bezier(.2,.8,.2,1); }
+  .pop[hidden] { display:none; }
+  @keyframes popin { from { opacity:0; transform: scale(.92) translateY(-6px); } }
+  .pop-head { display:flex; align-items:center; gap:10px; padding:10px 12px 12px; margin-bottom:6px; border-bottom:1px solid var(--line); font-size:13px; color:var(--mute); line-height:1.35; }
+  .pop-head .i { width:18px; height:18px; color:var(--green); }
+  .pop-head.warn .i { color:var(--amber); }
+  .pop [role="menuitem"] { width:100%; display:flex; align-items:center; gap:12px; padding:11px 12px; border:0; background:none; border-radius:13px; font-size:15px; color:var(--fg); cursor:pointer; text-decoration:none; text-align:left; transition: background .15s; }
+  .pop [role="menuitem"]:hover, .pop [role="menuitem"]:focus-visible { background:var(--glass2); outline:none; }
+  .pop [role="menuitem"] .i { color:#a8b1cc; }
+  .pop [role="menuitem"] .ext { width:15px; height:15px; margin-left:auto; color:var(--mute); }
+  .pop hr { border:0; height:1px; background:var(--line); margin:6px 4px; }
+  .pop .danger, .pop .danger .i { color:var(--bad); }
+
+  /* ----- settings: a panel that slides in from the right ----- */
+  .drawer { position:fixed; inset:0; z-index:55; background: rgba(5,7,14,.55); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); transition: opacity .25s; }
+  .drawer[hidden] { display:block; opacity:0; pointer-events:none; visibility:hidden; transition: opacity .2s, visibility 0s .25s; }
+  .panel { position:absolute; top:0; right:0; bottom:0; width:min(440px, 100%); display:flex; flex-direction:column; background: linear-gradient(180deg, #141936, #0d1022); border-left:1px solid var(--line);
+    box-shadow: -30px 0 90px rgba(0,0,0,.5); transition: transform .38s cubic-bezier(.2,.8,.2,1); }
+  .drawer[hidden] .panel { transform: translateX(104%); }
+  .panel-head { display:flex; align-items:center; gap:10px; padding: calc(env(safe-area-inset-top) + 14px) 18px 10px; }
+  .panel-head h2 { flex:1; margin:0; font-size:22px; font-weight:700; }
+  .panel-body { flex:1; overflow-y:auto; padding: 6px 18px calc(env(safe-area-inset-bottom) + 28px); display:flex; flex-direction:column; gap:22px; }
+  .group h3 { margin:0 0 8px 6px; font-size:11.5px; font-weight:700; letter-spacing:1px; text-transform:uppercase; color:#7f89a8; }
+  .card2 { background: rgba(255,255,255,.035); border:1px solid var(--line); border-radius:20px; padding:4px 14px 14px; }
+  .srow { display:flex; align-items:flex-start; gap:12px; padding:12px 0 2px; }
+  .srow .stext { padding-top:7px; }
+  .srow .switch { align-self:center; }
+  .card2 > .srow ~ .srow { border-top:1px solid var(--line); margin-top:12px; padding-top:14px; }
+  .ico { width:36px; height:36px; flex:none; border-radius:11px; display:grid; place-items:center; color: var(--c, #4f8cff); background: color-mix(in srgb, var(--c, #4f8cff) 18%, transparent); border:1px solid color-mix(in srgb, var(--c, #4f8cff) 30%, transparent); }
+  .ico .i { width:19px; height:19px; }
+  .stext { flex:1; min-width:0; }
+  .stext b { display:block; font-weight:600; font-size:15px; }
+  .stext small { display:block; color:var(--mute); font-size:12.5px; line-height:1.45; margin-top:2px; }
+  .sctl { padding:10px 0 0 48px; }
+  .opts { display:flex; gap:4px; padding:4px; margin:10px 0 0 48px; background: rgba(0,0,0,.28); border:1px solid var(--line); border-radius:14px; }
+  .opts button { flex:1; text-wrap:balance; border:0; background:none; border-radius:10px; padding:9px 6px; font-size:13.5px; color:var(--mute); cursor:pointer; transition: background .2s, color .2s; }
+  .opts button:hover { color:var(--fg); }
+  .opts button[aria-pressed="true"] { background:var(--grad); color:#fff; font-weight:600; box-shadow: 0 4px 14px rgba(79,140,255,.35); }
+  .switch { position:relative; flex:none; width:52px; height:32px; border-radius:999px; border:0; background: rgba(255,255,255,.14); cursor:pointer; transition: background .25s; }
+  .switch i { position:absolute; top:3px; left:3px; width:26px; height:26px; border-radius:50%; background:#fff; box-shadow: 0 2px 8px rgba(0,0,0,.35); transition: transform .28s cubic-bezier(.3,1.4,.5,1); }
+  .switch[aria-checked="true"] { background:var(--grad); }
+  .switch[aria-checked="true"] i { transform: translateX(20px); }
+  .shelp { margin:12px 0 2px; font-size:13px; color:var(--mute); line-height:1.5; }
+  .kfield { padding:14px 0 0; }
+  .kfield + .kfield { border-top:1px solid var(--line); margin-top:12px; }
+  .kname { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; font-size:14.5px; }
+  .kname label { font-weight:600; }
+  .kname a { display:inline-flex; align-items:center; gap:5px; color:#7fa8ff; font-size:13px; text-decoration:none; }
+  .kname a:hover { text-decoration:underline; }
+  .kname a .i { width:14px; height:14px; }
+  .kin { position:relative; display:block; }
+  .kin input { padding-right:50px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size:14.5px; }
+  .kin input.ok { border-color: rgba(34,211,166,.7); }
+  .kin input.bad { border-color: var(--bad); box-shadow: 0 0 0 3px rgba(255,107,129,.16); }
+  .eye { position:absolute; right:5px; top:50%; transform:translateY(-50%); width:38px; height:38px; border:0; border-radius:10px; background:none; color:var(--mute); cursor:pointer; display:grid; place-items:center; }
+  .eye:hover { color:var(--fg); background:var(--glass); }
+  .kstat { display:flex; align-items:center; gap:6px; min-height:20px; margin-top:7px; font-size:12.5px; color:var(--mute); }
+  .kstat .i { width:15px; height:15px; }
+  .kstat.ok { color:var(--green); } .kstat.bad { color:var(--bad); }
+  .kstat:empty { display:none; }
+  .primary.small { width:100%; margin-top:16px; padding:13px; border-radius:15px; font-size:15px; }
+  .logout-row { display:flex; align-items:center; justify-content:center; gap:10px; width:100%; padding:14px; border-radius:18px; border:1px solid rgba(255,107,129,.3); background: rgba(255,107,129,.07); color:var(--bad); font-weight:600; font-size:15px; cursor:pointer; transition: background .2s; }
+  .logout-row:hover { background: rgba(255,107,129,.13); }
+  .about { display:flex; align-items:center; justify-content:center; gap:6px; font-size:12.5px; color:#6c759a; }
+  .about a { color:#8ea2d8; text-decoration:none; display:inline-flex; align-items:center; gap:5px; }
+  .about a .i { width:14px; height:14px; }
+
+  /* ----- laptops and tablets ----- */
+  @media (min-width: 820px) {
+    .screen { padding-left:28px; padding-right:28px; }
+    .orb { width:196px; height:196px; }
+    #history .searchbox, #history .list, #transcript, .toolbar { width:min(760px, 100%); margin-left:auto; margin-right:auto; }
+    #captions { width:min(920px, 100%); margin:0 auto; }
+    .hint { font-size:14px; }
+  }
+  @media (max-width: 360px) { .brand .name { display:none; } }
   #lock.keys .lock-stage { zoom:.62; }
   #lock.keys { gap:12px; }
   .keys-step { display:flex; flex-direction:column; gap:10px; text-align:left; animation: rise .45s cubic-bezier(.2,.8,.2,1) both; }
@@ -299,8 +426,6 @@
   .keys-step label a { color:var(--blue); font-size:12px; }
   .keys-step input.bad { border-color: var(--bad); box-shadow: 0 0 0 3px rgba(255,107,129,.18); }
   .keys-step input.ok { border-color: var(--green); }
-  #keys-row .klab { display:block; width:100%; font-size:12px; color:var(--mute); margin-top:4px; }
-  #keys-row input { margin-top:4px; }
   /* Start: the orb spins while the connection is made, then opens into the live screen. */
   .code[hidden] { display:none; }
   .orb.connecting { animation: breathe 1s ease-in-out infinite; cursor:progress; filter:none; }
@@ -315,11 +440,44 @@
   .lock-alt { background:none; border:0; color:var(--mute); font-size:13px; text-decoration:underline; text-underline-offset:3px; cursor:pointer; padding:4px; }
   .lock-note { margin:0; font-size:12px; color:var(--mute); line-height:1.5; }
   .lock-note a { color:var(--blue); }
-  input[type=text], input[type=password] { width:100%; padding:12px 14px; border-radius:12px; border:1px solid var(--line); background:var(--glass); color:var(--fg); font-size:16px; outline:none; }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation:none !important; transition:none !important; } }
 </style>
 </head>
 <body>
+<svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true">
+  <symbol id="i-logo" viewBox="0 0 24 24"><path d="M4 7.2A3.2 3.2 0 0 1 7.2 4h9.6A3.2 3.2 0 0 1 20 7.2v6.6a3.2 3.2 0 0 1-3.2 3.2H11l-4.2 3.3V17h.4A3.2 3.2 0 0 1 4 13.8z"/><path d="M9 9.2v3.4M12 7.8v6.2M15 9.6v2.6"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></symbol>
+  <symbol id="i-history" viewBox="0 0 24 24"><path d="M4.2 12a7.8 7.8 0 1 0 2.3-5.5"/><path d="M6.6 3v3.6H3"/><path d="M12 8v4.2l2.8 1.8"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><path d="M10.26 5.01L10.5 2.52A9.6 9.6 0 0 1 13.5 2.52L13.74 5.01A7.2 7.2 0 0 1 15.71 5.83L17.64 4.23A9.6 9.6 0 0 1 19.77 6.36L18.17 8.29A7.2 7.2 0 0 1 18.99 10.26L21.48 10.5A9.6 9.6 0 0 1 21.48 13.5L18.99 13.74A7.2 7.2 0 0 1 18.17 15.71L19.77 17.64A9.6 9.6 0 0 1 17.64 19.77L15.71 18.17A7.2 7.2 0 0 1 13.74 18.99L13.5 21.48A9.6 9.6 0 0 1 10.5 21.48L10.26 18.99A7.2 7.2 0 0 1 8.29 18.17L6.36 19.77A9.6 9.6 0 0 1 4.23 17.64L5.83 15.71A7.2 7.2 0 0 1 5.01 13.74L2.52 13.5A9.6 9.6 0 0 1 2.52 10.5L5.01 10.26A7.2 7.2 0 0 1 5.83 8.29L4.23 6.36A9.6 9.6 0 0 1 6.36 4.23L8.29 5.83A7.2 7.2 0 0 1 10.26 5.01Z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="7.5" cy="16.5" r="3.8"/><path d="M10.2 13.8 19.5 4.5M15.6 8.4l2.4 2.4M18 6l2.2 2.2"/></symbol>
+  <symbol id="i-logout" viewBox="0 0 24 24"><path d="M10 20H6.5A2.5 2.5 0 0 1 4 17.5v-11A2.5 2.5 0 0 1 6.5 4H10"/><path d="M15 16.5 19.5 12 15 7.5M19.5 12H9.5"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.4 2.6 3.6 5.6 3.6 9s-1.2 6.4-3.6 9c-2.4-2.6-3.6-5.6-3.6-9S9.6 5.6 12 3z"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 24 24"><path d="M7.5 4 4 7.5 7.5 11M4 7.5h13M16.5 13l3.5 3.5-3.5 3.5M20 16.5H7"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.8v.2"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M14.5 5.5 8 12l6.5 6.5"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11.5" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></symbol>
+  <symbol id="i-headphones" viewBox="0 0 24 24"><path d="M4 16.5V13a8 8 0 0 1 16 0v3.5"/><rect x="3.5" y="13.5" width="4.5" height="7" rx="2"/><rect x="16" y="13.5" width="4.5" height="7" rx="2"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M3 6.2A2.2 2.2 0 0 1 5.2 4h8.6A2.2 2.2 0 0 1 16 6.2v4.6a2.2 2.2 0 0 1-2.2 2.2H8.5L5 15.8V13A2.2 2.2 0 0 1 3 10.8z"/><path d="M18.5 8.5h.3A2.2 2.2 0 0 1 21 10.7v4.6a2.2 2.2 0 0 1-2 2.2v2.8l-3.5-2.8h-4.3a2.2 2.2 0 0 1-2.2-2.2v-.3"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M15 9V6.5A2.5 2.5 0 0 0 12.5 4h-6A2.5 2.5 0 0 0 4 6.5v6A2.5 2.5 0 0 0 6.5 15H9"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 14.5V3.5M8 7.5l4-4 4 4M8 10.5H6.5A2.5 2.5 0 0 0 4 13v5.5A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5V13a2.5 2.5 0 0 0-2.5-2.5H16"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3.5v11.5M7.5 10.5 12 15l4.5-4.5M4.5 20h15"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9.5 7V4.5h5V7M6 7l1 12.6A1.6 1.6 0 0 0 8.6 21h6.8a1.6 1.6 0 0 0 1.6-1.4L18 7M10 11v6M14 11v6"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.3-4.3"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M6.5 9.5 12 15l5.5-5.5"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M9.5 6 15.5 12l-6 6"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2.5" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M10 5.7a9.6 9.6 0 0 1 2-.2c6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-2.6 3.4M6.4 6.6C3.9 8.3 2.5 12 2.5 12S6 18.5 12 18.5a9.4 9.4 0 0 0 5-1.4M9.9 9.9a3 3 0 0 0 4.2 4.2M4 4l16 16"/></symbol>
+  <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-8.5 8.5M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.2a6.5 6.5 0 0 1 3.5 5.8"/></symbol>
+  <symbol id="i-volume" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4 4 0 0 1 0 6M18.2 6.3a8 8 0 0 1 0 11.4"/></symbol>
+  <symbol id="i-radar" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></symbol>
+  <symbol id="i-code" viewBox="0 0 24 24"><path d="M8 7.5 3.5 12 8 16.5M16 7.5l4.5 4.5-4.5 4.5M13.5 4.5l-3 15"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.5 21.5 20h-19z"/><path d="M12 10v4.5M12 17.2v.2"/></symbol>
+</svg>
 
 <!-- LOCK -->
 <section class="screen" id="lock">
@@ -348,7 +506,7 @@
       </svg>
     </div>
   </div>
-  <div class="lock-lang"><span class="globe" aria-hidden="true">🌐</span><div class="menu down" id="menu-ui" aria-label="My language" data-i18n-aria="myLanguage"></div></div>
+  <div class="lock-lang"><svg class="i globe" aria-hidden="true"><use href="#i-globe"/></svg><div class="menu down" id="menu-ui" aria-label="My language" data-i18n-aria="myLanguage"></div></div>
   <h1 class="lock-title" data-i18n="appName">Live Interpreter</h1>
   <p class="lock-sub" id="lock-sub">Enter your passcode to start</p>
   <form class="lock-form" id="lock-form" autocomplete="on">
@@ -374,57 +532,41 @@
 
 <!-- HOME -->
 <section class="screen" id="home" hidden>
-  <div class="top">
-    <div class="brand" data-i18n="appName">Live Interpreter</div>
-    <span class="pill"><span class="dot" id="home-dot"></span><span id="home-status">Ready</span></span>
-    <button class="icon-btn" id="open-history" aria-label="History" data-i18n-aria="history">🕘</button>
-    <button class="icon-btn" id="lock-now" aria-label="Lock" data-i18n-aria="lock">🔒</button>
-  </div>
-  <div class="home-body">
+  <header class="top">
+    <div class="brand"><span class="mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="name" data-i18n="appName">Live Interpreter</span></div>
+    <span class="pill" id="home-pill"><span class="dot" id="home-dot"></span><span id="home-status">Ready</span></span>
+    <button class="icon-btn" id="open-history" aria-label="History" data-i18n-aria="history"><svg class="i"><use href="#i-history"/></svg></button>
+    <div class="acct">
+      <button class="icon-btn" id="menu-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="menu-pop" aria-label="Menu" data-i18n-aria="menu"><svg class="i"><use href="#i-menu"/></svg></button>
+      <div class="pop" id="menu-pop" role="menu" hidden>
+        <div class="pop-head" id="acct-head"><svg class="i"><use href="#i-key"/></svg><span id="acct-state"></span></div>
+        <button type="button" role="menuitem" id="m-settings"><svg class="i"><use href="#i-gear"/></svg><span data-i18n="settings">Settings</span></button>
+        <button type="button" role="menuitem" id="m-keys"><svg class="i"><use href="#i-key"/></svg><span data-i18n="apiKeys">API keys</span></button>
+        <button type="button" role="menuitem" id="m-history"><svg class="i"><use href="#i-history"/></svg><span data-i18n="history">History</span></button>
+        <a role="menuitem" id="m-source" href="https://github.com/arunsetty/live-interpreter" target="_blank" rel="noopener"><svg class="i"><use href="#i-code"/></svg><span data-i18n="sourceCode">Source code</span><svg class="i ext"><use href="#i-external"/></svg></a>
+        <hr>
+        <button type="button" role="menuitem" id="m-logout" class="danger"><svg class="i"><use href="#i-logout"/></svg><span data-i18n="logOut">Log out</span></button>
+      </div>
+    </div>
+  </header>
+  <main class="home-body">
     <div class="orb-wrap">
-      <button class="orb" id="go"><span><b data-i18n="start">Start</b><small id="go-sub"></small></span></button>
+      <button class="orb" id="go"><span><svg class="i orb-i"><use id="go-icon" href="#i-headphones"/></svg><b data-i18n="start">Start</b><small id="go-sub"></small></span></button>
     </div>
     <div class="hint" id="hint"></div>
     <div class="err" id="errors"></div>
+    <div class="callout" id="keys-callout" hidden><svg class="i"><use href="#i-key"/></svg><span data-i18n="keysMissing">Add your API keys to start</span><button type="button" id="callout-keys" data-i18n="apiKeys">API keys</button></div>
     <div class="seg" id="seg" data-dir="listen">
       <div class="thumb"></div>
-      <button id="dir-listen"><b></b><small></small></button>
-      <button id="dir-talk"><b data-i18n="iTalk">Conversation</b><small data-i18n="bothSpeak">Both speak</small></button>
+      <button id="dir-listen"><svg class="i"><use id="dir-listen-icon" href="#i-headphones"/></svg><span><b></b><small></small></span></button>
+      <button id="dir-talk"><svg class="i"><use href="#i-chat"/></svg><span><b data-i18n="iTalk">Conversation</b><small data-i18n="bothSpeak">Both speak</small></span></button>
     </div>
     <div class="langs">
       <div><p class="lab" data-i18n="myLanguage">My language</p><div class="menu" id="menu-me"></div></div>
-      <button id="swap" aria-label="Swap direction" data-i18n-aria="swap">⇄</button>
+      <button id="swap" aria-label="Swap direction" data-i18n-aria="swap"><svg class="i"><use href="#i-swap"/></svg></button>
       <div><p class="lab" data-i18n="theyHear">They hear</p><div class="menu" id="menu-them"></div></div>
     </div>
-    <details class="card">
-      <summary data-i18n="settings">Settings</summary>
-      <div class="row" id="labels">
-        <span class="label" data-i18n="labelsLabel">Show who is speaking (Speaker 1, 2… tap a name to rename)</span>
-        <button class="chip" data-labels="on" aria-pressed="false" data-i18n="on">On</button>
-        <button class="chip" data-labels="off" aria-pressed="false" data-i18n="off">Off</button>
-      </div>
-      <div class="row" id="keys-row">
-        <span class="label" id="keys-label"></span>
-        <label class="klab"><span data-i18n="apiKey">OpenAI API key</span><input type="password" id="okey" autocomplete="off" spellcheck="false" placeholder="sk-…"></label>
-        <label class="klab"><span data-i18n="sonioxKey">Soniox API key</span><input type="password" id="skey" autocomplete="off" spellcheck="false" placeholder="Soniox"></label>
-      </div>
-      <div class="row" id="mics">
-        <span class="label" data-i18n="micLabel">Microphone: pick the phone's own mic, not the earbuds</span>
-        <button class="chip" data-mic="" aria-pressed="true" data-i18n="default">Default</button>
-      </div>
-      <div class="row" id="noise">
-        <span class="label" data-i18n="whereLabel">Where is the speaker?</span>
-        <button class="chip" data-noise="far_field" aria-pressed="true" data-i18n="acrossTable">Across the table</button>
-        <button class="chip" data-noise="near_field" aria-pressed="false" data-i18n="closeToPhone">Close to the phone</button>
-      </div>
-      <div class="row" id="boost">
-        <span class="label" data-i18n="boostLabel">Mic boost: try Medium if far voices are missed.</span>
-        <button class="chip" data-boost="off" aria-pressed="false" data-i18n="off">Off</button>
-        <button class="chip" data-boost="medium" aria-pressed="false" data-i18n="medium">Medium</button>
-        <button class="chip" data-boost="strong" aria-pressed="false" data-i18n="strong">Strong</button>
-      </div>
-    </details>
-  </div>
+  </main>
 </section>
 
 <div id="warp" aria-hidden="true"></div>
@@ -434,8 +576,8 @@
   <div class="bar">
     <span class="pill"><span class="dot live" id="live-dot"></span><span id="live-status">Listening</span></span>
     <span class="langchip" id="live-langs"></span>
-    <button class="icon-btn" id="diag-btn" aria-label="Connection log" data-i18n-aria="connectionLog">ⓘ</button>
-    <button class="stop" id="stop" data-i18n="stop">Stop</button>
+    <button class="icon-btn" id="diag-btn" aria-label="Connection log" data-i18n-aria="connectionLog"><svg class="i"><use href="#i-info"/></svg></button>
+    <button class="stop" id="stop"><svg class="i"><use href="#i-stop"/></svg><span data-i18n="stop">Stop</span></button>
   </div>
   <div id="live-error"></div>
   <div id="diag"></div>
@@ -449,33 +591,34 @@
   <div class="mini">
     <div class="mini-orb"></div>
     <div class="bars" id="bars"></div>
-    <button class="icon-btn" id="live-swap" aria-label="Swap direction" data-i18n-aria="swap">⇄</button>
+    <button class="icon-btn" id="live-swap" aria-label="Swap direction" data-i18n-aria="swap"><svg class="i"><use href="#i-swap"/></svg></button>
   </div>
 </section>
 
 <!-- HISTORY -->
 <section class="screen" id="history" hidden>
-  <div class="top">
-    <button class="icon-btn" id="history-back" aria-label="Back" data-i18n-aria="back">←</button>
-    <div class="brand" data-i18n="history">History</div>
-  </div>
-  <div style="padding-top:10px"><input type="search" id="search" placeholder="Search all conversations" data-i18n-ph="search"></div>
+  <header class="top">
+    <button class="icon-btn" id="history-back" aria-label="Back" data-i18n-aria="back"><svg class="i"><use href="#i-back"/></svg></button>
+    <h1 class="title" data-i18n="history">History</h1>
+    <span class="count" id="history-count"></span>
+  </header>
+  <div class="searchbox"><svg class="i"><use href="#i-search"/></svg><input type="search" id="search" placeholder="Search all conversations" data-i18n-ph="search" aria-label="Search all conversations" data-i18n-aria="search"></div>
   <div class="list" id="history-list"></div>
 </section>
 
 <!-- TRANSCRIPT -->
 <section class="screen" id="transcript-screen" hidden>
-  <div class="top">
-    <button class="icon-btn" id="transcript-back" aria-label="Back" data-i18n-aria="back">←</button>
-    <div style="flex:1;min-width:0"><div class="brand" id="t-title">Conversation</div><div class="pill" id="t-sub"></div></div>
-  </div>
+  <header class="top">
+    <button class="icon-btn" id="transcript-back" aria-label="Back" data-i18n-aria="back"><svg class="i"><use href="#i-back"/></svg></button>
+    <div class="ttl"><h1 class="title" id="t-title">Conversation</h1><div class="sub" id="t-sub"></div></div>
+  </header>
   <div class="list" id="transcript"></div>
-  <div class="actions">
-    <button id="t-copy" data-i18n="copy">Copy</button>
-    <button id="t-share" data-i18n="share">Share</button>
-    <button id="t-download" data-i18n="download">Download</button>
-    <button id="t-delete" class="danger" data-i18n="delete">Delete</button>
-  </div>
+  <nav class="toolbar">
+    <button id="t-copy"><svg class="i"><use href="#i-copy"/></svg><span data-i18n="copy">Copy</span></button>
+    <button id="t-share"><svg class="i"><use href="#i-share"/></svg><span data-i18n="share">Share</span></button>
+    <button id="t-download"><svg class="i"><use href="#i-download"/></svg><span data-i18n="download">Download</span></button>
+    <button id="t-delete" class="danger"><svg class="i"><use href="#i-trash"/></svg><span data-i18n="delete">Delete</span></button>
+  </nav>
 </section>
 
 <div class="sheet" id="name-sheet" hidden>
@@ -485,6 +628,71 @@
     <input type="text" id="name-input" maxlength="40" placeholder="Type a name" data-i18n-ph="namePlaceholder" autocomplete="off">
     <div class="sheet-actions"><button type="button" id="name-cancel" data-i18n="cancel">Cancel</button><button class="primary" type="submit" data-i18n="save">Save</button></div>
   </form>
+</div>
+
+<div class="sheet" id="logout-sheet" hidden>
+  <div class="sheet-card" role="alertdialog" aria-modal="true" aria-labelledby="logout-title">
+    <div class="sheet-icon"><svg class="i"><use href="#i-logout"/></svg></div>
+    <h3 id="logout-title" data-i18n="logOutTitle">Log out?</h3>
+    <p data-i18n="logOutHelp"></p>
+    <div class="sheet-actions"><button type="button" id="logout-cancel" data-i18n="cancel">Cancel</button><button type="button" class="danger-btn" id="logout-go" data-i18n="logOut">Log out</button></div>
+  </div>
+</div>
+
+<!-- SETTINGS -->
+<div class="drawer" id="settings" hidden>
+  <aside class="panel" role="dialog" aria-modal="true" aria-labelledby="set-title">
+    <header class="panel-head">
+      <h2 id="set-title" data-i18n="settings">Settings</h2>
+      <button class="icon-btn" id="set-close" aria-label="Close" data-i18n-aria="close"><svg class="i"><use href="#i-x"/></svg></button>
+    </header>
+    <div class="panel-body">
+      <section class="group">
+        <h3 data-i18n="audio">Audio</h3>
+        <div class="card2">
+          <div class="srow"><span class="ico" style="--c:#4f8cff"><svg class="i"><use href="#i-mic"/></svg></span><div class="stext"><b data-i18n="microphone">Microphone</b><small data-i18n="micHelp"></small></div></div>
+          <div class="sctl"><div class="menu down" id="menu-mic" aria-label="Microphone" data-i18n-aria="microphone"></div></div>
+          <div class="srow"><span class="ico" style="--c:#22d3a6"><svg class="i"><use href="#i-radar"/></svg></span><div class="stext"><b data-i18n="whereLabel">Where is the speaker?</b></div></div>
+          <div class="opts" id="noise">
+            <button type="button" data-noise="far_field" aria-pressed="true" data-i18n="acrossTable">Across the table</button>
+            <button type="button" data-noise="near_field" aria-pressed="false" data-i18n="closeToPhone">Close to the phone</button>
+          </div>
+          <div class="srow"><span class="ico" style="--c:#f472b6"><svg class="i"><use href="#i-volume"/></svg></span><div class="stext"><b data-i18n="boostTitle">Mic boost</b><small data-i18n="boostHelp"></small></div></div>
+          <div class="opts" id="boost">
+            <button type="button" data-boost="off" aria-pressed="false" data-i18n="off">Off</button>
+            <button type="button" data-boost="medium" aria-pressed="false" data-i18n="medium">Medium</button>
+            <button type="button" data-boost="strong" aria-pressed="false" data-i18n="strong">Strong</button>
+          </div>
+        </div>
+      </section>
+      <section class="group">
+        <h3 data-i18n="captions">Captions</h3>
+        <div class="card2">
+          <div class="srow"><span class="ico" style="--c:#8b5cf6"><svg class="i"><use href="#i-users"/></svg></span><div class="stext"><b data-i18n="labelsTitle">Show who is speaking</b><small data-i18n="labelsHelp"></small></div>
+            <button type="button" class="switch" id="labels-switch" role="switch" aria-checked="true" aria-label="Show who is speaking" data-i18n-aria="labelsTitle"><i></i></button></div>
+        </div>
+      </section>
+      <section class="group" id="keys-section">
+        <h3 data-i18n="apiKeys">API keys</h3>
+        <div class="card2">
+          <p class="shelp" id="keys-label"></p>
+          <div class="kfield">
+            <div class="kname"><label for="okey" data-i18n="apiKey">OpenAI API key</label><a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener"><span data-i18n="getKey">Get a key</span><svg class="i"><use href="#i-external"/></svg></a></div>
+            <span class="kin"><input type="password" id="okey" autocomplete="off" spellcheck="false" placeholder="sk-…"><button type="button" class="eye" data-for="okey" aria-label="Show key" data-i18n-aria="showKey"><svg class="i"><use href="#i-eye"/></svg></button></span>
+            <div class="kstat" id="okey-stat"></div>
+          </div>
+          <div class="kfield">
+            <div class="kname"><label for="skey" data-i18n="sonioxKey">Soniox API key</label><a href="https://console.soniox.com" target="_blank" rel="noopener"><span data-i18n="getKey">Get a key</span><svg class="i"><use href="#i-external"/></svg></a></div>
+            <span class="kin"><input type="password" id="skey" autocomplete="off" spellcheck="false" placeholder="Soniox"><button type="button" class="eye" data-for="skey" aria-label="Show key" data-i18n-aria="showKey"><svg class="i"><use href="#i-eye"/></svg></button></span>
+            <div class="kstat" id="skey-stat"></div>
+          </div>
+          <button type="button" class="primary small" id="keys-save" data-i18n="checkSave">Check and save</button>
+        </div>
+      </section>
+      <button type="button" class="logout-row" id="set-logout"><svg class="i"><use href="#i-logout"/></svg><span data-i18n="logOut">Log out</span></button>
+      <div class="about"><span data-i18n="appName">Live Interpreter</span> · <a href="https://github.com/arunsetty/live-interpreter" target="_blank" rel="noopener"><span data-i18n="sourceCode">Source code</span><svg class="i"><use href="#i-external"/></svg></a></div>
+    </div>
+  </aside>
 </div>
 
 <audio id="out" autoplay playsinline></audio>
@@ -532,6 +740,12 @@ function guessLanguage() {
   return "en";
 }
 const $ = (s) => document.querySelector(s);
+// An icon from the SVG sprite at the top of <body>.
+const svgIcon = (name, cls = "") => {
+  const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg"), use = document.createElementNS(NS, "use");
+  svg.setAttribute("class", ("i " + cls).trim()); svg.setAttribute("aria-hidden", "true"); use.setAttribute("href", "#i-" + name); svg.append(use);
+  return svg;
+};
 const saved = (k, d) => localStorage.getItem("li." + k) || d;
 const save = (k, v) => localStorage.setItem("li." + k, v);
 
@@ -627,24 +841,26 @@ function highlight(el, text, q) {
 }
 
 /* ---------------- custom dropdown ---------------- */
-function makeMenu(root, value, onPick) {
-  root.innerHTML = '<button type="button" aria-haspopup="listbox" aria-expanded="false"><span></span><span class="chev">▾</span></button><ul role="listbox" tabindex="-1"></ul>';
+/* One dropdown for every choice list. It lists the languages unless `src` gives other options
+   (items(): [value, label, second label]) and the button's text (label(value)). */
+function makeMenu(root, value, onPick, src = null) {
+  root.innerHTML = '<button type="button" aria-haspopup="listbox" aria-expanded="false"><span></span><svg class="i chev"><use href="#i-chev"/></svg></button><ul role="listbox" tabindex="-1"></ul>';
   const btn = root.querySelector("button"), list = root.querySelector("ul");
   let active = 0;
   // Each language in its own script, with its name in the app's language beside it when different.
+  const options = () => (src ? src.items() : LANGS.map(([code]) => [code, langName(code, code), langName(code)]));
   const fill = () => {
     list.textContent = "";
-    for (const [code] of LANGS) {
-      const li = document.createElement("li"); li.role = "option"; li.dataset.v = code;
-      const own = langName(code, code), here = langName(code);
+    for (const [v, own, here] of options()) {
+      const li = document.createElement("li"); li.role = "option"; li.dataset.v = v;
       li.append(own);
-      if (here !== own) { const a = document.createElement("span"); a.className = "alt"; a.textContent = here; li.append(a); }
+      if (here && here !== own) { const a = document.createElement("span"); a.className = "alt"; a.textContent = here; li.append(a); }
       list.appendChild(li);
     }
   };
   fill();
   const items = () => [...list.children];
-  const set = (v) => { value = v; btn.firstChild.textContent = langName(v, root.id === "menu-them" ? state.me : v); items().forEach((li) => li.setAttribute("aria-selected", String(li.dataset.v === v))); };
+  const set = (v) => { value = v; btn.firstChild.textContent = src ? src.label(v) : langName(v, root.id === "menu-them" ? state.me : v); items().forEach((li) => li.setAttribute("aria-selected", String(li.dataset.v === v))); };
   root._set = set; root._refresh = () => { fill(); set(value); };
   const hl = (i) => { active = (i + items().length) % items().length; items().forEach((li, k) => li.classList.toggle("active", k === active)); items()[active].scrollIntoView({ block: "nearest" }); };
   const open = () => { document.querySelectorAll(".menu.open").forEach((m) => m !== root && m.classList.remove("open")); root.classList.add("open"); btn.setAttribute("aria-expanded", "true"); hl(items().findIndex((li) => li.dataset.v === value)); list.focus(); };
@@ -670,19 +886,20 @@ function setStatus(key, kind = "") {
   $("#live-status").textContent = text; $("#live-dot").className = "dot " + (kind || "live");
 }
 function showError(msg) { $("#errors").textContent = msg; $("#live-error").textContent = msg; setStatus("error", "err"); diag("ERROR " + msg); }
-function pressOnly(container, btn) { container.querySelectorAll(".chip").forEach((b) => b.setAttribute("aria-pressed", String(b === btn))); }
+function pressOnly(container, btn) { container.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b === btn))); }
 
 const WIDE = matchMedia("(min-width: 820px)");
 WIDE.addEventListener("change", () => render());
 function render() {
   $("#seg").dataset.dir = state.dir;
   const sp = state.dir === "speak";
+  $("#dir-listen-icon").setAttribute("href", sp ? "#i-mic" : "#i-headphones");
+  $("#go-icon").setAttribute("href", state.dir === "talk" ? "#i-chat" : sp ? "#i-mic" : "#i-headphones");
   $("#dir-listen b").textContent = t(sp ? "iSpeak" : "iListen"); $("#dir-listen small").textContent = t(sp ? "theyListen" : "theySpeak");
   $("#live").classList.toggle("talk", state.dir === "talk");
   const me = langName(state.me, state.me, false), them = langName(state.them, state.me, false);
   if (state.dir === "talk") {
-    const pair = `${short(state.me)} ⇄ ${short(state.them)}`;
-    $("#go-sub").textContent = pair; $("#live-langs").textContent = pair;
+    for (const el of [$("#go-sub"), $("#live-langs")]) el.replaceChildren(short(state.me), svgIcon("swap", "pair-i"), short(state.them));
     $("#hint").textContent = t(WIDE.matches ? "hintTalkWide" : "hintTalk", { lang: me });
     $("#head-me").textContent = langName(state.me, state.me); $("#head-them").textContent = langName(state.them, state.them);
     return;
@@ -701,7 +918,7 @@ async function changeDirection(dir) {
 
 makeMenu($("#menu-me"), state.me, (v) => setMyLanguage(v));
 makeMenu($("#menu-them"), state.them, async (v) => { state.them = v; save("them", v); render(); });
-/* Two modes. One way: tap it again (or ⇄) to flip between "I listen" and "I speak". */
+/* Two modes. One way: tap it again (or the swap button) to flip between "I listen" and "I speak". */
 $("#dir-listen").onclick = () => changeDirection(state.dir === "talk" ? saved("oneway", "listen") : state.dir === "listen" ? "speak" : "listen");
 $("#dir-talk").onclick = () => changeDirection("talk");
 $("#swap").onclick = () => changeDirection(state.dir === "listen" ? "speak" : "listen");
@@ -709,20 +926,20 @@ $("#live-swap").onclick = () => changeDirection(state.dir === "listen" ? "speak"
 
 pressOnly($("#noise"), $(`[data-noise="${state.noise}"]`));
 pressOnly($("#boost"), $(`[data-boost="${state.boost}"]`));
-pressOnly($("#labels"), $(`[data-labels="${state.labels}"]`));
-$("#labels").addEventListener("click", (e) => { const b = e.target.closest("[data-labels]"); if (!b) return; state.labels = b.dataset.labels; save("labels", state.labels); pressOnly($("#labels"), b); });
+const syncLabels = () => $("#labels-switch").setAttribute("aria-checked", String(state.labels === "on"));
+syncLabels();
+$("#labels-switch").onclick = () => { state.labels = state.labels === "on" ? "off" : "on"; save("labels", state.labels); syncLabels(); };
 $("#boost").addEventListener("click", (e) => { const b = e.target.closest("[data-boost]"); if (!b) return; state.boost = b.dataset.boost; save("boost", state.boost); pressOnly($("#boost"), b); });
 $("#noise").addEventListener("click", (e) => { const b = e.target.closest("[data-noise]"); if (!b) return; state.noise = b.dataset.noise; save("noise", state.noise); pressOnly($("#noise"), b); });
-$("#mics").addEventListener("click", (e) => { const b = e.target.closest("[data-mic]"); if (!b) return; state.mic = b.dataset.mic; save("mic", state.mic); pressOnly($("#mics"), b); });
-
+/* Microphones use the same dropdown. The browser names them only after it has let the app use the mic once. */
+const micSrc = { list: [], items: () => [["", t("default")], ...micSrc.list.map((m) => [m.deviceId, m.label || t("microphone")])],
+  label: (v) => micSrc.items().find(([k]) => k === v)?.[1] || t("default") };
+makeMenu($("#menu-mic"), state.mic, (v) => { state.mic = v; save("mic", v); }, micSrc);
 async function listMics() {
   const devices = await navigator.mediaDevices.enumerateDevices();
-  const mics = devices.filter((d) => d.kind === "audioinput" && d.deviceId && d.deviceId !== "default");
-  const row = $("#mics");
-  row.querySelectorAll("[data-mic]:not([data-mic=''])").forEach((b) => b.remove());
-  for (const m of mics) { const b = document.createElement("button"); b.className = "chip"; b.dataset.mic = m.deviceId; b.textContent = m.label || t("microphone"); row.appendChild(b); }
-  const chosen = row.querySelector(`[data-mic="${CSS.escape(state.mic)}"]`) || row.querySelector("[data-mic='']");
-  state.mic = chosen.dataset.mic; pressOnly(row, chosen);
+  micSrc.list = devices.filter((d) => d.kind === "audioinput" && d.deviceId && d.deviceId !== "default");
+  if (state.mic && !micSrc.list.some((m) => m.deviceId === state.mic)) state.mic = "";
+  $("#menu-mic")._refresh(); $("#menu-mic")._set(state.mic);
 }
 
 /* ---------------- live captions ---------------- */
@@ -756,7 +973,8 @@ function setMeta(p, s, live) {
   else {
     if (!live) m.append(fmtTime(s.t) + " · ");
     if (s.speaker) m.append(name(), " · ");
-    m.append(`→ ${short(s.lang)}` + (s.unclear ? " · " + t("unclear") : ""));
+    m.append(`→ ${short(s.lang)}`);
+    if (s.unclear) m.append(" · ", svgIcon("alert", "mi"), t("unclear"));
   }
 }
 function openSeg(kind, o = {}) {
@@ -806,7 +1024,7 @@ function onEvent(ev) {
   renderDiag();
 }
 
-/* Connection log, shown with the ⓘ button on the live screen. */
+/* Connection log, shown with the info button on the live screen. */
 const diagLines = [];
 function diag(text) { diagLines.push(`${new Date().toLocaleTimeString([], { hour12: false })}  ${text}`); if (diagLines.length > 40) diagLines.shift(); renderDiag(); }
 function renderDiag() {
@@ -1062,14 +1280,21 @@ function paintTalk(tr, el) {
 }
 function drawTalk(all = false) {
   const panes = { me: $("#pane-me"), them: $("#pane-them") };
-  document.querySelectorAll("#talk .ghost").forEach((e) => e.remove());
-  for (const tr of T.turns) if (!tr.el) tr.el = { me: talkCell(panes.me), them: talkCell(panes.them) };
+  // Lines still being spoken ("ghosts") keep their cells from one update to the next, and a ghost becomes
+  // the final line when Soniox confirms it. Making new cells on every update replayed the rise animation
+  // several times a second, so the text kept jumping up and down.
+  T.ghosts ||= [];
+  for (const tr of T.turns) if (!tr.el) {
+    const g = T.ghosts.shift();
+    if (g) { g.me.classList.remove("ghost"); g.them.classList.remove("ghost"); tr.el = g; }
+    else tr.el = { me: talkCell(panes.me), them: talkCell(panes.them) };
+  }
   for (const tr of all ? T.turns : T.turns.slice(-2)) paintTalk(tr, tr.el);
-  const last = T.turns.at(-1);
-  T.view.forEach((v, i) => {
-    if (i === 0 && last) paintTalk(v, last.el);
-    else paintTalk(v, { me: talkCell(panes.me, true), them: talkCell(panes.them, true) });
-  });
+  const last = T.turns.at(-1), pend = T.view.slice(last ? 1 : 0);
+  if (last && T.view[0]) paintTalk(T.view[0], last.el);
+  while (T.ghosts.length < pend.length) T.ghosts.push({ me: talkCell(panes.me, true), them: talkCell(panes.them, true) });
+  while (T.ghosts.length > pend.length) { const g = T.ghosts.pop(); g.me.remove(); g.them.remove(); }
+  pend.forEach((v, i) => paintTalk(v, T.ghosts[i]));
   for (const p of Object.values(panes)) {
     const ins = p.querySelectorAll(".tt.in");
     p.querySelectorAll(".latest").forEach((e) => e.classList.remove("latest"));
@@ -1129,7 +1354,7 @@ async function connect() {
 
   const s = await mintOpenAI(target());
   diag(s.status === 200 ? "session key OK, hear " + short(s.language || target()) : "session failed " + s.status);
-  if (s.status === 401 && state.okey) { $("details.card").open = true; throw new Error(t("wrongKey")); }
+  if (s.status === 401 && state.okey) { openSettings("keys", "#okey"); throw new Error(t("wrongKey")); }
   if (s.status === 401) { lockApp("passcodeChanged", true); throw new Error("locked"); }
   if (s.status !== 200 || !s.value) throw new Error(t("couldNotStart", { reason: s.error || s.status }));
 
@@ -1181,10 +1406,10 @@ async function start() {
   $("#errors").textContent = "";
   if (!state.passcode && !state.okey) { lockApp(); return; }
   if (state.gate === "own" && (!state.okey || !state.skey)) {
-    showError(t("needKeys")); $("details.card").open = true; $(state.okey ? "#skey" : "#okey").focus(); return;
+    showError(t("needKeys")); openSettings("keys"); return;
   }
   if (state.dir === "talk" && !state.passcode && !state.skey) {
-    showError(t("needSoniox")); $("details.card").open = true; $("#skey").focus(); return;
+    showError(t("needSoniox")); openSettings("keys", "#skey"); return;
   }
   const go = $("#go");
   go.disabled = true; go.classList.add("connecting"); go.querySelector("b").textContent = t("connecting"); setStatus("connecting");
@@ -1251,12 +1476,19 @@ async function renderHistory() {
       return !!seg;
     });
   }
-  if (!idx.length) { const e = document.createElement("div"); e.className = "empty"; e.textContent = q ? t("noMatch") : t("noConversations"); list.append(e); return; }
-  for (const x of idx) {
-    const b = document.createElement("button"); b.className = "item";
-    b.innerHTML = '<div class="when"></div><div class="sub"></div><div class="prev"></div>';
+  $("#history-count").textContent = idx.length ? String(idx.length) : "";
+  if (!idx.length) {
+    const e = document.createElement("div"); e.className = "empty";
+    e.innerHTML = `<svg class="i"><use href="#i-${q ? "search" : "history"}"/></svg><span></span>`;
+    e.querySelector("span").textContent = q ? t("noMatch") : t("noConversations"); list.append(e); return;
+  }
+  for (const [i, x] of idx.entries()) {
+    const b = document.createElement("button"); b.className = "item"; b.style.animationDelay = Math.min(i, 10) * 30 + "ms";
+    b.innerHTML = '<div class="item-top"><span class="when"></span><svg class="i"><use href="#i-next"/></svg></div><div class="chips"></div><div class="prev"></div>';
     b.querySelector(".when").textContent = `${fmtDay(x.start)} · ${fmtShort(x.start)}`;
-    b.querySelector(".sub").textContent = `${duration(x.start, x.end)} · ${t("lines", { n: x.n })} · ${x.langs.map(short).join(", ")}` + (x.speakers?.length > 1 ? ` · ${t("speakers", { n: x.speakers.length })}` : "");
+    const chips = [duration(x.start, x.end), t("lines", { n: x.n }), x.langs.map(short).join(" · ")];
+    if (x.speakers?.length > 1) chips.push(t("speakers", { n: x.speakers.length }));
+    for (const c of chips.filter(Boolean)) { const sp = document.createElement("span"); sp.textContent = c; b.querySelector(".chips").append(sp); }
     highlight(b.querySelector(".prev"), hits[x.id] || x.preview, q);
     b.onclick = () => openTranscript(x.id, q);
     list.append(b);
@@ -1276,7 +1508,7 @@ async function openTranscript(id, q = "") {
     if (q && !first && g.text.toLowerCase().includes(q.toLowerCase())) first = p;
     box.append(p);
   }
-  $("#t-delete").classList.remove("armed"); $("#t-delete").textContent = t("delete");
+  $("#t-delete").classList.remove("armed"); $("#t-delete span").textContent = t("delete");
   show("transcript-screen");
   requestAnimationFrame(() => (first ? first.scrollIntoView({ block: "center" }) : (box.scrollTop = 0)));
 }
@@ -1301,14 +1533,14 @@ $("#t-download").onclick = () => {
 };
 $("#t-delete").onclick = () => {
   const b = $("#t-delete");
-  if (!b.classList.contains("armed")) { b.classList.add("armed"); b.textContent = t("tapAgain"); setTimeout(() => { b.classList.remove("armed"); b.textContent = t("delete"); }, 3000); return; }
+  if (!b.classList.contains("armed")) { b.classList.add("armed"); b.querySelector("span").textContent = t("tapAgain"); setTimeout(() => { b.classList.remove("armed"); b.querySelector("span").textContent = t("delete"); }, 3000); return; }
   Store.remove(openId).then(() => { toast(t("deleted")); renderHistory(); show("history"); });
 };
 
 /* ---------------- lock screen ----------------
    First visit: the lock. The right passcode opens it and is remembered on this device. Next visits open
    straight to Home while the passcode is re-checked quietly; if it was changed on the server, or any call
-   later says it is wrong, the app goes back to the lock. The 🔒 button locks and forgets it.
+   later says it is wrong, the app goes back to the lock. Log out (in the menu) goes back to the lock and forgets it.
    Haptics only, no sound: unlocking in a meeting stays silent. */
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const sleep = (ms) => new Promise((r) => setTimeout(r, reduceMotion ? 0 : ms));
@@ -1424,17 +1656,112 @@ async function checkSoniox(key) {
   if (m.status === 401 || m.status === 403) return "wrong";
   return { error: m.error };
 }
-/* Settings: your own keys. Optional with the main passcode (used instead of this server's keys), required
-   with the own-keys passcode. Saved on this device only. */
+/* Settings → API keys. Optional with the main passcode (then used instead of this server's keys), required
+   with the own-keys passcode. Each key is checked with OpenAI or Soniox before it is saved, on this device only. */
+const needsOwnKeys = () => state.gate === "own" && (!state.okey || !state.skey);
+const keysLabelKey = () => (state.passcode && state.gate !== "own" ? "ownKeysLabel" : "keysLabel");
 function syncKeyRow() {
-  $("#okey").value = state.okey; $("#skey").value = state.skey;
-  $("#keys-label").textContent = t(state.passcode && state.gate !== "own" ? "ownKeysLabel" : "keysLabel");
+  for (const k of ["okey", "skey"]) { $("#" + k).value = state[k]; $("#" + k).classList.remove("ok", "bad"); keyStat(k, "", ""); }
+  $("#keys-label").textContent = t(keysLabelKey());
+  syncAccount();
 }
-[["okey", "#okey"], ["skey", "#skey"]].forEach(([k, id]) => $(id).addEventListener("change", () => {
-  state[k] = $(id).value.trim();
-  if (state[k]) save(k, state[k]); else localStorage.removeItem("li." + k);
-  toast(t("saved"));
+// The menu's first line and the note on Home say whose keys are in use, or that keys are still needed.
+function syncAccount() {
+  const k = needsOwnKeys() ? "keysMissing" : state.okey ? "keysOwn" : "keysShared";
+  $("#keys-callout").hidden = k !== "keysMissing";
+  $("#acct-state").textContent = t(k); $("#acct-head").classList.toggle("warn", k === "keysMissing");
+}
+function keyStat(k, tone, text) {
+  const e = $("#" + k + "-stat"); e.className = "kstat " + tone; e.textContent = "";
+  if (!text) return;
+  if (tone) e.insertAdjacentHTML("afterbegin", `<svg class="i"><use href="#i-${tone === "ok" ? "check" : "alert"}"/></svg>`);
+  e.append(text);
+}
+document.querySelectorAll(".eye").forEach((b) => b.addEventListener("click", () => {
+  const inp = $("#" + b.dataset.for), reveal = inp.type === "password";
+  inp.type = reveal ? "text" : "password";
+  b.querySelector("use").setAttribute("href", reveal ? "#i-eye-off" : "#i-eye");
+  b.setAttribute("aria-label", t(reveal ? "hideKey" : "showKey"));
 }));
+for (const k of ["okey", "skey"]) $("#" + k).addEventListener("input", () => { $("#" + k).classList.remove("ok", "bad"); keyStat(k, "", ""); });
+$("#keys-save").onclick = async () => {
+  const btn = $("#keys-save"), v = { okey: $("#okey").value.trim(), skey: $("#skey").value.trim() };
+  if (btn.disabled) return;
+  // The own-keys passcode needs both keys; a server with no keys of its own needs at least the OpenAI one.
+  const need = state.gate === "own" ? ["okey", "skey"] : !state.passcode ? ["okey"] : [];
+  const missing = need.filter((k) => !v[k]);
+  if (missing.length) {
+    missing.forEach((k) => { $("#" + k).classList.add("bad"); keyStat(k, "bad", t(need.length > 1 ? "typeKeysFirst" : "typeKeyFirst")); });
+    $("#" + missing[0]).focus(); return;
+  }
+  btn.disabled = true; btn.textContent = t("checking");
+  let r;
+  try { r = await Promise.all([v.okey ? checkKey(v.okey) : "empty", v.skey ? checkSoniox(v.skey) : "empty"]); } catch { r = ["error", "error"]; }
+  btn.disabled = false; btn.textContent = t("checkSave");
+  let allGood = true;
+  ["okey", "skey"].forEach((k, i) => {
+    const res = r[i], inp = $("#" + k);
+    if (res === "ok" || res === "empty") {
+      state[k] = v[k]; if (v[k]) save(k, v[k]); else localStorage.removeItem("li." + k);
+      inp.classList.toggle("ok", res === "ok"); inp.classList.remove("bad");
+      keyStat(k, res === "ok" ? "ok" : "", res === "ok" ? t("keyAccepted") : "");
+    } else {
+      allGood = false; inp.classList.add("bad"); inp.classList.remove("ok");
+      keyStat(k, "bad", res === "wrong" ? t(k === "okey" ? "wrongKey" : "wrongSoniox") : res === "error" ? t("noServer") : t("couldNotStart", { reason: res.error }));
+    }
+  });
+  $("#keys-label").textContent = t(keysLabelKey());
+  syncAccount();
+  if (allGood) { toast(t("saved")); $("#errors").textContent = ""; }
+};
+
+/* ---------------- the menu (top right) and Settings ---------------- */
+const pop = $("#menu-pop"), menuBtn = $("#menu-btn");
+function menuOpen(open) {
+  pop.hidden = !open; menuBtn.setAttribute("aria-expanded", String(open));
+  if (open) { syncAccount(); pop.querySelector("[role=menuitem]").focus(); }
+}
+menuBtn.onclick = (e) => { e.stopPropagation(); menuOpen(pop.hidden); };
+document.addEventListener("click", (e) => { if (!pop.hidden && !pop.contains(e.target)) menuOpen(false); });
+pop.addEventListener("keydown", (e) => {
+  const items = [...pop.querySelectorAll("[role=menuitem]")], i = items.indexOf(document.activeElement);
+  if (e.key === "ArrowDown") { e.preventDefault(); items[(i + 1) % items.length].focus(); }
+  else if (e.key === "ArrowUp") { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
+  else if (e.key === "Escape") { e.preventDefault(); menuOpen(false); menuBtn.focus(); }
+});
+pop.addEventListener("click", (e) => { if (e.target.closest("[role=menuitem]")) menuOpen(false); });
+$("#m-settings").onclick = () => openSettings();
+$("#m-keys").onclick = () => openSettings("keys");
+$("#m-history").onclick = () => $("#open-history").click();
+$("#callout-keys").onclick = () => openSettings("keys");
+
+function openSettings(section = "", focus = "") {
+  syncKeyRow(); listMics().catch(() => {});
+  $("#settings").hidden = false;
+  requestAnimationFrame(() => {
+    if (section === "keys") {
+      $("#keys-section").scrollIntoView({ block: "start", behavior: reduceMotion ? "auto" : "smooth" });
+      setTimeout(() => $(focus || (!state.okey ? "#okey" : !state.skey ? "#skey" : "#okey")).focus({ preventScroll: true }), 380);
+    } else { $(".panel-body").scrollTop = 0; $("#set-close").focus({ preventScroll: true }); }
+  });
+}
+function closeSettings() { $("#settings").hidden = true; }
+$("#set-close").onclick = closeSettings;
+$("#settings").addEventListener("click", (e) => { if (e.target.id === "settings") closeSettings(); });
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || e.defaultPrevented) return;
+  if (!$("#logout-sheet").hidden) $("#logout-sheet").hidden = true;
+  else if (!$("#settings").hidden) closeSettings();
+});
+
+/* Log out: back to the lock, forgetting the passcode and any keys saved on this device. Conversations stay. */
+const askLogout = () => { $("#logout-sheet").hidden = false; setTimeout(() => $("#logout-cancel").focus(), 60); };
+$("#m-logout").onclick = askLogout;
+$("#set-logout").onclick = askLogout;
+$("#logout-cancel").onclick = () => { $("#logout-sheet").hidden = true; };
+$("#logout-sheet").addEventListener("click", (e) => { if (e.target.id === "logout-sheet") $("#logout-sheet").hidden = true; });
+$("#logout-go").onclick = () => { $("#logout-sheet").hidden = true; closeSettings(); lockApp("loggedOut", true); };
+
 
 async function checkPasscode(code) {
   const r = await fetch("/api/unlock", { method: "POST", headers: { "x-passcode": code } });
@@ -1444,11 +1771,12 @@ async function checkPasscode(code) {
 }
 
 async function lockApp(msgKey = "", animate = false) {
+  menuOpen(false); closeSettings(); $("#logout-sheet").hidden = true;
   if (state.pc || state.ws) disconnect();
   state.convo = null; state.passcode = ""; state.okey = ""; state.skey = ""; state.gate = ""; lockStep = "code"; pendingPass = "";
   ["passcode", "okey", "skey", "gate"].forEach((k) => localStorage.removeItem("li." + k));
   renderLockMode();
-  setStatus("ready"); resetLockVisuals(); lockMsg(msgKey, msgKey === "locked" ? "info" : "bad");
+  setStatus("ready"); resetLockVisuals(); lockMsg(msgKey, msgKey === "locked" || msgKey === "loggedOut" ? "info" : "bad");
   const lock = $("#lock");
   if (animate && !reduceMotion && lock.hidden) {
     // The iris closes over the app and the shackle snaps shut.
@@ -1525,7 +1853,7 @@ $("#lock-form").onsubmit = async (e) => {
   if (result === "ok") {
     if (keyMode) { state.okey = code; state.passcode = ""; state.gate = ""; save("okey", code); ["passcode", "gate"].forEach((k) => localStorage.removeItem("li." + k)); }
     else { state.passcode = code; state.gate = "ours"; state.okey = ""; state.skey = ""; save("passcode", code); save("gate", "ours"); localStorage.removeItem("li.okey"); localStorage.removeItem("li.skey"); }
-    btn.textContent = t("unlocked");
+    btn.replaceChildren(svgIcon("check", "btn-i"), t("unlocked"));
     await unlockSequence();
     return;
   }
@@ -1559,7 +1887,7 @@ async function submitKeys() {
   if (a === "ok" && b === "ok") {
     Object.assign(state, { passcode: pendingPass, gate: "own", okey: ok, skey: sk });
     save("passcode", pendingPass); save("gate", "own"); save("okey", ok); save("skey", sk);
-    o.classList.add("ok"); x.classList.add("ok"); btn.textContent = t("unlocked"); pendingPass = ""; lockStep = "code";
+    o.classList.add("ok"); x.classList.add("ok"); btn.replaceChildren(svgIcon("check", "btn-i"), t("unlocked")); pendingPass = ""; lockStep = "code";
     await unlockSequence();
     return;
   }
@@ -1576,13 +1904,12 @@ async function submitKeys() {
 // Open the app without keys: everything but Start works, and Start asks for the keys under Settings.
 $("#look").onclick = async () => {
   if ($("#lock-btn").disabled || !pendingPass) return;
-  $("#lock-btn").disabled = true; $("#lock-btn").textContent = t("unlocked");
+  $("#lock-btn").disabled = true; $("#lock-btn").replaceChildren(svgIcon("check", "btn-i"), t("unlocked"));
   Object.assign(state, { passcode: pendingPass, gate: "own", okey: "", skey: "" });
   save("passcode", pendingPass); save("gate", "own"); localStorage.removeItem("li.okey"); localStorage.removeItem("li.skey");
   pendingPass = ""; lockStep = "code";
   await unlockSequence();
 };
-$("#lock-now").onclick = () => lockApp("locked", true);
 
 /* Put the whole app into "my language", now and whenever it changes. */
 function applyLanguage() {
@@ -1590,9 +1917,9 @@ function applyLanguage() {
   document.querySelectorAll("[data-i18n]").forEach((e) => { e.textContent = t(e.dataset.i18n); });
   document.querySelectorAll("[data-i18n-ph]").forEach((e) => { e.placeholder = t(e.dataset.i18nPh); });
   document.querySelectorAll("[data-i18n-aria]").forEach((e) => { e.setAttribute("aria-label", t(e.dataset.i18nAria)); });
-  renderLockMode(); syncKeyRow();
+  renderLockMode(); syncAccount(); $("#keys-label").textContent = t(keysLabelKey());
   const m = $("#lock-msg"); if (m.dataset.key) m.textContent = t(m.dataset.key);
-  ["#menu-ui", "#menu-me", "#menu-them"].forEach((id) => $(id)._refresh?.());
+  ["#menu-ui", "#menu-me", "#menu-them", "#menu-mic"].forEach((id) => $(id)._refresh?.());
   setStatus(...state.status); render(); renderDiag();
   refreshMetas($("#captions"), true);
   if (!$("#history").hidden) renderHistory();
