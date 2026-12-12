@@ -286,6 +286,8 @@
   .sheet-card p { margin:0; font-size:13px; color:var(--mute); }
   .sheet-actions { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
   .sheet-actions button:not(.primary) { border:1px solid var(--line); background:var(--glass); border-radius:16px; padding:14px; cursor:pointer; }
+  #lock.keys .lock-stage { zoom:.62; }
+  #lock.keys { gap:12px; }
   .keys-step { display:flex; flex-direction:column; gap:10px; text-align:left; animation: rise .45s cubic-bezier(.2,.8,.2,1) both; }
   .keys-step[hidden] { display:none; }
   .keys-step label { display:flex; flex-direction:column; gap:5px; font-size:13px; color:var(--mute); }
@@ -1386,7 +1388,7 @@ let lockMode = "passcode", hasPasscode = true, lockStep = "code", pendingPass = 
 function renderLockMode() {
   const key = lockMode === "key", keys = lockStep === "keys";
   $("#lock-sub").textContent = t(keys ? "ownKeysSub" : key ? "keySub" : "lockSub");
-  $("#code").hidden = keys; $("#keys-step").hidden = !keys;
+  $("#code").hidden = keys; $("#keys-step").hidden = !keys; $("#lock").classList.toggle("keys", keys);
   $("#dots").dataset.ph = t(key ? "apiKey" : "passcode");
   $("#lock-input").setAttribute("aria-label", t(key ? "apiKey" : "passcode"));
   $("#lock-input").autocomplete = key ? "off" : "current-password";
@@ -1396,7 +1398,7 @@ function renderLockMode() {
 }
 function setLockMode(m) { lockMode = m; renderLockMode(); }
 $("#lock-mode").onclick = () => {
-  lockStep = "code"; pendingPass = ""; renderLockMode(); lockMsg("");
+  lockStep = "code"; pendingPass = ""; renderLockMode(); fxLayout(); lockMsg("");
   $("#lock-icon").classList.remove("turn"); $("#lock-input").value = ""; renderDots(); $("#lock-input").focus();
 };
 fetch("/api/config").then((r) => (r.ok ? r.json() : {})).catch(() => ({})).then((c) => {
@@ -1511,7 +1513,7 @@ $("#lock-form").onsubmit = async (e) => {
   stage.classList.remove("busy"); dots.classList.remove("busy");
   if (result === "own") {
     // Right passcode, but it opens only with your own keys: the key turns halfway and asks for them.
-    pendingPass = code; lockStep = "keys"; btn.disabled = false; renderLockMode(); lockMsg("");
+    pendingPass = code; lockStep = "keys"; btn.disabled = false; renderLockMode(); fxLayout(); lockMsg("");
     icon.classList.add("turn"); buzz(12); setTimeout(() => $("#k-openai").focus(), 250);
     return;
   }

@@ -10,8 +10,8 @@ It runs on Android, iPhone and desktop browsers, and can be installed as an app.
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/arunsetty/live-interpreter)
 
-<p align="center"><img src="docs/lock-screen.gif" width="280" alt="Lock screen: a wrong passcode shakes the lock, the right one turns the key, opens the shackle and reveals the app"></p>
-<p align="center"><sub>The lock screen: wrong passcode, right passcode, then locking again (<a href="docs/lock-screen.mp4">full-quality video</a>).</sub></p>
+<p align="center"><img src="docs/lock-screen.gif" width="280" alt="A wrong passcode shakes the lock; the right one opens the app; Start spins while connecting and opens into the live screen; after locking again, the own-keys passcode asks for an OpenAI and a Soniox key before it opens"></p>
+<p align="center"><sub>Wrong passcode, right passcode, Start, Stop, lock again, then the own-keys passcode with its key step (<a href="docs/lock-screen.mp4">full-quality video</a>). Recorded with test passcodes and keys; the connection is simulated.</sub></p>
 
 ## Features
 
