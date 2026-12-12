@@ -1,0 +1,13 @@
+{
+  "private": true,
+  "type": "module",
+  "description": "Dev tools only: the app itself has no build step and no dependencies.",
+  "scripts": {
+    "test:ui": "node tests/ui.mjs chrome",
+    "test:ui:safari": "node tests/ui.mjs safari",
+    "demo": "node scripts/demo/record.mjs && sh scripts/demo/build.sh"
+  },
+  "devDependencies": {
+    "playwright-core": "1.66.0"
+  }
+}

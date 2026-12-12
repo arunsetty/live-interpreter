@@ -1,0 +1,46 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:#070a14;font-family:-apple-system,system-ui,"Segoe UI",sans-serif;color:#eef1ff}
+.bg{position:absolute;inset:0;background:
+ radial-gradient(700px 520px at 18% 22%, rgba(79,140,255,.28), transparent 70%),
+ radial-gradient(640px 560px at 82% 78%, rgba(139,92,246,.30), transparent 70%),
+ radial-gradient(520px 420px at 60% 10%, rgba(34,211,166,.16), transparent 70%);}
+.grid{position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);background-size:64px 64px;mask-image:radial-gradient(circle at 40% 50%,#000,transparent 75%)}
+.left{position:absolute;left:150px;top:0;bottom:0;width:820px;display:flex;flex-direction:column;justify-content:center}
+.brand{font-size:30px;font-weight:800;letter-spacing:.5px;background:linear-gradient(90deg,#4f8cff,#8b5cf6,#22d3a6);-webkit-background-clip:text;color:transparent;margin-bottom:70px}
+.brand small{display:block;font-size:20px;font-weight:500;color:#8d95b5;-webkit-text-fill-color:#8d95b5;margin-top:8px;letter-spacing:0}
+.cap{position:relative;min-height:330px}
+.step{position:absolute;inset:0;opacity:0;transform:translateY(24px);transition:opacity .5s ease,transform .6s cubic-bezier(.2,.8,.2,1)}
+.step.on{opacity:1;transform:none}
+.num{font-size:22px;font-weight:700;color:#8b5cf6;letter-spacing:3px;margin-bottom:18px}
+.h{font-size:64px;font-weight:800;line-height:1.08;letter-spacing:-.5px}
+.s{font-size:28px;line-height:1.45;color:#aab2d5;margin-top:22px;max-width:760px}
+.s b{color:#fff}
+.bar{position:absolute;left:150px;bottom:90px;display:flex;gap:10px}
+.bar i{width:44px;height:5px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden;position:relative}
+.bar i.done{background:linear-gradient(90deg,#4f8cff,#8b5cf6)}
+.phone{position:absolute;left:1170px;top:50%;width:430px;height:932px;transform:translateY(-50%);border-radius:62px;padding:13px;
+ background:linear-gradient(145deg,#2a3050,#11152a);box-shadow:0 40px 120px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.08),0 0 90px rgba(139,92,246,.25)}
+.screen{width:430px;height:932px;border-radius:50px;overflow:hidden;position:relative;background:#0b0e1a}
+iframe{border:0;width:430px;height:932px;display:block}
+</style></head><body>
+<div class="bg"></div><div class="grid"></div>
+<div class="left">
+ <div class="brand">Live Interpreter<small>Hear any conversation in your language, live</small></div>
+ <div class="cap" id="cap"></div>
+</div>
+<div class="bar" id="bar"></div>
+<div class="phone"><div class="screen"><iframe id="app" src="/" allow="microphone"></iframe></div></div>
+<script>
+const STEPS = [];
+function step(i, h, s) {
+  const cap = document.getElementById("cap");
+  cap.querySelectorAll(".step").forEach((e) => e.classList.remove("on"));
+  const e = document.createElement("div"); e.className = "step";
+  e.innerHTML = `<div class="num">${String(i).padStart(2, "0")}</div><div class="h">${h}</div><div class="s">${s}</div>`;
+  cap.append(e); requestAnimationFrame(() => requestAnimationFrame(() => e.classList.add("on")));
+  setTimeout(() => [...cap.children].slice(0, -1).forEach((x) => x.remove()), 800);
+  document.querySelectorAll("#bar i").forEach((b, k) => b.classList.toggle("done", k < i));
+}
+window.initBar = (n) => { document.getElementById("bar").innerHTML = "<i></i>".repeat(n); };
+window.step = step;
+</script></body></html>
