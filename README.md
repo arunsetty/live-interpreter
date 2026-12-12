@@ -1,5 +1,11 @@
 # Live Interpreter
 
+[![check](https://github.com/arunsetty/live-interpreter/actions/workflows/check.yml/badge.svg)](https://github.com/arunsetty/live-interpreter/actions/workflows/check.yml)
+[![MIT licence](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
+[![Deploy to Cloudflare](https://img.shields.io/badge/deploy-Cloudflare%20Workers-f38020.svg)](https://deploy.workers.cloudflare.com/?url=https://github.com/arunsetty/live-interpreter)
+
+**Live:** [live-interpreter.arunsetty1729.workers.dev](https://live-interpreter.arunsetty1729.workers.dev), the author's copy on Cloudflare Workers. It is behind a passcode; to use the app yourself, [deploy your own copy](#deploy-your-own-copy) (one click, free Cloudflare account) or [run it locally](#run-it-locally) with your own API key.
+
 A live interpreter that runs in the browser. Put the phone or laptop near the conversation and hear it translated in your earbuds, about 1–2 seconds behind the speaker. Captions on screen show what was said, the translation, and who said it.
 
 It works between any two languages it supports. The speaker's language (70+) is detected automatically, and you choose the language you hear from 14: English, Japanese, Chinese, Korean, Hindi, Spanish, French, German, Italian, Portuguese, Russian, Indonesian, Vietnamese and Thai. Thai is not on OpenAI's own list of 13. It was added on 11 Dec 2026 and tested working on the live app: Thai speech in, Thai voice out, and English⇄Thai Conversation mode.
@@ -81,6 +87,25 @@ Each translation was written once and has not been reviewed by a native speaker.
 
 You pay only while a session is running. Tap **Stop** when you're done.
 
+## Quick start
+
+You need an [OpenAI API key](https://platform.openai.com/api-keys) with access to `gpt-realtime-translate`. A [Soniox](https://console.soniox.com) key is optional: it adds Conversation mode and speaker labels.
+
+1. **Get your own copy running**, either way:
+   - [Deploy your own copy](#deploy-your-own-copy) on Cloudflare (one click), or
+   - [run it locally](#run-it-locally) with any static web server.
+2. **Open it** on your phone or laptop and paste your OpenAI key on the lock screen. Add the Soniox key under Settings.
+3. **Pick your language** with 🌐, choose **I listen** or **Conversation**, and tap **Start**. Put earbuds in to hear the translation.
+
+## Run it locally
+
+```sh
+git clone https://github.com/arunsetty/live-interpreter.git
+cd live-interpreter/public && python3 -m http.server 8787
+```
+
+Open http://localhost:8787 and paste your key. Browsers allow the microphone on `localhost`; on another device on your network, use HTTPS (for example your deployed copy). To run the Worker locally too, see [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Install as an app
 
 - **Android (Chrome):** open the site, then ⋮ → **Add to Home screen**.
@@ -118,9 +143,13 @@ The page is plain static files, so `public/` can also be served from any static 
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Translation fixes from native speakers are especially welcome.
+See [CONTRIBUTING.md](CONTRIBUTING.md). Translation fixes from native speakers are especially welcome. Bugs and ideas go in [Issues](https://github.com/arunsetty/live-interpreter/issues).
 
 ## Possible next steps
 
 - Recognise the same people across conversations (voice profiles), so names are filled in automatically.
 - A glossary for company and technical terms.
+
+## Licence
+
+[MIT](LICENSE). Use it, change it and share it; keep the licence notice.
