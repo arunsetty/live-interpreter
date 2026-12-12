@@ -16,8 +16,8 @@ It runs on Android, iPhone and desktop browsers, and can be installed as an app.
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/arunsetty/live-interpreter)
 
-<p align="center"><img src="docs/lock-screen.gif" width="280" alt="A wrong passcode shakes the lock; the right one opens the app; Start spins while connecting and opens into the live screen; after locking again, the own-keys passcode asks for an OpenAI and a Soniox key before it opens"></p>
-<p align="center"><sub>Wrong passcode, right passcode, Start, Stop, lock again, then the own-keys passcode with its key step (<a href="docs/lock-screen.mp4">full-quality video</a>). Recorded with test passcodes and keys; the connection is simulated.</sub></p>
+<p align="center"><img src="docs/demo.gif" width="320" alt="Demo: a wrong passcode shakes the lock, the right one opens the app; Conversation mode with English at the bottom and Japanese upside down at the top; Stop saves the transcript; the open-sesame passcode asks for your own keys"></p>
+<p align="center"><b><a href="docs/demo.mp4">▶ Watch the full demo in 1080p (51 s)</a></b><br><sub>Lock screen, Conversation mode between English and Japanese, the saved transcript, and the open-sesame key step. Recorded on the real app with test passcodes; the conversation is simulated, so no microphone or API keys were used.</sub></p>
 
 ## Features
 
