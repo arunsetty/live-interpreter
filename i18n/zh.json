@@ -111,5 +111,6 @@
   "ownKeysLabel": "您自己的 API 密钥（可选）：代替共享密钥使用，只保存在本设备上。",
   "keysLabel": "您的 API 密钥。只保存在本设备上，只发送给 OpenAI 和 Soniox。",
   "needKeys": "请先在设置中添加 OpenAI 和 Soniox 密钥再开始。",
-  "otherPasscode": "使用其他密码"
+  "otherPasscode": "使用其他密码",
+  "lookFirst": "先随便看看"
 }

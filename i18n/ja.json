@@ -111,5 +111,6 @@
   "ownKeysLabel": "ご自身のAPIキー（任意）：共有キーの代わりに使います。この端末にだけ保存されます。",
   "keysLabel": "あなたのAPIキー。この端末にだけ保存され、OpenAIとSonioxにだけ送られます。",
   "needKeys": "開始するには、設定でOpenAIとSonioxのキーを追加してください。",
-  "otherPasscode": "別のパスコードを使う"
+  "otherPasscode": "別のパスコードを使う",
+  "lookFirst": "先にアプリを見てみる"
 }

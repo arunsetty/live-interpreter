@@ -111,5 +111,6 @@
   "ownKeysLabel": "Kunci API Anda sendiri (opsional): dipakai sebagai ganti kunci bersama. Tetap di perangkat ini.",
   "keysLabel": "Kunci API Anda. Tetap di perangkat ini dan hanya dikirim ke OpenAI dan Soniox.",
   "needKeys": "Tambahkan kunci OpenAI dan Soniox di Pengaturan untuk memulai.",
-  "otherPasscode": "Pakai kode sandi lain"
+  "otherPasscode": "Pakai kode sandi lain",
+  "lookFirst": "Lihat-lihat dulu"
 }

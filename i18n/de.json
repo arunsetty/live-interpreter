@@ -111,5 +111,6 @@
   "ownKeysLabel": "Eigene API-Schlüssel (optional): werden statt der gemeinsamen verwendet. Sie bleiben auf diesem Gerät.",
   "keysLabel": "Ihre API-Schlüssel. Sie bleiben auf diesem Gerät und gehen nur an OpenAI und Soniox.",
   "needKeys": "Fügen Sie unter Einstellungen Ihre OpenAI- und Soniox-Schlüssel hinzu, um zu starten.",
-  "otherPasscode": "Anderen Code verwenden"
+  "otherPasscode": "Anderen Code verwenden",
+  "lookFirst": "Erst einmal umsehen"
 }

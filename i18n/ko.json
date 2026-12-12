@@ -111,5 +111,6 @@
   "ownKeysLabel": "본인 API 키(선택): 공유 키 대신 사용됩니다. 이 기기에만 저장됩니다.",
   "keysLabel": "내 API 키. 이 기기에만 저장되며 OpenAI와 Soniox에만 전송됩니다.",
   "needKeys": "시작하려면 설정에서 OpenAI와 Soniox 키를 추가하세요.",
-  "otherPasscode": "다른 암호 사용"
+  "otherPasscode": "다른 암호 사용",
+  "lookFirst": "먼저 둘러보기"
 }

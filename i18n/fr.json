@@ -111,5 +111,6 @@
   "ownKeysLabel": "Vos propres clés d'API (facultatif) : utilisées à la place des clés partagées. Elles restent sur cet appareil.",
   "keysLabel": "Vos clés d'API. Elles restent sur cet appareil et ne sont envoyées qu'à OpenAI et Soniox.",
   "needKeys": "Ajoutez vos clés OpenAI et Soniox dans Réglages pour commencer.",
-  "otherPasscode": "Utiliser un autre code"
+  "otherPasscode": "Utiliser un autre code",
+  "lookFirst": "Jeter un œil d'abord"
 }

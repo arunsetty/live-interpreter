@@ -111,5 +111,6 @@
   "ownKeysLabel": "Suas próprias chaves de API (opcional): usadas no lugar das compartilhadas. Ficam neste dispositivo.",
   "keysLabel": "Suas chaves de API. Ficam neste dispositivo e são enviadas apenas à OpenAI e à Soniox.",
   "needKeys": "Adicione suas chaves da OpenAI e da Soniox em Configurações para começar.",
-  "otherPasscode": "Usar outro código"
+  "otherPasscode": "Usar outro código",
+  "lookFirst": "Dar uma olhada primeiro"
 }

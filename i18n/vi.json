@@ -111,5 +111,6 @@
   "ownKeysLabel": "Khóa API của riêng bạn (không bắt buộc): dùng thay cho khóa chung. Chỉ lưu trên thiết bị này.",
   "keysLabel": "Khóa API của bạn. Chỉ lưu trên thiết bị này và chỉ gửi tới OpenAI và Soniox.",
   "needKeys": "Hãy thêm khóa OpenAI và Soniox trong Cài đặt để bắt đầu.",
-  "otherPasscode": "Dùng mã khác"
+  "otherPasscode": "Dùng mã khác",
+  "lookFirst": "Xem thử trước"
 }

@@ -363,6 +363,7 @@
     <button class="primary" id="lock-btn" type="submit" data-i18n="unlock">Unlock</button>
     <div class="lock-msg" id="lock-msg" role="status"></div>
     <p class="lock-note" id="key-note" hidden><span data-i18n="keyNote"></span> <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener" data-i18n="getKey"></a></p>
+    <button type="button" class="lock-alt" id="look" hidden data-i18n="lookFirst">Look around first</button>
     <button type="button" class="lock-alt" id="lock-mode" hidden></button>
   </form>
 </section>
@@ -1393,7 +1394,7 @@ function renderLockMode() {
   $("#lock-input").setAttribute("aria-label", t(key ? "apiKey" : "passcode"));
   $("#lock-input").autocomplete = key ? "off" : "current-password";
   $("#key-note").hidden = !key || keys;
-  $("#lock-mode").hidden = !keys; $("#lock-mode").textContent = t("otherPasscode");
+  $("#lock-mode").hidden = !keys; $("#lock-mode").textContent = t("otherPasscode"); $("#look").hidden = !keys;
   if (!$("#lock-btn").disabled) $("#lock-btn").textContent = t(keys ? "continue" : "unlock");
 }
 function setLockMode(m) { lockMode = m; renderLockMode(); }
@@ -1568,6 +1569,15 @@ async function submitKeys() {
   else { lockMsg(""); const m = $("#lock-msg"); m.textContent = t("couldNotStart", { reason: (a.error || b.error) }); restart(m, "show"); }
   (a !== "ok" ? o : x).focus();
 }
+// Open the app without keys: everything but Start works, and Start asks for the keys under Settings.
+$("#look").onclick = async () => {
+  if ($("#lock-btn").disabled || !pendingPass) return;
+  $("#lock-btn").disabled = true; $("#lock-btn").textContent = t("unlocked");
+  Object.assign(state, { passcode: pendingPass, gate: "own", okey: "", skey: "" });
+  save("passcode", pendingPass); save("gate", "own"); localStorage.removeItem("li.okey"); localStorage.removeItem("li.skey");
+  pendingPass = ""; lockStep = "code";
+  await unlockSequence();
+};
 $("#lock-now").onclick = () => lockApp("locked", true);
 
 /* Put the whole app into "my language", now and whenever it changes. */
@@ -1596,9 +1606,7 @@ if (!saved("langChosen", "")) $(".lock-lang").classList.add("first");
 applyLanguage();
 
 render();
-if (state.passcode && state.gate === "own" && !(state.okey && state.skey)) {
-  lockApp();
-} else if (state.passcode) {
+if (state.passcode) {
   enterApp();
   // Re-check quietly. A passcode that now opens only with your own keys sends you back to the lock too.
   checkPasscode(state.passcode).then((r) => {

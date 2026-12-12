@@ -4,7 +4,7 @@
 [![MIT licence](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
 [![Deploy to Cloudflare](https://img.shields.io/badge/deploy-Cloudflare%20Workers-f38020.svg)](https://deploy.workers.cloudflare.com/?url=https://github.com/arunsetty/live-interpreter)
 
-**Live:** [live-interpreter.arunsetty1729.workers.dev](https://live-interpreter.arunsetty1729.workers.dev), the author's copy on Cloudflare Workers. It is behind a passcode; to use the app yourself, [deploy your own copy](#deploy-your-own-copy) (one click, free Cloudflare account) or [run it locally](#run-it-locally) with your own API key.
+**Live:** [live-interpreter.arunsetty1729.workers.dev](https://live-interpreter.arunsetty1729.workers.dev), the author's copy on Cloudflare Workers. **To try it, enter the passcode `open-sesame`.** Then either tap **Look around first** to explore the app, or paste your own [OpenAI](https://platform.openai.com/api-keys) and [Soniox](https://console.soniox.com) API keys to use it for real. Your keys stay in your browser and go only to OpenAI and Soniox. You can also [deploy your own copy](#deploy-your-own-copy) (one click, free Cloudflare account) or [run it locally](#run-it-locally).
 
 A live interpreter that runs in the browser. Put the phone or laptop near the conversation and hear it translated in your earbuds, about 1–2 seconds behind the speaker. Captions on screen show what was said, the translation, and who said it.
 
@@ -24,7 +24,7 @@ It runs on Android, iPhone and desktop browsers, and can be installed as an app.
 - **The whole app in your language.** Pick your language once, from the 🌐 menu on the lock screen or "My language" on Home. Every screen, button and message switches to it, and it's also the language you hear. The first time, the app starts in the phone's language if it's one of the 14. Language names come from the browser, so each one shows in its own script with its name in your language beside it.
 - **Your key or a passcode.** With no keys on the server, the lock screen asks each person for their own OpenAI key. If you deploy a copy with your keys, you choose up to two passcodes (see Deploy your own copy):
   - **The main passcode** lets people use your keys. Under Settings they can still add their own OpenAI and Soniox keys, which are then used instead.
-  - **An optional second passcode** opens the app only with the person's own keys: after it, the lock asks for an OpenAI and a Soniox key and checks each with them before it opens. Your keys are never used with it, so you can hand it out freely.
+  - **An optional second passcode** opens the app only with the person's own keys: after it, the lock asks for an OpenAI and a Soniox key and checks each with them before it opens. **Look around first** opens the app without keys; Start then asks for them under Settings. Your keys are never used with it, so you can publish it as a demo passcode.
 
   Whatever opened the app is remembered on the device. 🔒 locks the app again and forgets the key or passcode. If the passcode is changed on the server, every device goes back to the lock.
 - **Two modes.**
