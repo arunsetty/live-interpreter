@@ -10,7 +10,7 @@ The page is static files in `public/`. With your own OpenAI key you don't need t
 cd public && python3 -m http.server 8787
 ```
 
-Open http://localhost:8787, tap **Use your own OpenAI key** and paste your key. To run the Worker too (passcode mode), use `bunx wrangler dev` with the secrets from the README in a `.dev.vars` file. Never commit that file; it's in `.gitignore`.
+Open http://localhost:8787 and paste your key on the lock screen. To run the Worker too (passcode mode), use `bunx wrangler dev` with the secrets from the README in a `.dev.vars` file. Never commit that file; it's in `.gitignore`.
 
 ## Ground rules
 
