@@ -34,6 +34,7 @@ It runs on Android, iPhone and desktop browsers, and can be installed as an app.
 - **Who is speaking.** Each line is labelled Speaker 1, Speaker 2, and so on. Tap a label to type the person's name; the name then appears on all their lines in that conversation and in the saved transcript.
 - **Transcripts.** Every conversation is saved on the device, with the original words, the translation, the time and the speaker. History has search across all conversations, and each conversation can be copied, shared, downloaded as text or deleted.
 - **One menu for everything else.** The button at the top right opens Settings (microphone, where the speaker is, mic boost, speaker names), your own API keys, History, the source code and Log out. Home keeps only Start, the mode and the two languages.
+- **Back works like an app.** The phone's Back button steps back through the screens (a saved conversation, History, Home) and closes Settings. During a conversation it asks first, so a stray swipe doesn't end it.
 - **Remembers your setup.** Languages, mode, microphone and the other settings stay as you last used them.
 - **Built for real rooms.**
   - A choice of microphone (pick the device's own mic, not the earbuds').
@@ -111,7 +112,7 @@ Open http://localhost:8787 and paste your key. Browsers allow the microphone on 
 
 These are dev tools only; the app itself has no dependencies. Run `npm install` once.
 
-- `npm run test:ui` opens the app in Chrome and runs 60 checks: the lock and both passcodes, the menu, Settings, saving keys, log out, Start, History (including a long list) and the interface language. `npm run test:ui:safari` runs the same checks in WebKit, Safari's engine (first time: `npx playwright-core install webkit`). The checks use the real Worker code with test passcodes and mock the key checks, so they need no API keys and no microphone.
+- `npm run test:ui` opens the app in Chrome and runs 64 checks: the lock and both passcodes, the menu, Settings, saving keys, log out, Start, History (including a long list), the Back button and the interface language. `npm run test:ui:safari` runs the same checks in WebKit, Safari's engine (first time: `npx playwright-core install webkit`). The checks use the real Worker code with test passcodes and mock the key checks, so they need no API keys and no microphone.
 - `npm run demo` records `docs/demo.mp4` (1920×1080) and `docs/demo.gif` from a scripted walkthrough, and needs `ffmpeg`. Before committing, look at `scripts/demo/.out/contact.png` and one full-size frame.
 
 Both use Google Chrome on a Mac; set `CHROME` to the path of another Chrome or Chromium.

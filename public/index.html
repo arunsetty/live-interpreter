@@ -634,6 +634,15 @@
   </form>
 </div>
 
+<div class="sheet" id="stop-sheet" hidden>
+  <div class="sheet-card" role="alertdialog" aria-modal="true" aria-labelledby="stop-title">
+    <div class="sheet-icon"><svg class="i"><use href="#i-stop"/></svg></div>
+    <h3 id="stop-title" data-i18n="stopTitle">Stop the conversation?</h3>
+    <p data-i18n="stopHelp"></p>
+    <div class="sheet-actions"><button type="button" id="stop-keep" data-i18n="keepGoing">Keep going</button><button type="button" class="danger-btn" id="stop-go" data-i18n="stop">Stop</button></div>
+  </div>
+</div>
+
 <div class="sheet" id="logout-sheet" hidden>
   <div class="sheet-card" role="alertdialog" aria-modal="true" aria-labelledby="logout-title">
     <div class="sheet-icon"><svg class="i"><use href="#i-logout"/></svg></div>
@@ -1353,6 +1362,38 @@ $("#transcript").addEventListener("click", (e) => {
   askName(w.dataset.sp, openConvo, () => { refreshMetas($("#transcript"), false); Store.put(openConvo).then(() => toast(t("saved"))); });
 });
 
+/* ---------------- Back button ----------------
+   Each screen deeper than Home (History, a conversation, the live screen) and the Settings panel is one entry in the
+   browser's history, so the phone's Back steps back through the app instead of leaving it. Back on the live screen
+   asks before it stops the conversation. The address shows #history, #conversation, #live or #settings. */
+const NAV_HASH = { home: "", history: "#history", transcript: "#conversation", live: "#live" };
+const nav = {
+  startHash: location.hash,
+  url: (st) => (st.settings ? "#settings" : NAV_HASH[st.v] || "") || location.pathname,
+  push(st) { history.pushState(st, "", this.url(st)); },
+  replace(st) { history.replaceState(st, "", this.url(st)); },
+  back() { history.back(); },
+};
+nav.replace({ v: "home" });
+const isLive = () => !$("#live").hidden && !!(state.pc || state.convo);
+window.addEventListener("popstate", (e) => {
+  const st = e.state || { v: "home" };
+  if (!$("#lock").hidden) return; // locked: nothing behind the lock
+  if (isLive() && st.v !== "live") { // Back during a conversation: stay, and ask
+    nav.push({ v: "live" });
+    $("#stop-sheet").hidden = false; setTimeout(() => $("#stop-keep").focus(), 60);
+    return;
+  }
+  $("#settings").hidden = !st.settings;
+  if (st.v === "history") { if ($("#history").hidden) { renderHistory(); show("history"); } }
+  else if (st.v === "transcript") { if ($("#transcript-screen").hidden || openId !== st.id) openTranscript(st.id, "", true); }
+  else if (st.v === "live") { if (!isLive()) { nav.replace({ v: "home" }); show("home"); } }
+  else if ($("#home").hidden) show("home");
+});
+$("#stop-keep").onclick = () => { $("#stop-sheet").hidden = true; };
+$("#stop-sheet").addEventListener("click", (e) => { if (e.target.id === "stop-sheet") $("#stop-sheet").hidden = true; });
+$("#stop-go").onclick = () => { $("#stop-sheet").hidden = true; stop(); };
+
 /* ---------------- session ---------------- */
 async function connect() {
   // Conversation mode on a laptop may play the translation out loud: cancel it so it is not heard as a third speaker.
@@ -1447,6 +1488,7 @@ async function start() {
     diag("ready");
     try { state.wakeLock = await navigator.wakeLock?.request("screen"); } catch {}
     await warpTo("live");
+    nav.push({ v: "live" });
   } catch (err) {
     disconnect(); state.convo = null; if (err.message !== "locked") showError(err.message || String(err));
   } finally { go.disabled = false; go.classList.remove("connecting"); go.querySelector("b").textContent = t("start"); }
@@ -1482,8 +1524,11 @@ async function stop() {
   const c = state.convo; state.convo = null;
   setStatus("ready");
   clearTimeout(saveTimer);
-  if (c && c.segs.some((x) => x.text.trim())) { c.end = Date.now(); Store.put(c).then(() => openTranscript(c.id)).catch((e) => { toast(t("couldNotSave", { reason: e.message })); show("home"); }); }
-  else show("home");
+  if (c && c.segs.some((x) => x.text.trim())) {
+    c.end = Date.now();
+    Store.put(c).then(() => { nav.replace({ v: "history" }); openTranscript(c.id); })
+      .catch((e) => { toast(t("couldNotSave", { reason: e.message })); nav.replace({ v: "home" }); show("home"); });
+  } else { show("home"); if (history.state?.v === "live") nav.back(); else nav.replace({ v: "home" }); } // nothing said: drop the live step
 }
 
 $("#go").onclick = start;
@@ -1532,8 +1577,9 @@ async function renderHistory() {
   }
 }
 let openConvo = null;
-async function openTranscript(id, q = "") {
-  const c = await Store.get(id); if (!c) { show("home"); return; }
+async function openTranscript(id, q = "", fromBack = false) {
+  const c = await Store.get(id); if (!c) { nav.replace({ v: "home" }); show("home"); return; }
+  if (!fromBack) nav.push({ v: "transcript", id });
   openId = id; openConvo = c;
   $("#t-title").textContent = `${fmtDay(c.start)}`;
   $("#t-sub").textContent = `${fmtShort(c.start)}–${fmtShort(c.end)} · ${duration(c.start, c.end)} · ${t("translatedLines", { n: c.segs.filter((g) => g.kind === "out").length })}`;
@@ -1549,9 +1595,9 @@ async function openTranscript(id, q = "") {
   show("transcript-screen");
   requestAnimationFrame(() => (first ? first.scrollIntoView({ block: "center" }) : (box.scrollTop = 0)));
 }
-$("#open-history").onclick = () => { $("#search").value = ""; renderHistory(); show("history"); };
-$("#history-back").onclick = () => show("home");
-$("#transcript-back").onclick = () => { renderHistory(); show("history"); };
+$("#open-history").onclick = () => { $("#search").value = ""; renderHistory(); show("history"); nav.push({ v: "history" }); };
+$("#history-back").onclick = () => nav.back();
+$("#transcript-back").onclick = () => nav.back();
 $("#search").addEventListener("input", renderHistory);
 
 $("#t-copy").onclick = async () => { try { await navigator.clipboard.writeText(asText(openConvo)); toast(t("copied")); } catch { toast(t("copyBlocked")); } };
@@ -1571,7 +1617,7 @@ $("#t-download").onclick = () => {
 $("#t-delete").onclick = () => {
   const b = $("#t-delete");
   if (!b.classList.contains("armed")) { b.classList.add("armed"); b.querySelector("span").textContent = t("tapAgain"); setTimeout(() => { b.classList.remove("armed"); b.querySelector("span").textContent = t("delete"); }, 3000); return; }
-  Store.remove(openId).then(() => { toast(t("deleted")); renderHistory(); show("history"); });
+  Store.remove(openId).then(() => { toast(t("deleted")); nav.back(); });
 };
 
 /* ---------------- lock screen ----------------
@@ -1774,6 +1820,7 @@ $("#callout-keys").onclick = () => openSettings("keys");
 
 function openSettings(section = "", focus = "") {
   syncKeyRow(); listMics().catch(() => {});
+  if ($("#settings").hidden) nav.push({ ...(history.state || { v: "home" }), settings: true });
   $("#settings").hidden = false;
   requestAnimationFrame(() => {
     if (section === "keys") {
@@ -1782,12 +1829,14 @@ function openSettings(section = "", focus = "") {
     } else { $(".panel-body").scrollTop = 0; $("#set-close").focus({ preventScroll: true }); }
   });
 }
-function closeSettings() { $("#settings").hidden = true; }
+// The panel closes by going back past its own history entry, so Back and the close button do the same thing.
+function closeSettings() { if (history.state?.settings) nav.back(); else $("#settings").hidden = true; }
 $("#set-close").onclick = closeSettings;
 $("#settings").addEventListener("click", (e) => { if (e.target.id === "settings") closeSettings(); });
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape" || e.defaultPrevented) return;
-  if (!$("#logout-sheet").hidden) $("#logout-sheet").hidden = true;
+  if (!$("#stop-sheet").hidden) $("#stop-sheet").hidden = true;
+  else if (!$("#logout-sheet").hidden) $("#logout-sheet").hidden = true;
   else if (!$("#settings").hidden) closeSettings();
 });
 
@@ -1797,7 +1846,7 @@ $("#m-logout").onclick = askLogout;
 $("#set-logout").onclick = askLogout;
 $("#logout-cancel").onclick = () => { $("#logout-sheet").hidden = true; };
 $("#logout-sheet").addEventListener("click", (e) => { if (e.target.id === "logout-sheet") $("#logout-sheet").hidden = true; });
-$("#logout-go").onclick = () => { $("#logout-sheet").hidden = true; closeSettings(); lockApp("loggedOut", true); };
+$("#logout-go").onclick = () => { $("#logout-sheet").hidden = true; lockApp("loggedOut", true); }; // lockApp closes Settings
 
 
 async function checkPasscode(code) {
@@ -1808,7 +1857,8 @@ async function checkPasscode(code) {
 }
 
 async function lockApp(msgKey = "", animate = false) {
-  menuOpen(false); closeSettings(); $("#logout-sheet").hidden = true;
+  menuOpen(false); $("#settings").hidden = true; $("#logout-sheet").hidden = true; $("#stop-sheet").hidden = true;
+  nav.replace({ v: "home" });
   if (state.pc || state.ws) disconnect();
   state.convo = null; state.passcode = ""; state.okey = ""; state.skey = ""; state.gate = ""; lockStep = "code"; pendingPass = "";
   ["passcode", "okey", "skey", "gate"].forEach((k) => localStorage.removeItem("li." + k));
@@ -1831,6 +1881,9 @@ async function lockApp(msgKey = "", animate = false) {
 function enterApp() {
   $("#errors").textContent = "";
   render(); syncKeyRow(); show("home");
+  nav.replace({ v: "home" });
+  if (nav.startHash === "#history") $("#open-history").click(); // a reload on History comes back to History
+  nav.startHash = "";
   listMics().catch(() => {});
 }
 async function unlockSequence() {

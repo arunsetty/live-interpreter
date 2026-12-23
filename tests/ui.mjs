@@ -138,6 +138,14 @@ await tap("#transcript-back"); await W(300); await p.fill("#search", "zzzz"); aw
 ok("search with no match shows empty state", (await txt("#history-list .empty")) === EN.noMatch);
 await tap("#history-back"); await W(300);
 await tap("#menu-btn"); await W(200); await tap("#m-history"); await W(500); ok("menu History opens history", (await vis()) === "history"); await tap("#history-back"); await W(300);
+// the phone's Back steps through the app: conversation -> History -> Home, and closes Settings
+await p.click("#open-history"); await W(500); await p.click("#history-list .item"); await W(500);
+const where = async () => `${await vis()}${(await hidden("#settings")) ? "" : "+settings"} ${new URL(p.url()).hash}`;
+const goBack = async () => { await p.goBack({ waitUntil: "commit" }).catch(() => {}); await W(600); };
+ok("conversation has its own address", (await where()) === "transcript-screen #conversation", await where());
+await goBack(); ok("Back -> History", (await where()) === "history #history", await where());
+await goBack(); ok("Back -> Home", (await where()) === "home ", await where());
+await p.evaluate(() => openSettings()); await W(500); await goBack(); ok("Back closes Settings", (await where()) === "home ", await where());
 // a long history scrolls; no row is squashed to fit the screen
 await p.evaluate(async () => { for (let i = 0; i < 30; i++) { const s = Date.now() - (i + 2) * 36e5; await Store.put({ id: "many" + i, start: s, end: s + 6e5, segs: [{ t: s, kind: "out", lang: "en", text: "line " + i }] }); } });
 await tap("#open-history"); await W(900);
