@@ -115,12 +115,18 @@ await tap("#menu-btn"); await W(200); ok("menu says shared keys", (await txt("#a
 await tap("#m-keys"); await W(800); ok("keys text says optional", (await txt("#keys-label")) === EN.ownKeysLabel);
 await tap("#keys-save"); await W(400); ok("main passcode: empty keys save without error", (await txt("#okey-stat")) === "" && !(await p.$eval("#okey", (e) => e.classList.contains("bad"))));
 await tap("#set-close"); await W(400);
-// start animation then a failed session
+// start animation then a failed session. Speaker labels are on by default, so Start also asks for a Soniox key;
+// that answer comes after the failure, and no Soniox connection may be opened for a Start that already failed.
 await p.route("**/api/session", async (r) => { await new Promise((z) => setTimeout(z, 1500)); r.fulfill({ status: 500, contentType: "application/json", body: '{"error":"test stop"}' }); });
+await p.route("**/api/soniox-key", async (r) => { await new Promise((z) => setTimeout(z, 2000)); r.fulfill({ status: 200, contentType: "application/json", body: '{"key":"temp"}' }); });
+const asked = {}; p.on("request", (q) => { const m = q.url().match(/\/api\/(session|soniox-key)$/); if (m) asked[m[1]] = Date.now(); });
+let sockets = 0; p.on("websocket", () => sockets++);
 if (which === "chrome") { // headless WebKit cannot grant the microphone, so Start stops before the server there
 await tap("#go"); await W(700);
 ok("Start shows the connecting orb", (await p.$eval("#go", (e) => e.className)).includes("connecting"));
+ok("Start asks for both keys at once", asked.session && asked["soniox-key"] && Math.abs(asked.session - asked["soniox-key"]) < 300, JSON.stringify(asked));
 await W(1700); ok("failed start shows the error", (await txt("#errors")).includes("test stop"), await txt("#errors"));
+await W(1200); ok("no speaker-label connection after a failed start", sockets === 0 && (await p.evaluate(() => state.ws === null)), String(sockets));
 }
 // history and transcript
 await tap("#open-history"); await W(600);
@@ -132,6 +138,12 @@ await tap("#transcript-back"); await W(300); await p.fill("#search", "zzzz"); aw
 ok("search with no match shows empty state", (await txt("#history-list .empty")) === EN.noMatch);
 await tap("#history-back"); await W(300);
 await tap("#menu-btn"); await W(200); await tap("#m-history"); await W(500); ok("menu History opens history", (await vis()) === "history"); await tap("#history-back"); await W(300);
+// a long history scrolls; no row is squashed to fit the screen
+await p.evaluate(async () => { for (let i = 0; i < 30; i++) { const s = Date.now() - (i + 2) * 36e5; await Store.put({ id: "many" + i, start: s, end: s + 6e5, segs: [{ t: s, kind: "out", lang: "en", text: "line " + i }] }); } });
+await tap("#open-history"); await W(900);
+const rows = await p.$$eval("#history-list .item", (xs) => xs.map((x) => [Math.round(x.getBoundingClientRect().height), x.scrollHeight]));
+ok("long history: every row at full height, list scrolls", rows.length >= 30 && rows.every(([h, need]) => h + 1 >= need) && (await p.$eval("#history-list", (l) => l.scrollHeight > l.clientHeight)), `${rows.length} rows, heights ${[...new Set(rows.map((r) => r[0]))].join("/")}`);
+await tap("#history-back"); await W(300);
 // conversation mode swap icon, Japanese UI
 await tap("#dir-talk"); await W(300);
 ok("conversation subtitle uses a drawn swap icon", (await p.$$eval("#go-sub use", (u) => u.map((x) => x.getAttribute("href")).join())) === "#i-swap");

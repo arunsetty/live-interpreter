@@ -53,7 +53,7 @@
   @keyframes ping { 70% { box-shadow:0 0 0 8px rgba(34,211,166,0); } 100% { box-shadow:0 0 0 0 rgba(34,211,166,0); } }
 
   /* ----- home: the orb, the mode and the two languages; everything else is in the menu ----- */
-  .home-body { flex:1; display:flex; flex-direction:column; justify-content:center; gap:20px; overflow-y:auto; width:min(480px, 100%); margin:0 auto; padding:6px 0 2px; }
+  .home-body { flex:1; display:flex; flex-direction:column; gap:20px; overflow-y:auto; width:min(480px, 100%); margin:0 auto; padding:6px 0 2px; }
   .orb-wrap { display:grid; place-items:center; padding:16px 0 4px; }
   .orb { position:relative; width:176px; height:176px; border-radius:50%; border:0; cursor:pointer; background:var(--grad);
     box-shadow: 0 12px 60px rgba(79,140,255,.45), inset 0 0 30px rgba(255,255,255,.25), inset 0 -18px 40px rgba(11,13,20,.25); animation: breathe 3.2s ease-in-out infinite; transition: transform .2s; }
@@ -188,6 +188,10 @@
   .searchbox .i { position:absolute; left:15px; top:50%; transform:translateY(-50%); color:var(--mute); pointer-events:none; }
   .searchbox input { padding-left:46px; height:50px; border-radius:16px; }
   .list { flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:10px; padding:14px 0; }
+  /* Rows keep their own height and the list scrolls; without this a long list squashes every row. */
+  .list > *, .home-body > * { flex-shrink:0; }
+  /* Centred with margins, not justify-content, so content taller than a short screen scrolls instead of being cut at the top. */
+  .home-body > :first-child { margin-top:auto; } .home-body > :last-child { margin-bottom:auto; }
   .item { position:relative; text-align:left; border:1px solid var(--line); background: linear-gradient(180deg, rgba(255,255,255,.055), rgba(255,255,255,.025)); border-radius:18px; padding:14px 16px 14px 20px;
     cursor:pointer; overflow:hidden; animation: rise .35s ease both; transition: border-color .2s, transform .15s, background .2s; }
   .item::before { content:""; position:absolute; left:0; top:14px; bottom:14px; width:3px; border-radius:0 3px 3px 0; background:var(--grad); }
@@ -1026,7 +1030,9 @@ function onEvent(ev) {
 
 /* Connection log, shown with the info button on the live screen. */
 const diagLines = [];
-function diag(text) { diagLines.push(`${new Date().toLocaleTimeString([], { hour12: false })}  ${text}`); if (diagLines.length > 40) diagLines.shift(); renderDiag(); }
+function diag(text) {
+  const since = state.t0 ? `  +${((performance.now() - state.t0) / 1000).toFixed(2)} s` : "";
+  diagLines.push(`${new Date().toLocaleTimeString([], { hour12: false })}${since}  ${text}`); if (diagLines.length > 40) diagLines.shift(); renderDiag(); }
 function renderDiag() {
   const c = state.counts;
   let summary = t("diagSummary", { heard: c["session.input_transcript.delta"] || 0, translated: c["session.output_transcript.delta"] || 0, audio: c["output_audio_buffer.started"] ? t("yes") : t("notYet") });
@@ -1141,10 +1147,16 @@ async function sonioxKey() {
   if (!r.ok) throw new Error(j.error || `Speaker labels failed (${r.status})`);
   return j.key;
 }
-async function connectSoniox() {
-  const ws = new WebSocket(SONIOX_WS, ["soniox-api-key", await sonioxKey()]);
+// Runs alongside the OpenAI call set-up. ctx is this session's audio; if Start failed or was stopped while a step
+// here was waiting, disconnect() has closed it, and this stops instead of opening a socket nobody will close.
+async function connectSoniox(keyP) {
+  const ctx = state.audioCtx;
+  const key = await keyP;
+  if (state.audioCtx !== ctx) throw new Error("stopped");
+  const ws = new WebSocket(SONIOX_WS, ["soniox-api-key", key]);
   state.ws = ws; state.sx = { words: new Map(), speakers: new Set(), t0: 0, done: null };
   await new Promise((ok, fail) => { ws.onopen = ok; ws.onerror = () => fail(new Error("Could not reach the speaker label service.")); });
+  if (state.audioCtx !== ctx) { ws.close(); throw new Error("stopped"); }
   ws.send(JSON.stringify({
     model: "stt-rt-v6", audio_format: "pcm_s16le", sample_rate: 16000, num_channels: 1,
     language_hints: [...new Set([state.them, state.me])], enable_speaker_diarization: state.dir !== "talk" || state.labels === "on",
@@ -1153,7 +1165,6 @@ async function connectSoniox() {
   }));
   ws.onmessage = onSoniox;
   ws.onclose = (e) => { diag("speaker labels closed " + e.code); state.sx?.done?.(); };
-  const ctx = state.audioCtx;
   const url = URL.createObjectURL(new Blob([PCM_WORKLET], { type: "text/javascript" }));
   await ctx.audioWorklet.addModule(url); URL.revokeObjectURL(url);
   const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 7000;
@@ -1347,12 +1358,24 @@ async function connect() {
   // Conversation mode on a laptop may play the translation out loud: cancel it so it is not heard as a third speaker.
   const audio = { echoCancellation: state.dir === "talk", noiseSuppression: false, autoGainControl: true };
   if (state.mic) audio.deviceId = { exact: state.mic };
-  diag("asking for microphone");
-  state.stream = await navigator.mediaDevices.getUserMedia({ audio });
+  const talk = state.dir === "talk";
+  const wantLabels = talk || (state.labels === "on" && (state.passcode || state.skey));
+  // These three don't depend on each other, so they are asked for at the same time.
+  diag("asking for microphone and keys");
+  const micP = navigator.mediaDevices.getUserMedia({ audio });
+  const keyP = mintOpenAI(target());
+  const sxKeyP = wantLabels ? sonioxKey() : null;
+  [micP, keyP, sxKeyP].forEach((x) => x?.catch(() => {})); // each is awaited below; this only silences an early failure
+  state.stream = await micP;
   diag("mic: " + (state.stream.getAudioTracks()[0]?.label || "unknown"));
   listMics().catch(() => {});
+  state.sendStream = buildSendStream(state.stream);
+  diag("mic boost: " + state.boost);
+  // Soniox connects while OpenAI sets up the call below.
+  const sxP = sxKeyP ? connectSoniox(sxKeyP) : null;
+  sxP?.catch(() => {});
 
-  const s = await mintOpenAI(target());
+  const s = await keyP;
   diag(s.status === 200 ? "session key OK, hear " + short(s.language || target()) : "session failed " + s.status);
   if (s.status === 401 && state.okey) { openSettings("keys", "#okey"); throw new Error(t("wrongKey")); }
   if (s.status === 401) { lockApp("passcodeChanged", true); throw new Error("locked"); }
@@ -1368,23 +1391,23 @@ async function connect() {
     diag("connection " + pc.connectionState);
     if (["failed", "disconnected"].includes(pc.connectionState)) showError(t("connectionLost"));
   };
-  state.sendStream = buildSendStream(state.stream);
-  diag("mic boost: " + state.boost);
   state.sendStream.getAudioTracks().forEach((t) => pc.addTrack(t, state.sendStream));
   state.dc = pc.createDataChannel("oai-events"); state.dc.onmessage = onEvent;
   state.dc.onopen = () => diag("event channel open");
   state.dc.onclose = () => diag("event channel closed");
   const offer = await pc.createOffer(); await pc.setLocalDescription(offer);
+  diag("setting up the call");
   const sdp = await fetch("https://api.openai.com/v1/realtime/translations/calls", {
     method: "POST", headers: { authorization: `Bearer ${s.value}`, "content-type": "application/sdp" }, body: offer.sdp,
   });
   const answer = await sdp.text();
   if (!sdp.ok) throw new Error(`OpenAI ${sdp.status}: ${answer.slice(0, 300)}`);
   await pc.setRemoteDescription({ type: "answer", sdp: answer });
-  if (state.dir === "talk") {
-    try { await connectSoniox(); } catch (err) { throw new Error(t("talkFailed", { reason: err.message })); }
-  } else if (state.labels === "on" && (state.passcode || state.skey)) {
-    try { await connectSoniox(); }
+  diag("call answered");
+  if (talk) {
+    try { await sxP; } catch (err) { throw new Error(t("talkFailed", { reason: err.message })); }
+  } else if (sxP) {
+    try { await sxP; }
     catch (err) { diag("speaker labels off: " + err.message); toast(t("labelsUnavailable")); state.ws?.close(); state.ws = null; state.sx = null; }
   }
   startMeter();
@@ -1414,18 +1437,32 @@ async function start() {
   const go = $("#go");
   go.disabled = true; go.classList.add("connecting"); go.querySelector("b").textContent = t("connecting"); setStatus("connecting");
   state.convo = { id: String(Date.now()), start: Date.now(), end: 0, segs: [] };
+  state.t0 = performance.now(); warmUp();
   state.counts = {}; diagLines.length = 0; $("#live-error").textContent = ""; renderDiag();
   $("#captions").innerHTML = '<div class="waiting" id="waiting" data-i18n="waiting"></div>'; $("#waiting").textContent = t("waiting");
   resetTalk();
   render();
   try {
     await connect();
+    diag("ready");
     try { state.wakeLock = await navigator.wakeLock?.request("screen"); } catch {}
     await warpTo("live");
   } catch (err) {
     disconnect(); state.convo = null; if (err.message !== "locked") showError(err.message || String(err));
   } finally { go.disabled = false; go.classList.remove("connecting"); go.querySelector("b").textContent = t("start"); }
 }
+/* Opens the secure connections Start will use ahead of time (a handshake only: no audio, no data). A browser drops an
+   unused one after a few seconds, so this runs when the page opens and again on Start, overlapping with the keys.
+   Soniox only when it will be used: Conversation mode or speaker labels. */
+function warmUp() {
+  const hosts = ["https://api.openai.com"];
+  if (state.dir === "talk" || state.labels === "on") hosts.push("https://stt-rt.soniox.com", ...(state.skey ? ["https://api.soniox.com"] : []));
+  for (const href of hosts) {
+    const l = document.createElement("link"); l.rel = "preconnect"; l.href = href; l.crossOrigin = "anonymous";
+    document.head.append(l); setTimeout(() => l.remove(), 15000);
+  }
+}
+warmUp();
 /* The orb's colour fills the screen from where it sits, and the next screen appears underneath. */
 async function warpTo(id) {
   const w = $("#warp"), r = $("#go").getBoundingClientRect();
