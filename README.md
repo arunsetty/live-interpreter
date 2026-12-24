@@ -32,7 +32,7 @@ It runs on Android, iPhone and desktop browsers, and can be installed as an app.
   - **Conversation**: described next.
 - **Conversation mode.** No switching: lay the phone between you and both people talk. Soniox works out which language each sentence is in and translates it the other way. The screen splits in two: the bottom half shows everything in your language, and the top half, upside down, shows everything in theirs. On a laptop, tablet or any screen at least 820 px wide, the two halves sit side by side instead, both upright: yours on the left, theirs on the right. What the other person says is large, and what you said is small, so you can each check you were understood. You still hear their words in your earbuds. The transcript is saved like any other.
 - **Who is speaking.** Each line is labelled Speaker 1, Speaker 2, and so on. Tap a label to type the person's name; the name then appears on all their lines in that conversation and in the saved transcript.
-- **Transcripts.** Every conversation is saved on the device, with the original words, the translation, the time and the speaker. Tap a conversation's title to give it a name, such as "Passport office"; History then shows the name, and search finds it. History has search across all conversations, and each conversation can be copied, shared, downloaded as text or deleted.
+- **Transcripts.** Every conversation is saved on the device, with the original words, the translation, the time and the speaker. Tap a conversation's title (or "Add a name") to name it, such as "Passport office". The name sheet suggests a name from what was said, and one tap uses it. History groups conversations by day (Today, Yesterday, Last 7 days, Earlier) and shows each name; search looks through names and words across all conversations. Each conversation can be copied, shared, downloaded as text or deleted. In History, long-press a row (or right-click it) to rename or delete it without opening it.
 - **Online copy.** Conversations can also be saved on the server, so a lost or wiped phone can get them back with a restore code from Settings. With the main passcode this is always on; with your own keys it is off until you turn it on. The first time the app opens after the lock, a short sheet explains this and asks for your name, which is optional and can be skipped for good. Deleting a conversation on the phone deletes the online copy too, and Settings has a button that deletes the whole online copy. It needs a D1 database on the server (see Deploy your own copy); without one, everything stays on the device.
 - **One menu for everything else.** The button at the top right opens Settings (microphone, where the speaker is, mic boost, speaker names), your own API keys, History, the source code and Log out. Home keeps only Start, the mode and the two languages.
 - **Back works like an app.** The phone's Back button steps back through the screens (a saved conversation, History, Home) and closes Settings. During a conversation it asks first, so a stray swipe doesn't end it.
@@ -73,7 +73,7 @@ mic ──► Soniox stt-rt-v6 (WebSocket, 16 kHz PCM) ──► words on screen
 
 ## Privacy
 
-Your audio goes to Soniox (when a Soniox key is available) and to OpenAI (when the translated voice is on, or there is no Soniox key). It goes nowhere else, and it is never stored.
+Your audio goes to Soniox (when a Soniox key is available) and to OpenAI (when the translated voice is on, or there is no Soniox key). It goes nowhere else, and it is never stored. When you open the sheet to name an unnamed conversation, its translated lines (up to 3,000 characters) go to OpenAI to suggest a name, with storage turned off (`store: false`). With your own OpenAI key the page sends them itself; with the shared passcode the server does.
 
 Transcripts stay on your device unless the online copy is on. With the main passcode (this server's keys) it is always on, and the owner of the server can read the saved conversations on the admin page. With your own keys it is off unless you turn it on. API keys, passcodes, audio and IP addresses are never sent to the online copy. To remove what is saved, delete conversations on the phone or use **Delete my online copy** in Settings.
 
@@ -94,7 +94,7 @@ Each translation was written once and has not been reviewed by a native speaker.
 | Translated voice (OpenAI) | $0.034 per minute, about $2.04 an hour | OpenAI pricing for `gpt-realtime-translate` |
 | Words on screen with translation (Soniox) | about $0.18 an hour (Soniox's own estimate; it bills by tokens, so it depends on how much is said) | Soniox pricing page |
 
-With the voice on, a session costs about $2.22 an hour; with the voice off, about $0.18.
+With the voice on, a session costs about $2.22 an hour; with the voice off, about $0.18. A suggested name costs well under $0.0001 (OpenAI's `gpt-6-luna`, $0.10 per 1M input tokens).
 
 You pay only while a session is running. Tap **Stop** when you're done.
 
@@ -121,7 +121,7 @@ Open http://localhost:8787 and paste your key. Browsers allow the microphone on 
 
 These are dev tools only; the app itself has no dependencies. Run `npm install` once.
 
-- `npm run test:ui` opens the app in Chrome and runs 136 checks: the lock and both passcodes, the menu, Settings, saving keys, log out, Start, History (including a long list), the Back button, the interface language, and the online copy (the welcome sheet, uploads, deletes, restore by code, own keys off by default, and the admin page), and that Start opens the live screen at once and uses a key fetched ahead. The online copy runs against an in-memory SQLite stand-in for D1 (`tests/d1.mjs`). `npm run test:ui:safari` runs the same checks in WebKit, Safari's engine (first time: `npx playwright-core install webkit`). The checks use the real Worker code with test passcodes and mock the key checks, so they need no API keys and no microphone.
+- `npm run test:ui` opens the app in Chrome and runs 151 checks: the lock and both passcodes, the menu, Settings, saving keys, log out, Start, History (including a long list), the Back button, the interface language, and the online copy (the welcome sheet, uploads, deletes, restore by code, own keys off by default, and the admin page), and that Start opens the live screen at once and uses a key fetched ahead. The online copy runs against an in-memory SQLite stand-in for D1 (`tests/d1.mjs`). `npm run test:ui:safari` runs the same checks in WebKit, Safari's engine (first time: `npx playwright-core install webkit`). The checks use the real Worker code with test passcodes and mock the key checks, so they need no API keys and no microphone.
 - `npm run demo` records `docs/demo.mp4` (1920×1080) and `docs/demo.gif` from a scripted walkthrough, and needs `ffmpeg`. Before committing, look at `scripts/demo/.out/contact.png` and one full-size frame.
 
 Both use Google Chrome on a Mac; set `CHROME` to the path of another Chrome or Chromium.

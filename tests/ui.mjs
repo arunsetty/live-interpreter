@@ -18,6 +18,17 @@ for (const [path, pc, want] of [["/api/session", "own-test", 401], ["/api/soniox
   const r = await worker.fetch(new Request("http://x" + path, { method: "POST", headers: { "x-passcode": pc }, body: "{}" }), env);
   ok(`worker ${path} with ${pc} -> ${want}`, r.status === want, String(r.status));
 }
+{ // suggested names: the shared passcode only, the server's key, a short clean title back
+  const ask = (pc, body) => worker.fetch(new Request("http://x/api/name-suggest", { method: "POST", headers: { "x-passcode": pc }, body: JSON.stringify(body) }), env);
+  ok("worker /api/name-suggest with the own-keys passcode -> 401", (await ask("own-test", { text: "hi" })).status === 401);
+  let sent = null; const keep = globalThis.fetch;
+  globalThis.fetch = async (u, o) => { sent = { u: String(u), auth: o.headers.authorization, body: JSON.parse(o.body) }; return new Response(JSON.stringify({ choices: [{ message: { content: '"Lost passport."\nextra' } }] }), { status: 200 }); };
+  const r = await ask("main-test", { text: "I lost my passport.", lang: "ja" });
+  globalThis.fetch = keep;
+  const got = await r.json();
+  ok("worker suggests a name: cheap model, no reasoning, not stored, in the app language, cleaned", r.status === 200 && got.name === "Lost passport" && sent.body.model === "gpt-6-luna" && sent.body.reasoning_effort === "none" && sent.body.store === false && sent.auth === "Bearer x" && /Japanese/.test(sent.body.messages[0].content) && sent.body.messages[1].content === "I lost my passport.", JSON.stringify([got, sent?.body?.model]));
+  ok("worker: nothing to name -> 400", (await ask("main-test", { text: " " })).status === 400);
+}
 const which = process.argv[2] || "chrome";
 const bt = which === "safari" ? webkit : chromium;
 const site = await serve();
@@ -225,7 +236,7 @@ ok("voice back on", (await ls("voice")) === "on" && !(await p.evaluate(() => $("
   ok("saved conversation's title says Today", (await p.evaluate(() => $("#t-title").textContent)) === today, today);
   ok("saved conversation's transcript groups each pair too", await p.evaluate(() => !!document.querySelector("#transcript .line.paired")));
   await p.evaluate(() => renderHistory()); await W(600);
-  ok("History says Today, not the full date", (await p.evaluate(() => document.querySelector("#history-list .when")?.textContent || "")).startsWith(today));
+  ok("History: a Today heading, and the row shows only the time", (await txt("#history-list .hgroup")) === today && !(await p.evaluate(() => document.querySelector("#history-list .when").textContent)).includes(today));
   p.off("request", count);
   // Soniox fails: OpenAI writes the words instead
   await p.unrouteAll({ behavior: "ignoreErrors" }).catch(() => {});
@@ -257,7 +268,20 @@ ok("history lists the kept conversation", (await vis()) === "history" && (await 
 await tap(".item"); await W(500); ok("transcript opens", (await vis()) === "transcript-screen");
 // naming a conversation: tap its title
 const dayTitle = await txt("#t-title");
+ok("unnamed conversation shows 'Add a name'", !(await hidden("#t-addname")) && (await txt("#t-addname")) === EN.addName);
+let suggestAsk = null;
+await p.route("**/api/name-suggest", (r) => { suggestAsk = JSON.parse(r.request().postData()); r.fulfill({ status: 200, contentType: "application/json", body: '{"name":"Lost passport"}' }); });
+await tap("#t-addname"); await W(600);
+ok("name sheet offers a suggested name from the translated lines, in the app language", !(await hidden("#name-suggest")) && (await txt("#name-suggest span")) === "Lost passport" && suggestAsk?.lang === "en" && suggestAsk.text.length > 0, JSON.stringify(suggestAsk));
+await p.fill("#name-input", "x"); await W(100);
+ok("typing hides the suggestion", await hidden("#name-suggest"));
+await p.fill("#name-input", "");
+await tap("#name-cancel"); await W(200);
+await tap("#t-addname"); await W(600); await tap("#name-suggest"); await W(500);
+ok("one tap on the suggestion names it", (await txt("#t-title")) === "Lost passport" && (await hidden("#t-addname")));
+await p.unroute("**/api/name-suggest");
 await tap("#t-rename"); await W(200);
+ok("a named conversation gets no suggestion", await hidden("#name-suggest"));
 ok("tapping the title asks for the conversation's name", !(await hidden("#name-sheet")) && (await txt("#name-title")) === EN.convNameTitle && (await txt("#name-help")) === EN.convNameHelp, await txt("#name-title"));
 await p.fill("#name-input", "Passport office"); await p.click("#name-form .primary"); await W(500);
 ok("conversation's second line is not cut off", await p.$eval("#t-sub", (e) => e.scrollWidth <= e.clientWidth + 1));
@@ -275,7 +299,30 @@ ok("search finds a conversation by its name", (await p.$$("#history-list .item")
 await p.fill("#search", ""); await W(300);
 await tap("#history-list .item.named"); await W(500);
 await tap("#t-rename"); await W(200); await p.fill("#name-input", ""); await p.click("#name-form .primary"); await W(400);
-ok("clearing the name brings the day back", (await txt("#t-title")) === dayTitle && !(await p.evaluate(async () => "title" in (await Store.get(openId)))));
+ok("clearing the name brings the day back (and 'Add a name' again)", !(await hidden("#t-addname")) && (await txt("#t-title")) === dayTitle && !(await p.evaluate(async () => "title" in (await Store.get(openId)))));
+// History groups and long-press
+await p.evaluate(async () => { const d = 864e5, now = Date.now(); for (const [id, ago] of [["g1", d], ["g3", 3 * d], ["g30", 30 * d]]) { const s = now - ago; await Store.put({ id, start: s, end: s + 6e4, segs: [{ t: s, kind: "out", lang: "en", text: "group " + id }] }); } });
+await tap("#transcript-back"); await W(600);
+const heads = await p.$$eval("#history-list .hgroup", (xs) => xs.map((x) => x.textContent));
+const rel = (n) => p.evaluate((n) => { const w = new Intl.RelativeTimeFormat(state.me, { numeric: "auto" }).format(n, "day"); return w.charAt(0).toLocaleUpperCase(state.me) + w.slice(1); }, n);
+const today = await rel(0);
+ok("History groups: Today, Yesterday, Last 7 days, Earlier", JSON.stringify(heads) === JSON.stringify([today, await rel(-1), EN.last7, EN.earlier]), JSON.stringify(heads));
+const press = async (i, ms) => { await p.$$eval("#history-list .item", (xs, [i, ms]) => { const b = xs[i], r = b.getBoundingClientRect(); b.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, clientX: r.x + 20, clientY: r.y + 20 })); return new Promise((z) => setTimeout(() => { b.dispatchEvent(new PointerEvent("pointerup", { bubbles: true })); b.click(); z(); }, ms)); }, [i, ms]); await W(300); };
+const nRows = (await p.$$("#history-list .item")).length;
+await press(nRows - 1, 750);
+ok("long-press a row: Rename / Delete sheet, and the conversation does not open", !(await hidden("#row-sheet")) && (await vis()) === "history" && (await txt("#row-rename")) === EN.rename);
+await tap("#row-rename"); await W(400);
+await p.fill("#name-input", "Old trip"); await p.click("#name-form .primary"); await W(600);
+ok("rename from History", (await p.$$eval("#history-list .item-name", (xs) => xs.map((x) => x.textContent))).includes("Old trip"));
+await p.$$eval("#history-list .item", (xs) => xs.at(-1).dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }))); await W(300);
+ok("right-click opens the same sheet", !(await hidden("#row-sheet")) && (await txt("#row-title")) === "Old trip");
+await tap("#row-delete"); await W(100);
+ok("delete from History asks to tap again", (await txt("#row-delete")) === EN.tapAgain && !(await hidden("#row-sheet")));
+await tap("#row-delete"); await W(600);
+ok("second tap deletes it", (await p.$$("#history-list .item")).length === nRows - 1 && !(await p.evaluate(async () => !!(await Store.get("g30")))));
+await press(0, 120); await W(400);
+ok("a short tap still opens the conversation", (await vis()) === "transcript-screen");
+await p.evaluate(async () => { for (const id of ["g1", "g3"]) await Store.remove(id); });
 await tap("#t-delete"); await W(150); ok("delete asks to tap again", (await txt("#t-delete span")) === EN.tapAgain);
 await W(3100); ok("delete disarms", (await txt("#t-delete span")) === EN.delete);
 await tap("#transcript-back"); await W(300); await p.fill("#search", "zzzz"); await W(300);

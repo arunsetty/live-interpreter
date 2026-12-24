@@ -224,7 +224,19 @@
   /* ----- transcript ----- */
   .ttl { flex:1; min-width:0; }
   .ttl .sub { font-size:12.5px; color:var(--mute); margin-top:1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  #t-sub { white-space:normal; } /* a named conversation's line also carries the day: wrap, don't cut */
+  .add-name { all:unset; cursor:pointer; display:inline-flex; align-items:center; gap:6px; margin-top:6px; font-size:13px; font-weight:600; color:#9db8ff; border-radius:999px; padding:4px 10px 4px 8px; background:rgba(79,140,255,.12); }
+  .add-name[hidden] { display:none; }
+  .add-name .i { width:14px; height:14px; stroke-width:2.2; }
+  .add-name:focus-visible { outline:2px solid rgba(79,140,255,.7); outline-offset:2px; }
+  .suggest { align-self:flex-start; display:inline-flex; align-items:center; gap:7px; border:1px solid rgba(157,184,255,.35); background:rgba(79,140,255,.12); color:#cfdcff; border-radius:999px; padding:7px 13px 7px 10px; font-size:14px; font-weight:600; cursor:pointer; animation: rise .35s cubic-bezier(.2,.8,.2,1); }
+  .suggest[hidden] { display:none; }
+  .suggest .i { width:15px; height:15px; color:#b9a8ff; stroke-width:2; }
+  .row-cancel { border:0; background:none; color:var(--mute); padding:8px; font-weight:600; cursor:pointer; }
+  .hgroup { font-size:12px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--mute); padding:8px 4px 0; }
+  .hgroup:first-child { padding-top:0; }
+  .item { -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; } /* long-press opens the row's sheet, not text selection */
+  #t-sub { white-space:normal; }
+  #transcript-screen .top { align-items:flex-start; } /* the back button stays at the top when the header has 2-3 lines */ /* a named conversation's line also carries the day: wrap, don't cut */
   #transcript { gap:6px; }
   #transcript .line { animation:none; padding:2px 0 2px 14px; border-left:2px solid rgba(255,255,255,.08); }
   #transcript .line.s-out { border-left-color: rgba(79,140,255,.6); margin-bottom:10px; }
@@ -529,6 +541,7 @@
   <symbol id="i-radar" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></symbol>
   <symbol id="i-code" viewBox="0 0 24 24"><path d="M8 7.5 3.5 12 8 16.5M16 7.5l4.5 4.5-4.5 4.5M13.5 4.5l-3 15"/></symbol>
   <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M14.5 5.5l4 4M4 20l1-4.5L15.8 4.7a1.8 1.8 0 0 1 2.5 0l1 1a1.8 1.8 0 0 1 0 2.5L8.5 19z"/></symbol>
+  <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9L12 17.5l-1.9-5.1L5 10.5l5.1-1.9zM18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></symbol>
   <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.5 21.5 20h-19z"/><path d="M12 10v4.5M12 17.2v.2"/></symbol>
 </svg>
 
@@ -673,7 +686,7 @@
 <section class="screen" id="transcript-screen" hidden>
   <header class="top">
     <button class="icon-btn" id="transcript-back" aria-label="Back" data-i18n-aria="back"><svg class="i"><use href="#i-back"/></svg></button>
-    <div class="ttl"><button class="title-btn" id="t-rename" type="button" aria-label="Name this conversation" data-i18n-aria="convNameTitle"><h1 class="title" id="t-title">Conversation</h1><svg class="i"><use href="#i-pencil"/></svg></button><div class="sub" id="t-sub"></div></div>
+    <div class="ttl"><button class="title-btn" id="t-rename" type="button" aria-label="Name this conversation" data-i18n-aria="convNameTitle"><h1 class="title" id="t-title">Conversation</h1><svg class="i"><use href="#i-pencil"/></svg></button><div class="sub" id="t-sub"></div><button class="add-name" id="t-addname" type="button" hidden><svg class="i"><use href="#i-pencil"/></svg><span data-i18n="addName">Add a name</span></button></div>
   </header>
   <div class="list" id="transcript"></div>
   <nav class="toolbar">
@@ -689,8 +702,18 @@
     <h3 id="name-title">Name this speaker</h3>
     <p id="name-help" data-i18n="nameHelp">Shown on every line from this speaker in this conversation.</p>
     <input type="text" id="name-input" maxlength="40" placeholder="Type a name" data-i18n-ph="namePlaceholder" autocomplete="off">
+    <button type="button" class="suggest" id="name-suggest" hidden aria-label="Use this name" data-i18n-aria="useSuggestion"><svg class="i"><use href="#i-sparkle"/></svg><span></span></button>
     <div class="sheet-actions"><button type="button" id="name-cancel" data-i18n="cancel">Cancel</button><button class="primary" type="submit" data-i18n="save">Save</button></div>
   </form>
+</div>
+
+<div class="sheet" id="row-sheet" hidden>
+  <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="row-title">
+    <h3 id="row-title"></h3>
+    <p id="row-sub"></p>
+    <div class="sheet-actions"><button type="button" id="row-rename"><span data-i18n="rename">Rename</span></button><button type="button" id="row-delete" class="danger-btn"><span data-i18n="delete">Delete</span></button></div>
+    <button type="button" class="row-cancel" id="row-cancel" data-i18n="cancel">Cancel</button>
+  </div>
 </div>
 
 <div class="sheet" id="stop-sheet" hidden>
@@ -1609,9 +1632,38 @@ function askName(sp, convo, onDone) {
   $("#name-input").placeholder = sp ? t("namePlaceholder") : t("convNamePlaceholder");
   $("#name-input").maxLength = sp ? 40 : 80;
   $("#name-input").value = (sp ? convo?.names?.[sp] : convo?.title) || "";
+  $("#name-suggest").hidden = true;
+  if (!sp && !convo?.title) offerName(convo);
   $("#name-sheet").hidden = false;
   setTimeout(() => $("#name-input").focus(), 50);
 }
+// A suggested name for an unnamed conversation, from its translated lines, in the app language: one tap uses it.
+// Own key: the page asks OpenAI itself. Shared passcode: the server asks with its key. Neither: no suggestion.
+const NAME_MODEL = "gpt-6-luna";
+async function offerName(c) {
+  const text = (c.segs || []).filter((g) => g.kind === "out").map((g) => g.text.trim()).join("\n").slice(0, 3000);
+  if (!text || (!state.okey && !state.passcode)) return;
+  let name = "";
+  try {
+    const signal = AbortSignal.timeout(8000);
+    if (state.okey) {
+      const language = new Intl.DisplayNames(["en"], { type: "language" }).of(state.me) || "English";
+      const r = await fetch("https://api.openai.com/v1/chat/completions", { method: "POST", signal, headers: { authorization: `Bearer ${state.okey}`, "content-type": "application/json" },
+        body: JSON.stringify({ model: NAME_MODEL, reasoning_effort: "none", max_completion_tokens: 30, store: false, messages: [
+          { role: "system", content: `Write a short title (2 to 5 words) for this conversation, in ${language}. Reply with the title only, no quotes, no full stop.` },
+          { role: "user", content: text }] }) });
+      if (r.ok) name = (await r.json()).choices?.[0]?.message?.content || "";
+    } else {
+      const r = await fetch("/api/name-suggest", { method: "POST", signal, headers: { "x-passcode": state.passcode, "content-type": "application/json" }, body: JSON.stringify({ text, lang: state.me }) });
+      if (r.ok) name = (await r.json()).name || "";
+    }
+  } catch { return; }
+  name = name.split("\n")[0].replace(/^["'「『“”\s]+|["'」』“”.。\s]+$/g, "").slice(0, 80);
+  if (!name || naming?.convo !== c || naming.sp || $("#name-input").value.trim()) return; // sheet closed, or they typed
+  const b = $("#name-suggest"); b.querySelector("span").textContent = name; b.hidden = false;
+}
+$("#name-suggest").onclick = () => { $("#name-input").value = $("#name-suggest span").textContent; $("#name-suggest").hidden = true; $("#name-form").requestSubmit(); };
+$("#name-input").addEventListener("input", () => { if ($("#name-input").value.trim()) $("#name-suggest").hidden = true; });
 function closeName() { $("#name-sheet").hidden = true; naming = null; }
 $("#name-cancel").onclick = closeName;
 $("#name-sheet").addEventListener("click", (e) => { if (e.target.id === "name-sheet") closeName(); });
@@ -1631,8 +1683,10 @@ $("#captions").addEventListener("click", (e) => {
 // A conversation's header: its name if it has one (the day moves to the line below), else the day.
 function setHeader(c) {
   $("#t-title").textContent = c.title || fmtWhen(c.start);
+  $("#t-addname").hidden = !!c.title;
   $("#t-sub").textContent = `${c.title ? fmtWhen(c.start) + " · " : ""}${fmtShort(c.start)}–${fmtShort(c.end)} · ${duration(c.start, c.end)} · ${((n) => t(n === 1 ? "translatedLineOne" : "translatedLines", { n }))(c.segs.filter((g) => g.kind === "out").length)}`;
 }
+$("#t-addname").onclick = () => $("#t-rename").click();
 $("#t-rename").onclick = () => {
   if (!openConvo) return;
   askName(null, openConvo, () => {
@@ -1973,16 +2027,30 @@ async function renderHistory() {
     e.innerHTML = `<svg class="i"><use href="#i-${q ? "search" : "history"}"/></svg><span></span>`;
     e.querySelector("span").textContent = q ? t("noMatch") : t("noConversations"); list.append(e); return;
   }
+  // Groups: Today, Yesterday, Last 7 days, Earlier. Rows under Today and Yesterday show only the time.
+  const day0 = new Date(); day0.setHours(0, 0, 0, 0);
+  const group = (ts) => { const d = Math.floor((day0 - ts) / 86400000) + 1; return ts >= day0 ? 0 : d <= 1 ? 1 : d <= 7 ? 2 : 3; };
+  const groupName = (g) => g < 2 ? fmtWhen(day0 - g * 86400000 + 43200000) : t(g === 2 ? "last7" : "earlier");
+  let lastGroup = -1;
   for (const [i, x] of idx.entries()) {
+    const g = group(x.start);
+    if (g !== lastGroup) { const h = document.createElement("div"); h.className = "hgroup"; h.textContent = groupName(g); list.append(h); lastGroup = g; }
     const b = document.createElement("button"); b.className = "item"; b.style.animationDelay = Math.min(i, 10) * 30 + "ms";
     b.innerHTML = '<div class="item-top"><span class="when"></span><svg class="i"><use href="#i-next"/></svg></div><div class="chips"></div><div class="prev"></div>';
-    b.querySelector(".when").textContent = `${fmtWhen(x.start)} · ${fmtShort(x.start)}`;
+    b.querySelector(".when").textContent = g < 2 ? fmtShort(x.start) : `${fmtWhen(x.start)} · ${fmtShort(x.start)}`;
     if (x.title) { const n = document.createElement("div"); n.className = "item-name"; highlight(n, x.title, q); b.prepend(n); b.classList.add("named"); }
     const chips = [duration(x.start, x.end), t(x.n === 1 ? "lineOne" : "lines", { n: x.n }), x.langs.map(short).join(" · ")];
     if (x.speakers?.length > 1) chips.push(t("speakers", { n: x.speakers.length }));
     for (const c of chips.filter(Boolean)) { const sp = document.createElement("span"); sp.textContent = c; b.querySelector(".chips").append(sp); }
     highlight(b.querySelector(".prev"), hits[x.id] || x.preview, q);
-    b.onclick = () => openTranscript(x.id, q);
+    b.onclick = () => { if (b._held) { b._held = false; return; } openTranscript(x.id, q); };
+    // Long-press (or right-click) opens Rename / Delete for this row.
+    let timer = null, x0 = 0, y0 = 0;
+    const cancel = () => { clearTimeout(timer); timer = null; };
+    b.addEventListener("pointerdown", (e) => { x0 = e.clientX; y0 = e.clientY; cancel(); timer = setTimeout(() => { timer = null; b._held = true; buzz(10); openRow(x); }, 550); });
+    b.addEventListener("pointermove", (e) => { if (timer && Math.hypot(e.clientX - x0, e.clientY - y0) > 8) cancel(); });
+    ["pointerup", "pointercancel", "pointerleave"].forEach((ev) => b.addEventListener(ev, cancel));
+    b.addEventListener("contextmenu", (e) => { e.preventDefault(); cancel(); openRow(x); });
     list.append(b);
   }
 }
@@ -2022,6 +2090,28 @@ $("#t-download").onclick = () => {
   const d = new Date(c.start), pad = (n) => String(n).padStart(2, "0");
   a.download = `interpreter-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.txt`;
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+};
+let rowConv = null;
+function openRow(x) {
+  rowConv = x;
+  $("#row-title").textContent = x.title || `${fmtWhen(x.start)} · ${fmtShort(x.start)}`;
+  $("#row-sub").textContent = x.title ? `${fmtWhen(x.start)} · ${fmtShort(x.start)}` : x.preview || "";
+  const d = $("#row-delete"); d.classList.remove("armed"); d.querySelector("span").textContent = t("delete");
+  $("#row-sheet").hidden = false;
+}
+const closeRow = () => { $("#row-sheet").hidden = true; rowConv = null; };
+$("#row-cancel").onclick = closeRow;
+$("#row-sheet").addEventListener("click", (e) => { if (e.target.id === "row-sheet") closeRow(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && rowConv) closeRow(); });
+$("#row-rename").onclick = async () => {
+  const c = await Store.get(rowConv.id); closeRow(); if (!c) return;
+  askName(null, c, () => Store.put(c).then(() => { Sync.enqueue("put", c.id); toast(t("saved")); renderHistory(); }));
+};
+$("#row-delete").onclick = () => {
+  const b = $("#row-delete");
+  if (!b.classList.contains("armed")) { b.classList.add("armed"); b.querySelector("span").textContent = t("tapAgain"); return; }
+  const gone = rowConv.id; closeRow();
+  Store.remove(gone).then(() => { Sync.enqueue("del", gone); toast(t("deleted")); renderHistory(); });
 };
 $("#t-delete").onclick = () => {
   const b = $("#t-delete");
