@@ -174,11 +174,13 @@ ok("voice back on", (await ls("voice")) === "on" && !(await p.evaluate(() => $("
 {
   const tok = (text, st, fin) => ({ text, translation_status: st, is_final: fin, start_ms: 0, speaker: "1" });
   await p.route("**/api/soniox-key", (r) => r.fulfill({ status: 200, contentType: "application/json", body: '{"key":"temp"}' }));
-  let cfg = null;
+  let cfg = null; const cfgs = [];
   await p.routeWebSocket(/soniox/, (ws) => {
+    let mine = null;
     ws.onMessage((m) => {
-      if (typeof m !== "string" || cfg) return;
-      cfg = JSON.parse(m);
+      if (typeof m !== "string" || mine) return;
+      mine = JSON.parse(m); cfgs.push(mine); if (cfg) return;
+      cfg = mine;
       ws.send(JSON.stringify({ tokens: [tok("Buenos", "original", true), tok(" días.", "original", true), tok("Good", "translation", true), tok(" morn", "translation", false)] }));
       setTimeout(() => ws.send(JSON.stringify({ tokens: [tok(" morning.", "translation", true)] })), 600);
     });
@@ -186,8 +188,8 @@ ok("voice back on", (await ls("voice")) === "on" && !(await p.evaluate(() => $("
   let oa2 = 0; const count = (q) => { if (/\/api\/session$|api\.openai\.com\/v1\/realtime/.test(q.url())) oa2++; }; p.on("request", count);
   await p.evaluate(async () => { await setVoice(false); await changeDirection("listen"); state.labels = "off"; pre.oa = null; pre.sx = null; }); await W(600);
   await tap("#go"); await W(300);
-  const chip = await p.evaluate(() => { const e = $("#live-langs"), r = e.getBoundingClientRect(), v = $("#voice-btn").getBoundingClientRect(); return { w: r.width, cut: e.scrollHeight > e.clientHeight + 1, below: r.top >= v.bottom - 1 }; });
-  ok("phone: the language line has room (own line under the buttons, not cut)", chip.w > 250 && !chip.cut && chip.below, JSON.stringify(chip));
+  const bar = await p.evaluate(() => { const r = (s) => $(s).getBoundingClientRect(); return { gone: !$("#live-langs"), oneRow: Math.abs(r("#live .pill").top - r("#stop").top) < 12, fits: $("#live .bar").scrollWidth <= $("#live .bar").clientWidth + 1 }; });
+  ok("phone: live bar is one row, no language line, nothing cut", bar.gone && bar.oneRow && bar.fits, JSON.stringify(bar));
   const early = await p.evaluate(() => [...document.querySelectorAll("#captions .line .txt")].map((e) => e.textContent));
   await W(1500);
   if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT });
@@ -198,6 +200,16 @@ ok("voice back on", (await ls("voice")) === "on" && !(await p.evaluate(() => $("
   ok("I listen, voice off: no OpenAI request", oa2 === 0, String(oa2));
   await p.evaluate(() => onEvent({ data: JSON.stringify({ type: "session.output_transcript.delta", delta: " OPENAI-WORDS" }) }));
   ok("I listen: OpenAI's words ignored while Soniox writes them", !(await p.evaluate(() => $("#captions").textContent.includes("OPENAI-WORDS"))));
+  // switching to I speak mid-conversation, voice off: a short note says which way it goes, and Soniox reconnects
+  // translating the other way
+  await tap("#live-swap"); await W(250);
+  const note = await p.evaluate(() => $("#toast").classList.contains("show") ? $("#toast").textContent : "");
+  const want = await p.evaluate(() => t("liveSpeak", { lang: langName(state.them, state.me, false) }));
+  await W(1200);
+  ok("switch mid-conversation: note says which way it now goes", note === want, JSON.stringify([note, want]));
+  ok("switch mid-conversation, voice off: Soniox reconnects translating the other way",
+    cfgs.length >= 2 && cfgs.at(-1).translation?.target_language === (await p.evaluate(() => state.them)) && (await p.evaluate(() => !!state.convo && state.dir === "speak")), JSON.stringify(cfgs.map((c) => c.translation)));
+  await p.evaluate(async () => { await changeDirection("listen"); }); await W(800);
   await p.evaluate(() => stop()); await W(1200);
   const saved = await p.evaluate(async () => { const all = await Store.all(); const c = all.sort((a, b) => b.start - a.start)[0]; return c.segs.map((g) => g.text); });
   ok("saved conversation: Soniox's lines, no empty lines", saved.length >= 2 && saved.every((x) => x.trim()), JSON.stringify(saved));
