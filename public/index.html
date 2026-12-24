@@ -859,6 +859,11 @@ const state = {
   open: { src: null, out: null }, last: { src: 0, out: 0 }, counts: {},
 };
 state.them = saved("them", state.me === "ja" ? "en" : "ja");
+/* Keys fetched ahead of time while Home is open, so Start skips that round trip. Each is used once and only while
+   fresh: Soniox keys die 60 s after they are made, and OpenAI's last longer. Refetched while Home is open and someone
+   is using the phone, at most every ~40 s, and not after 5 idle minutes. */
+const KEY_TTL = 40000;
+const pre = { oa: null, sx: null, active: performance.now() };
 const target = () => (state.dir === "speak" ? state.them : state.me);
 
 /* ---------------- the Tomoni mark ----------------
@@ -1324,17 +1329,18 @@ async function mintSoniox(key) {
   const j = await r.json().catch(() => ({}));
   return { status: r.status, key: j.api_key, error: r.ok && j.api_key ? "" : `Soniox ${r.status}: ${j.message || j.error_message || "no key"}` };
 }
-async function sonioxKey() {
+async function sonioxKey(quiet = false) {
+  const diag2 = quiet ? () => {} : diag;
   if (state.skey) {
     const m = await mintSoniox(state.skey);
-    diag(m.key ? "speaker labels key OK" : "speaker labels key failed " + m.status);
+    diag2(m.key ? "speaker labels key OK" : "speaker labels key failed " + m.status);
     if (!m.key) throw new Error(m.error);
     return m.key;
   }
   if (!state.passcode) throw new Error(t("needSoniox"));
   const r = await fetch("/api/soniox-key", { method: "POST", headers: { "x-passcode": state.passcode } });
   const j = await r.json().catch(() => ({}));
-  diag(r.ok ? "speaker labels key OK" : "speaker labels key failed " + r.status);
+  diag2(r.ok ? "speaker labels key OK" : "speaker labels key failed " + r.status);
   if (!r.ok) throw new Error(j.error || `Speaker labels failed (${r.status})`);
   return j.key;
 }
@@ -1577,6 +1583,34 @@ $("#stop-sheet").addEventListener("click", (e) => { if (e.target.id === "stop-sh
 $("#stop-go").onclick = () => { $("#stop-sheet").hidden = true; stop(); };
 
 /* ---------------- session ---------------- */
+function prefetchKeys() {
+  if (state.pc || state.convo || document.visibilityState !== "visible" || $("#home").hidden || !$("#lock").hidden) return;
+  if (!state.passcode && !state.okey) return;
+  if (state.gate === "own" && (!state.okey || !state.skey)) return;
+  if (performance.now() - pre.active > 300000) return;
+  const fresh = (x) => x && performance.now() - x.at < KEY_TTL;
+  const lang = target();
+  if (!fresh(pre.oa) || pre.oa.lang !== lang || pre.oa.noise !== state.noise || pre.oa.who !== state.okey + state.passcode) {
+    const p = mintOpenAI(lang); p.catch(() => {});
+    pre.oa = { p, at: performance.now(), lang, noise: state.noise, who: state.okey + state.passcode };
+  }
+  const wantLabels = state.dir === "talk" || (state.labels === "on" && (state.passcode || state.skey));
+  if (wantLabels && (state.skey || state.passcode) && !fresh(pre.sx)) {
+    const p = sonioxKey(true); p.catch(() => {});
+    pre.sx = { p, at: performance.now() };
+  }
+}
+// Hands over a fresh prefetched key once, or null.
+function takeKey(kind, lang) {
+  const x = pre[kind]; pre[kind] = null;
+  if (!x || performance.now() - x.at >= KEY_TTL - 3000) return null;
+  if (kind === "oa" && (x.lang !== lang || x.noise !== state.noise || x.who !== state.okey + state.passcode)) return null;
+  return x.p;
+}
+setInterval(prefetchKeys, 15000);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { pre.active = performance.now(); prefetchKeys(); } });
+document.addEventListener("pointerdown", () => { pre.active = performance.now(); prefetchKeys(); }, { capture: true, passive: true });
+
 async function connect() {
   // Conversation mode on a laptop may play the translation out loud: cancel it so it is not heard as a third speaker.
   const audio = { echoCancellation: state.dir === "talk", noiseSuppression: false, autoGainControl: true };
@@ -1584,12 +1618,19 @@ async function connect() {
   const talk = state.dir === "talk";
   const wantLabels = talk || (state.labels === "on" && (state.passcode || state.skey));
   // These three don't depend on each other, so they are asked for at the same time.
-  diag("asking for microphone and keys");
+  const convo = state.convo, t0 = state.t0, ms = () => Math.round(performance.now() - t0);
+  const alive = () => { if (state.convo !== convo) throw new Error("stopped"); }; // Stop was pressed while connecting
+  const preKey = takeKey("oa", target()), preSx = wantLabels ? takeKey("sx") : null;
+  state.steps = { preKey: !!preKey, preLabels: !!preSx };
+  diag(`asking for microphone and keys${preKey ? " (key fetched ahead)" : ""}`);
   const micP = navigator.mediaDevices.getUserMedia({ audio });
-  const keyP = mintOpenAI(target());
-  const sxKeyP = wantLabels ? sonioxKey() : null;
+  let keyP = preKey || mintOpenAI(target());
+  const sxKeyP = wantLabels ? (preSx || sonioxKey()) : null;
   [micP, keyP, sxKeyP].forEach((x) => x?.catch(() => {})); // each is awaited below; this only silences an early failure
+  keyP.then(() => { state.steps.key = ms(); }, () => {});
   state.stream = await micP;
+  state.steps.mic = ms();
+  if (state.convo !== convo) { state.stream.getTracks().forEach((tr) => tr.stop()); throw new Error("stopped"); }
   diag("mic: " + (state.stream.getAudioTracks()[0]?.label || "unknown"));
   listMics().catch(() => {});
   state.sendStream = buildSendStream(state.stream);
@@ -1598,7 +1639,9 @@ async function connect() {
   const sxP = sxKeyP ? connectSoniox(sxKeyP) : null;
   sxP?.catch(() => {});
 
-  const s = await keyP;
+  let s = await keyP;
+  if (preKey && s.status !== 200) { diag("key fetched ahead failed, fetching again"); s = await mintOpenAI(target()); } // e.g. it expired early
+  alive();
   diag(s.status === 200 ? "session key OK, hear " + short(s.language || target()) : "session failed " + s.status);
   if (s.status === 401 && state.okey) { openSettings("keys", "#okey"); throw new Error(t("wrongKey")); }
   if (s.status === 401) { lockApp("passcodeChanged", true); throw new Error("locked"); }
@@ -1624,18 +1667,29 @@ async function connect() {
     method: "POST", headers: { authorization: `Bearer ${s.value}`, "content-type": "application/sdp" }, body: offer.sdp,
   });
   const answer = await sdp.text();
+  alive();
   if (!sdp.ok) throw new Error(`OpenAI ${sdp.status}: ${answer.slice(0, 300)}`);
   await pc.setRemoteDescription({ type: "answer", sdp: answer });
+  state.steps.call = ms();
   diag("call answered");
-  if (talk) {
-    try { await sxP; } catch (err) { throw new Error(t("talkFailed", { reason: err.message })); }
-  } else if (sxP) {
-    try { await sxP; }
-    catch (err) { diag("speaker labels off: " + err.message); toast(t("labelsUnavailable")); state.ws?.close(); state.ws = null; state.sx = null; }
-  }
   startMeter();
   state.open = { src: null, out: null };
-  setStatus(state.dir === "listen" ? "listening" : "speaking", "live");
+  const liveStatus = () => {
+    setStatus(state.dir === "listen" ? "listening" : "speaking", "live");
+    const w = $("#waiting"); if (w) { w.dataset.i18n = "waiting"; w.textContent = t("waiting"); }
+  };
+  // Speaker labels finish connecting on their own; the translation does not wait for them. Conversation mode needs
+  // them for the words on screen, so its status turns live when they are ready.
+  if (!sxP) { liveStatus(); return; }
+  if (!talk) liveStatus();
+  sxP.then(() => {
+    if (state.convo !== convo) return;
+    state.steps.labels = ms(); diag("speaker labels ready"); if (talk) liveStatus();
+  }, (err) => {
+    if (state.convo !== convo || err.message === "stopped") return;
+    if (talk) { showError(t("talkFailed", { reason: err.message })); return; }
+    diag("speaker labels off: " + err.message); toast(t("labelsUnavailable")); state.ws?.close(); state.ws = null; state.sx = null;
+  });
 }
 
 function disconnect() {
@@ -1662,19 +1716,28 @@ async function start() {
   state.convo = { id: String(Date.now()), start: Date.now(), end: 0, segs: [] };
   state.t0 = performance.now(); warmUp();
   state.counts = {}; diagLines.length = 0; $("#live-error").textContent = ""; renderDiag();
-  $("#captions").innerHTML = '<div class="waiting" id="waiting" data-i18n="waiting"></div>'; $("#waiting").textContent = t("waiting");
+  $("#captions").innerHTML = '<div class="waiting" id="waiting" data-i18n="connecting"></div>'; $("#waiting").textContent = t("connecting"); // "start talking" once the call is up
   resetTalk();
   render();
   Sync.event("start", { mode: state.dir, me: state.me, them: state.them, labels: state.labels });
+  // The live screen opens at once and says "Connecting" until the call is answered.
+  const convo = state.convo;
+  const shown = warpTo("live", () => state.convo === convo).then(() => { if (state.convo === convo) nav.push({ v: "live" }); });
+  try { state.wakeLock = await navigator.wakeLock?.request("screen"); } catch {}
   try {
     await connect();
     diag("ready");
-    Sync.event("connected", { ms: Math.round(performance.now() - state.t0) });
-    try { state.wakeLock = await navigator.wakeLock?.request("screen"); } catch {}
-    await warpTo("live");
-    nav.push({ v: "live" });
+    const st = state.steps || {};
+    Sync.event("connected", { ms: st.call, mic: st.mic, key: st.key, preKey: st.preKey, mode: state.dir });
   } catch (err) {
-    disconnect(); state.convo = null; if (err.message !== "locked") showError(err.message || String(err));
+    if (err.message === "stopped") return; // Stop or Back while connecting: stop() has already gone home
+    disconnect(); state.convo = null;
+    state.wakeLock?.release?.(); state.wakeLock = null;
+    await shown;
+    if (err.message !== "locked") {
+      if (history.state?.v === "live") nav.back(); else nav.replace({ v: "home" });
+      show("home"); showError(err.message || String(err));
+    }
   } finally { go.disabled = false; go.classList.remove("connecting"); go.querySelector("b").textContent = t("start"); }
 }
 /* Opens the secure connections Start will use ahead of time (a handshake only: no audio, no data). A browser drops an
@@ -1690,12 +1753,12 @@ function warmUp() {
 }
 warmUp();
 /* The orb's colour fills the screen from where it sits, and the next screen appears underneath. */
-async function warpTo(id) {
+async function warpTo(id, still = () => true) {
   const w = $("#warp"), r = $("#go").getBoundingClientRect();
-  if (reduceMotion) { show(id); return; }
+  if (reduceMotion) { if (still()) show(id); return; }
   w.style.setProperty("--x", r.left + r.width / 2 + "px"); w.style.setProperty("--y", r.top + r.height / 2 + "px");
   restart(w, "go"); buzz(15);
-  await sleep(340); show(id);
+  await sleep(340); if (still()) show(id); // Stop pressed in the first moment: stay where stop() put us
   await sleep(300); w.classList.remove("go");
 }
 
@@ -2151,7 +2214,7 @@ async function lockApp(msgKey = "", animate = false) {
 function enterApp() {
   $("#errors").textContent = "";
   render(); syncKeyRow(); show("home"); playMark($("#brand-mark"));
-  maybeWelcome();
+  maybeWelcome(); setTimeout(prefetchKeys, 300);
   nav.replace({ v: "home" });
   if (nav.startHash === "#history") $("#open-history").click(); // a reload on History comes back to History
   nav.startHash = "";
@@ -2185,7 +2248,7 @@ async function unlockSequence() {
   lock.style.transition = "none"; lock.hidden = true; lock.classList.remove("iris"); fxStop();
   void lock.offsetWidth; lock.style.transition = "";
   resetLockVisuals();
-  playMark($("#brand-mark")); maybeWelcome();
+  playMark($("#brand-mark")); maybeWelcome(); prefetchKeys();
 }
 
 $("#lock-input").addEventListener("input", () => {

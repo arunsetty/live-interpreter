@@ -152,15 +152,14 @@ async function adminSummary(env) {
 			FROM events WHERE ts > ? GROUP BY day ORDER BY day DESC`, since),
 		q(`SELECT json_extract(data, '$.me') AS me, json_extract(data, '$.them') AS them, json_extract(data, '$.mode') AS mode, COUNT(*) AS n
 			FROM events WHERE kind = 'start' AND ts > ? GROUP BY me, them, mode ORDER BY n DESC LIMIT 50`, since),
-		q(`SELECT json_extract(data, '$.ms') AS ms FROM events WHERE kind = 'connected' AND ts > ? ORDER BY ms`, since),
+		q(`SELECT e.ts, e.data, d.name, d.platform FROM events e LEFT JOIN devices d ON d.fp = e.fp
+			WHERE e.kind = 'connected' AND e.ts > ? ORDER BY e.ts DESC LIMIT 300`, since),
 		q(`SELECT e.ts, e.data, e.country, d.name, d.platform FROM events e LEFT JOIN devices d ON d.fp = e.fp
 			WHERE e.kind = 'error' ORDER BY e.ts DESC LIMIT 50`),
 		q(`SELECT c.fp, c.id, c.start, c.end_ts, c.lines, c.langs, d.name FROM convs c LEFT JOIN devices d ON d.fp = c.fp
 			ORDER BY c.start DESC LIMIT 200`),
 	]);
-	const ms = connect.map((r) => r.ms).filter(Number.isFinite);
-	const pct = (p) => (ms.length ? ms[Math.min(ms.length - 1, Math.floor(p * ms.length))] : null);
-	return json({ devices, days, langs, connect: { n: ms.length, p50: pct(0.5), p90: pct(0.9) }, errors, convs });
+	return json({ devices, days, langs, connect, errors, convs });
 }
 async function adminConv(request, env) {
 	const body = await request.json().catch(() => ({}));

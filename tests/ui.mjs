@@ -6,6 +6,9 @@ import { chromium, webkit } from "playwright-core";
 import { readFile } from "node:fs/promises";
 import worker from "../src/worker.js";
 import { serve, CHROME } from "./serve.mjs";
+// The Worker's own calls to OpenAI and Soniox never leave this machine in the tests.
+const realFetch = globalThis.fetch;
+globalThis.fetch = (u, o) => (/api\.openai\.com|api\.soniox\.com/.test(String(u?.url || u)) ? Promise.resolve(new Response('{"error":"offline in tests"}', { status: 401 })) : realFetch(u, o));
 const env = { APP_PASSCODE: "main-test", APP_PASSCODE_OWN_KEYS: "own-test", OPENAI_API_KEY: "x", SONIOX_API_KEY: "y" };
 const lang = async (code) => JSON.parse(await readFile(new URL(`../i18n/${code}.json`, import.meta.url), "utf8"));
 const EN = await lang("en");
@@ -122,11 +125,32 @@ await p.route("**/api/soniox-key", async (r) => { await new Promise((z) => setTi
 const asked = {}; p.on("request", (q) => { const m = q.url().match(/\/api\/(session|soniox-key)$/); if (m) asked[m[1]] = Date.now(); });
 let sockets = 0; p.on("websocket", () => sockets++);
 if (which === "chrome") { // headless WebKit cannot grant the microphone, so Start stops before the server there
-await tap("#go"); await W(700);
-ok("Start shows the connecting orb", (await p.$eval("#go", (e) => e.className)).includes("connecting"));
+await p.evaluate(() => { pre.oa = null; pre.sx = null; }); // nothing fetched ahead: Start fetches both
+await tap("#go"); await W(500);
+ok("Start opens the live screen at once", (await vis()) === "live", await vis());
+ok("live screen says connecting, not start talking", (await txt("#live-status")) === EN.connecting && (await txt("#waiting")) === EN.connecting, await txt("#waiting"));
 ok("Start asks for both keys at once", asked.session && asked["soniox-key"] && Math.abs(asked.session - asked["soniox-key"]) < 300, JSON.stringify(asked));
-await W(1700); ok("failed start shows the error", (await txt("#errors")).includes("test stop"), await txt("#errors"));
+await W(1900); ok("failed start goes back home and shows the error", (await vis()) === "home" && (await txt("#errors")).includes("test stop"), await txt("#errors"));
 await W(1200); ok("no speaker-label connection after a failed start", sockets === 0 && (await p.evaluate(() => state.ws === null)), String(sockets));
+// a key fetched ahead on Home is used by Start, so Start does not wait for it
+await p.unroute("**/api/session"); await p.unroute("**/api/soniox-key");
+let sessions = 0;
+await p.route("**/api/session", (r) => { sessions++; r.fulfill({ status: 200, contentType: "application/json", body: '{"value":"ek_test","language":"en"}' }); });
+await p.route("**/api/soniox-key", (r) => r.fulfill({ status: 200, contentType: "application/json", body: '{"key":"temp"}' }));
+await p.route("https://api.openai.com/v1/realtime/translations/calls", (r) => r.fulfill({ status: 500, contentType: "text/plain", body: "test call" }));
+await p.evaluate(() => { pre.oa = null; pre.sx = null; pre.active = performance.now(); prefetchKeys(); }); await W(400);
+const before = sessions;
+await tap("#go"); await W(1500);
+ok("key fetched ahead on Home", before === 1, String(before));
+ok("Start uses it: no second key request", sessions === before, String(sessions));
+ok("Start went on to set up the call", (await txt("#errors")).includes("test call"), await txt("#errors"));
+await p.unroute("**/api/session"); await p.unroute("**/api/soniox-key"); await p.unroute("https://api.openai.com/v1/realtime/translations/calls");
+// Stop pressed while still connecting: back home, no error, and nothing left connected
+await p.route("**/api/session", async (r) => { await new Promise((z) => setTimeout(z, 1500)); r.fulfill({ status: 500, contentType: "application/json", body: '{"error":"late"}' }); });
+await p.evaluate(() => { pre.oa = null; pre.sx = null; });
+await tap("#go"); await W(700); await tap("#stop"); await W(2000);
+ok("Stop while connecting: home, no error, nothing open", (await vis()) === "home" && !(await txt("#errors")).includes("late") && (await p.evaluate(() => !state.pc && !state.convo)), await vis() + " | " + (await txt("#errors")));
+await p.unroute("**/api/session");
 }
 // history and transcript
 await tap("#open-history"); await W(600);
@@ -236,10 +260,19 @@ await a.fill("#pc", "wrong"); await a.press("#pc", "Enter"); await a.waitForTime
 ok("admin: wrong passcode refused", (await a.$eval("#msg", (e) => e.textContent)) === "Wrong admin passcode." && (await a.$eval("#app", (e) => e.hidden)));
 await a.fill("#pc", "admin-test"); await a.press("#pc", "Enter"); await a.waitForTimeout(800);
 ok("admin: passcode box gone once open", !(await a.isVisible("#gate")) && (await a.isVisible("#app")));
+ok("admin: tabs, and the page itself does not scroll", (await a.$$eval(".tab", (xs) => xs.map((x) => x.textContent).join())) === "Overview,People,Usage,Speed,Errors,Conversations"
+  && (await a.evaluate(() => document.scrollingElement.scrollHeight <= innerHeight + 1)));
+await a.click('.tab[data-tab="people"]'); await a.waitForTimeout(200);
 ok("admin: opens with people and conversations", !(await a.$eval("#app", (e) => e.hidden)) && (await a.$eval("#people-t", (e) => e.textContent)).includes("Arun") && (await a.$$("#convs-t tbody tr")).length >= 1);
+await a.click('.tab[data-tab="speed"]'); await a.waitForTimeout(200);
+ok("admin: Speed tab shows each step", (await a.isVisible("#steps-t")) && !(await a.isVisible("#people-t")) && (await a.$eval("#steps-t", (e) => e.textContent)).includes("Call answered"));
+await a.keyboard.press("ArrowRight"); await a.waitForTimeout(150);
+ok("admin: arrow key moves to the next tab", (await a.getAttribute('.tab[data-tab="errors"]', "aria-selected")) === "true");
+await a.click('.tab[data-tab="conversations"]'); await a.waitForTimeout(200);
 await a.click("#convs-t tbody tr"); await a.waitForTimeout(500);
 ok("admin: a conversation opens as a transcript", !(await a.$eval("#tr", (e) => e.hidden)) && (await a.$eval("#tr-body", (e) => e.textContent)).length > 0);
-ok("admin: left index from the headings", (await a.$$eval("#toc a", (xs) => xs.length)) === 8);
+await a.setViewportSize({ width: 390, height: 844 }); await a.waitForTimeout(200);
+ok("admin on a phone: still no page scroll", await a.evaluate(() => document.scrollingElement.scrollHeight <= innerHeight + 1));
 
 ok("no page errors", errs.length === 0, errs.join(" ; "));
 await b.close(); site.close();
