@@ -1,4 +1,5 @@
-import { handleStore, storeConfig } from "./store.js";
+import { json, readPasscode } from "./guard.js";
+import { handleStore, init, storeConfig } from "./store.js";
 
 // Mints a short-lived OpenAI translation key for the page; the real key never leaves the Worker.
 const CLIENT_SECRETS_URL = "https://api.openai.com/v1/realtime/translations/client_secrets";
@@ -7,30 +8,23 @@ const MODEL = "gpt-realtime-translate";
 // 11 Dec 2026 (session accepted, Thai voice and text came back). Codes are ISO 639-1.
 const OUTPUT_LANGUAGES = new Set(["en", "ja", "es", "pt", "fr", "ru", "zh", "de", "ko", "hi", "id", "vi", "it", "th"]);
 
-function json(body, status = 200) {
-	return new Response(JSON.stringify(body), {
-		status,
-		headers: { "content-type": "application/json", "cache-control": "no-store" },
-	});
-}
-
-function sameSecret(a, b) {
-	const x = new TextEncoder().encode(a);
-	const y = new TextEncoder().encode(b);
-	if (x.length !== y.length) return false;
-	let diff = 0;
-	for (let i = 0; i < x.length; i++) diff |= x[i] ^ y[i];
-	return diff === 0;
+// Runs `work` for holders of the shared passcode only. It starts while the guess limit is being checked, so the check
+// adds no wait to Start; its result is dropped if the address turns out to be locked.
+async function withShared(request, env, work) {
+	const pass = readPasscode(request, env, init);
+	if (pass.who !== "shared") return (await pass.no) ?? json({ error: "Wrong passcode." }, 401);
+	const result = work();
+	result.catch(() => {});
+	return (await pass.no) ?? result;
 }
 
 async function createSession(request, env) {
 	if (!env.OPENAI_API_KEY || !env.APP_PASSCODE) {
 		return json({ error: "Server is missing OPENAI_API_KEY or APP_PASSCODE." }, 500);
 	}
-	const given = request.headers.get("x-passcode") || "";
-	if (!sameSecret(given, env.APP_PASSCODE)) {
-		return json({ error: "Wrong passcode." }, 401);
-	}
+	return withShared(request, env, () => mintSession(request, env));
+}
+async function mintSession(request, env) {
 	const body = await request.json().catch(() => ({}));
 	const language = OUTPUT_LANGUAGES.has(body.language) ? body.language : env.OUTPUT_LANGUAGE || "en";
 	const noiseReduction = body.noiseReduction === "near_field" ? "near_field" : "far_field";
@@ -71,9 +65,9 @@ async function createSonioxKey(request, env) {
 	if (!env.SONIOX_API_KEY || !env.APP_PASSCODE) {
 		return json({ error: "Server is missing SONIOX_API_KEY or APP_PASSCODE." }, 500);
 	}
-	if (!sameSecret(request.headers.get("x-passcode") || "", env.APP_PASSCODE)) {
-		return json({ error: "Wrong passcode." }, 401);
-	}
+	return withShared(request, env, () => mintSonioxKey(env));
+}
+async function mintSonioxKey(env) {
 	const upstream = await fetch(SONIOX_KEY_URL, {
 		method: "POST",
 		headers: { authorization: `Bearer ${env.SONIOX_API_KEY}`, "content-type": "application/json" },
@@ -104,7 +98,9 @@ export function cleanName(s) {
 }
 async function suggestName(request, env) {
 	if (!env.OPENAI_API_KEY || !env.APP_PASSCODE) return json({ error: "Server is missing OPENAI_API_KEY or APP_PASSCODE." }, 500);
-	if (!sameSecret(request.headers.get("x-passcode") || "", env.APP_PASSCODE)) return json({ error: "Wrong passcode." }, 401);
+	return withShared(request, env, () => askName(request, env));
+}
+async function askName(request, env) {
 	const body = await request.json().catch(() => ({}));
 	const text = typeof body.text === "string" ? body.text.slice(0, 3000) : "";
 	const lang = typeof body.lang === "string" && /^[a-z]{2}$/.test(body.lang) ? body.lang : "en";
@@ -123,14 +119,15 @@ async function suggestName(request, env) {
 // The lock screen checks the passcode here. APP_PASSCODE opens the app on this server's keys. The optional
 // APP_PASSCODE_OWN_KEYS opens it too, but only with the visitor's own OpenAI and Soniox keys: /api/session and
 // /api/soniox-key still accept APP_PASSCODE alone, so that passcode can never spend this server's keys.
-// A wrong one waits a moment, to slow down guessing.
+// A wrong one waits a moment, and too many different wrong ones lock the address out for a while (src/guard.js).
 async function unlock(request, env) {
 	if (!env.APP_PASSCODE) return json({ error: "Server is missing APP_PASSCODE." }, 500);
-	const given = request.headers.get("x-passcode") || "";
-	if (sameSecret(given, env.APP_PASSCODE)) return json({ ok: true, keys: "ours" });
-	if (env.APP_PASSCODE_OWN_KEYS && sameSecret(given, env.APP_PASSCODE_OWN_KEYS)) return json({ ok: true, keys: "own" });
+	const pass = readPasscode(request, env, init);
+	const no = await pass.no;
+	if (!no && pass.who === "shared") return json({ ok: true, keys: "ours" });
+	if (!no && pass.who === "own") return json({ ok: true, keys: "own" });
 	await new Promise((r) => setTimeout(r, 700));
-	return json({ error: "Wrong passcode." }, 401);
+	return no ?? json({ error: "Wrong passcode." }, 401);
 }
 
 export default {

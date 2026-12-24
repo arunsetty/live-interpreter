@@ -172,5 +172,11 @@
   "voiceTitle": "Voz traduzida",
   "voiceHelp": "Desligada mostra só o texto, sem nada nos fones, e costuma começar mais rápido. O botão do alto-falante na tela ao vivo faz o mesmo.",
   "voiceOnToast": "Voz ligada",
-  "voiceOffToast": "Voz desligada: só texto"
+  "voiceOffToast": "Voz desligada: só texto",
+  "paused": "Em pausa",
+  "pausedTitle": "Ainda está aí?",
+  "pausedHelp": "Ninguém falou nos últimos {n} minutos, então a tradução está em pausa. O que foi dito até agora está salvo.",
+  "tooManyTries": "Muitas tentativas erradas. Espere 15 minutos e tente de novo.",
+  "notSavedOnline": "Esta conversa é longa demais para salvar online, ou a cópia online está cheia. Ela continua neste aparelho.",
+  "personalNote": "Este app usa as contas pessoais do seu dono. Não o use para conversas confidenciais."
 }

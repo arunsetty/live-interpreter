@@ -725,6 +725,15 @@
   </div>
 </div>
 
+<div class="sheet" id="pause-sheet" hidden>
+  <div class="sheet-card" role="alertdialog" aria-modal="true" aria-labelledby="pause-title">
+    <div class="sheet-icon"><svg class="i"><use href="#i-mic"/></svg></div>
+    <h3 id="pause-title" data-i18n="pausedTitle">Still there?</h3>
+    <p id="pause-help"></p>
+    <div class="sheet-actions"><button type="button" id="pause-stop" data-i18n="stop">Stop</button><button type="button" class="primary" id="pause-go" data-i18n="keepGoing">Keep going</button></div>
+  </div>
+</div>
+
 <div class="sheet" id="welcome-sheet" hidden>
   <form class="sheet-card" id="welcome-form" role="dialog" aria-modal="true" aria-labelledby="welcome-title">
     <div class="sheet-icon tm" id="welcome-mark"></div>
@@ -733,6 +742,7 @@
     <input type="text" id="welcome-name" maxlength="60" autocomplete="name" data-i18n-ph="yourName" placeholder="Your name">
     <div class="save-row"><span id="welcome-save-label"></span><button type="button" class="switch" id="welcome-switch" role="switch" aria-checked="false" aria-label="Save my conversations online" data-i18n-aria="saveOnline"><i></i></button></div>
     <p class="save-help" id="welcome-help"></p>
+    <p class="save-help" data-i18n="personalNote"></p>
     <div class="sheet-actions"><button type="button" id="welcome-never" data-i18n="dontAsk">Don't ask again</button><button class="primary" type="submit" data-i18n="continue">Continue</button></div>
   </form>
 </div>
@@ -811,6 +821,7 @@
           <p class="shelp" data-i18n="restoreHelp"></p>
           <div class="online-actions"><button type="button" class="btn2" id="restore-open" data-i18n="restoreFrom">Restore from a code</button><button type="button" class="btn2 danger" id="wipe-open" data-i18n="deleteOnline">Delete my online copy</button></div>
           <p class="shelp" data-i18n="usageLine"></p>
+          <p class="shelp" data-i18n="personalNote"></p>
         </div>
       </section>
       <section class="group" id="keys-section">
@@ -996,7 +1007,7 @@ const Sync = {
   headers() { return { "content-type": "application/json", ...(state.passcode ? { "x-passcode": state.passcode } : {}) }; },
   async post(path, body, device = this.device) {
     const r = await fetch("/api/sync/" + path, { method: "POST", headers: this.headers(), body: JSON.stringify({ device, ...body }) });
-    if (r.status >= 500 && r.status !== 503 && r.status !== 507) throw new Error("server " + r.status);
+    if (r.status === 429 || (r.status >= 500 && r.status !== 503 && r.status !== 507)) throw new Error("server " + r.status);
     return r;
   },
   platform() {
@@ -1006,6 +1017,8 @@ const Sync = {
     return `${os} · ${br}${matchMedia("(display-mode: standalone)").matches || navigator.standalone ? " · app" : ""}`;
   },
   hello(saving = this.on()) { return this.post("hello", { name: saved("name", ""), saving, lang: state.me, platform: this.platform() }); },
+  // "2": every phone sends its history once more, for conversations that were too long or interrupted before 24 Dec 2026.
+  sentAll() { return this.device + ":2"; },
   queue() { try { return JSON.parse(saved("syncq", "[]")); } catch { return []; } },
   setQueue(q) { save("syncq", JSON.stringify(q)); },
   // Deletions go up whenever the person has seen the sheet, so a copy saved earlier never outlives the phone's.
@@ -1013,15 +1026,19 @@ const Sync = {
     if (!this.avail || !this.seen() || (op === "put" && !this.on())) return;
     this.setQueue([...this.queue().filter((x) => x.id !== id), { op, id }]); this.flush();
   },
+  // A conversation that just started joins the queue at once, so it goes up on the next open even if the phone closes
+  // the app before Stop. flush() leaves it alone while it is still running.
+  expect(id) { if (this.on()) this.setQueue([...this.queue(), { op: "put", id }]); },
   async flush() {
     if (this.busy || !this.avail || !this.seen()) return;
     this.busy = true;
     try {
-      for (let q = this.queue(); q.length; q = this.queue()) {
-        const { op, id } = q[0];
+      for (let x; (x = this.queue().find((y) => y.id !== state.convo?.id));) {
+        const { op, id } = x;
         if (op === "put" && this.on()) {
           const c = await Store.get(id);
-          if (c) await this.post("put", { conv: { id: c.id, start: c.start, end: c.end, names: c.names, title: c.title, segs: c.segs } });
+          const r = c && await this.post("put", { conv: { id: c.id, start: c.start, end: c.end, names: c.names, title: c.title, segs: c.segs } });
+          if (r?.status === 413 || r?.status === 507) toast(t("notSavedOnline"));
         } else if (op === "del") await this.post("delete", { id });
         this.setQueue(this.queue().filter((x) => !(x.id === id && x.op === op)));
       }
@@ -1034,9 +1051,9 @@ const Sync = {
     try { if (!(await this.hello()).ok) return; } catch { return; }
     const all = await Store.all().catch(() => []);
     if (!all.length) { if (await this.restoreFrom(this.device).catch(() => 0)) renderHistory(); }
-    else if (saved("backfill", "") !== this.device) {
+    else if (saved("backfill", "") !== this.sentAll()) {
       const q = this.queue(); for (const c of all) if (!q.some((x) => x.id === c.id)) q.push({ op: "put", id: c.id });
-      this.setQueue(q); save("backfill", this.device);
+      this.setQueue(q); save("backfill", this.sentAll());
     }
     this.event("open", {});
     this.flush();
@@ -1284,6 +1301,7 @@ function onEvent(ev) {
   let msg; try { msg = JSON.parse(ev.data); } catch { return; }
   state.counts[msg.type] = (state.counts[msg.type] || 0) + 1;
   if (state.counts[msg.type] === 1) diag("first " + msg.type);
+  if (/transcript\.delta$/.test(msg.type) && msg.delta?.trim()) state.heard = Date.now();
   switch (msg.type) {
     // When Soniox writes the words (see sxText), OpenAI only gives the voice in my earbuds.
     case "session.input_transcript.delta": if (!state.sxWords) { addDelta("src", msg.delta); labelRecent(); } setStatus("hearing", "live"); break;
@@ -1499,6 +1517,7 @@ function onSoniox(ev) {
   let msg; try { msg = JSON.parse(ev.data); } catch { return; }
   if (msg.error_code || msg.error_message) { const why = `${msg.error_code} ${msg.error_message || msg.error_type}`; diag("speaker labels error: " + why); return why; } // Soniox closes next
   const sx = state.sx; if (!sx) return;
+  if (msg.tokens?.some((tk) => tk.text?.trim() && !/^<\w+>$/.test(tk.text))) state.heard = Date.now();
   if (state.dir === "talk") { onTalk(msg); return; }
   if (state.sxWords) { onOneWay(msg); return; }
   for (const t of msg.tokens || []) {
@@ -1766,6 +1785,7 @@ window.addEventListener("popstate", (e) => {
   if (!$("#lock").hidden) return; // locked: nothing behind the lock
   if (isLive() && st.v !== "live") { // Back during a conversation: stay, and ask
     nav.push({ v: "live" });
+    if (!$("#pause-sheet").hidden) return; // already asking
     $("#stop-sheet").hidden = false; setTimeout(() => $("#stop-keep").focus(), 60);
     return;
   }
@@ -2041,6 +2061,7 @@ async function start() {
   const go = $("#go");
   go.disabled = true; go.classList.add("connecting"); go.querySelector("b").textContent = t("connecting"); setStatus("connecting");
   state.convo = { id: String(Date.now()), start: Date.now(), end: 0, segs: [] };
+  state.heard = Date.now(); state.pausedAt = 0; Sync.expect(state.convo.id);
   state.t0 = performance.now(); warmUp();
   state.counts = {}; diagLines.length = 0; $("#live-error").textContent = ""; renderDiag();
   $("#captions").innerHTML = '<div class="waiting" id="waiting" data-i18n="connecting"></div>'; $("#waiting").textContent = t("connecting"); // "start talking" once the call is up
@@ -2103,17 +2124,47 @@ async function stop() {
   clearTimeout(saveTimer);
   if (c) c.segs = c.segs.filter((g) => g.text.trim()); // e.g. a line shown from words that never became final
   if (c && c.segs.some((x) => x.text.trim())) {
-    c.end = Date.now();
+    c.end = state.pausedAt || Date.now();
     Sync.event("stop", { secs: Math.round((c.end - c.start) / 1000), lines: c.segs.filter((g) => g.kind === "out" && g.text.trim()).length });
     Store.put(c).then(() => { Sync.enqueue("put", c.id); nav.replace({ v: "history" }); openTranscript(c.id); })
       .catch((e) => { toast(t("couldNotSave", { reason: e.message })); nav.replace({ v: "home" }); show("home"); });
   } else { show("home"); if (history.state?.v === "live") nav.back(); else nav.replace({ v: "home" }); } // nothing said: drop the live step
 }
 
+/* No words for a while: someone probably forgot to press Stop. The connections close, so nothing is billed and the phone
+   may sleep; the conversation stays open and Keep going carries on in it. */
+const QUIET_MIN = 5;
+function pauseIfQuiet() {
+  if (!state.convo || state.pausedAt || !state.heard || Date.now() - state.heard < QUIET_MIN * 60000) return;
+  if (!state.pc && !state.ws && !state.stream) return; // not started yet, or failed
+  diag(`no words for ${QUIET_MIN} minutes: paused`);
+  disconnect();
+  state.pausedAt = Date.now();
+  state.wakeLock?.release?.(); state.wakeLock = null;
+  clearTimeout(saveTimer); Store.put(state.convo).catch(() => {});
+  setStatus("paused"); $("#stop-sheet").hidden = true;
+  $("#pause-help").textContent = t("pausedHelp", { n: QUIET_MIN });
+  $("#pause-sheet").hidden = false; setTimeout(() => $("#pause-go").focus(), 60);
+}
+setInterval(pauseIfQuiet, 10000);
+$("#pause-stop").onclick = () => { $("#pause-sheet").hidden = true; stop(); };
+$("#pause-go").onclick = async () => {
+  const go = $("#pause-go"), convo = state.convo;
+  go.disabled = true; setStatus("connecting"); state.t0 = performance.now(); state.heard = 0; warmUp();
+  try {
+    await connect();
+    state.pausedAt = 0; state.heard = Date.now(); $("#pause-sheet").hidden = true;
+    try { state.wakeLock = await navigator.wakeLock?.request("screen"); } catch {}
+  } catch (err) {
+    if (state.convo !== convo || err.message === "stopped" || err.message === "locked") return;
+    disconnect(); setStatus("paused"); toast(err.message || String(err)); // the sheet stays: try again, or stop
+  } finally { go.disabled = false; }
+};
+
 $("#go").onclick = start;
 $("#stop").onclick = stop;
 document.addEventListener("visibilitychange", async () => {
-  if (document.visibilityState === "visible" && state.convo && (!state.wakeLock || state.wakeLock.released)) {
+  if (document.visibilityState === "visible" && state.convo && !state.pausedAt && (!state.wakeLock || state.wakeLock.released)) {
     try { state.wakeLock = await navigator.wakeLock?.request("screen"); } catch {}
   }
   if (document.visibilityState === "hidden" && state.convo) Store.put(state.convo);
@@ -2460,7 +2511,8 @@ function maybeWelcome() {
   cfgReady.then(lockGone).then(() => {
     if (!Sync.avail || !unlocked()) return;
     const askName = !saved("name", "") && saved("nameAsk", "") !== "never" && !sessionStorage.getItem("li.nameAsked");
-    if (Sync.seen() && !askName) { Sync.start(); return; }
+    const told = saved("note", "") === "1"; // the line about personal accounts: everyone sees it once
+    if (Sync.seen() && !askName && told) { Sync.start(); return; }
     $("#welcome-name").value = saved("name", "");
     const locked = Sync.locked();
     $("#welcome-switch").hidden = locked;
@@ -2476,7 +2528,7 @@ function finishWelcome(never) {
   if (name) save("name", name); else sessionStorage.setItem("li.nameAsked", "1"); // asked again next time
   if (never) save("nameAsk", "never");
   if (!Sync.locked()) save("save", $("#welcome-switch").getAttribute("aria-checked") === "true" ? "on" : "off");
-  save("sheet", Sync.kind());
+  save("sheet", Sync.kind()); save("note", "1");
   $("#welcome-sheet").hidden = true;
   syncOnline(); Sync.start();
 }
@@ -2526,7 +2578,7 @@ $("#wipe-cancel").onclick = () => { $("#wipe-sheet").hidden = true; };
 $("#wipe-sheet").addEventListener("click", (e) => { if (e.target.id === "wipe-sheet") $("#wipe-sheet").hidden = true; });
 $("#wipe-go").onclick = async () => {
   $("#wipe-sheet").hidden = true;
-  try { const r = await Sync.post("delete", { all: true }); if (!r.ok) throw new Error(); Sync.setQueue([]); localStorage.removeItem("li.backfill"); toast(t("deletedOnline")); }
+  try { const r = await Sync.post("delete", { all: true }); if (!r.ok) throw new Error(); Sync.setQueue([]); save("backfill", Sync.sentAll()); toast(t("deletedOnline")); }
   catch { toast(t("restoreFailed")); }
 };
 
@@ -2554,11 +2606,12 @@ async function checkPasscode(code) {
   const r = await fetch("/api/unlock", { method: "POST", headers: { "x-passcode": code } });
   if (r.ok) return (await r.json().catch(() => ({}))).keys === "own" ? "own" : "ok";
   if (r.status === 401) return "wrong";
+  if (r.status === 429) return "wait";
   throw new Error(`Server error ${r.status}`);
 }
 
 async function lockApp(msgKey = "", animate = false) {
-  menuOpen(false); $("#settings").hidden = true; ["#logout-sheet", "#stop-sheet", "#welcome-sheet", "#restore-sheet", "#wipe-sheet"].forEach((x) => { $(x).hidden = true; });
+  menuOpen(false); $("#settings").hidden = true; ["#logout-sheet", "#stop-sheet", "#pause-sheet", "#welcome-sheet", "#restore-sheet", "#wipe-sheet"].forEach((x) => { $(x).hidden = true; });
   nav.replace({ v: "home" });
   if (state.pc || state.ws) disconnect();
   state.convo = null; state.passcode = ""; state.okey = ""; state.skey = ""; state.gate = ""; lockStep = "code"; pendingPass = "";
@@ -2651,7 +2704,7 @@ $("#lock-form").onsubmit = async (e) => {
     return;
   }
   btn.disabled = false; btn.textContent = t("unlock");
-  if (result === "error") { lockMsg("noServer"); return; }
+  if (result === "error" || result === "wait") { lockMsg(result === "wait" ? "tooManyTries" : "noServer"); return; }
   if (result.error) { lockMsg(""); const m = $("#lock-msg"); m.textContent = t("couldNotStart", { reason: result.error }); restart(m, "show"); return; }
   // wrong: red shockwave, the lock shakes, the dots fall away
   $("#code").classList.add("bad"); dots.classList.add("bad"); stage.classList.add("bad");

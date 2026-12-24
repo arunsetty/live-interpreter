@@ -172,5 +172,11 @@
   "voiceTitle": "Voz traducida",
   "voiceHelp": "Desactivada muestra solo el texto, sin nada en los auriculares, y suele empezar más rápido. El botón del altavoz en la pantalla en vivo hace lo mismo.",
   "voiceOnToast": "Voz activada",
-  "voiceOffToast": "Voz desactivada: solo texto"
+  "voiceOffToast": "Voz desactivada: solo texto",
+  "paused": "En pausa",
+  "pausedTitle": "¿Sigues ahí?",
+  "pausedHelp": "Nadie ha hablado en {n} minutos, así que la traducción está en pausa. Lo dicho hasta ahora está guardado.",
+  "tooManyTries": "Demasiados intentos fallidos. Espera 15 minutos y vuelve a intentarlo.",
+  "notSavedOnline": "Esta conversación es demasiado larga para guardarla en línea, o la copia en línea está llena. Sigue en este dispositivo.",
+  "personalNote": "Esta aplicación funciona con las cuentas personales de su propietario. No la uses para conversaciones confidenciales."
 }

@@ -5,6 +5,8 @@
 // works as the device's restore code and nothing here can be turned back into it. API keys, passcodes and audio are
 // never stored: a passcode arrives only as the x-passcode header, to tell the shared passcode from the others.
 
+import { json, readAdmin, readPasscode, TRIES_TABLE } from "./guard.js";
+
 const SCHEMA = [
 	`CREATE TABLE IF NOT EXISTS devices (fp TEXT PRIMARY KEY, name TEXT, gate TEXT, saving INTEGER NOT NULL DEFAULT 0,
 		first_seen INTEGER, last_seen INTEGER, platform TEXT, lang TEXT, country TEXT)`,
@@ -13,29 +15,21 @@ const SCHEMA = [
 	`CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY AUTOINCREMENT, fp TEXT, ts INTEGER, kind TEXT, data TEXT, country TEXT)`,
 	`CREATE INDEX IF NOT EXISTS events_ts ON events (ts)`,
 	`CREATE INDEX IF NOT EXISTS convs_start ON convs (start)`,
+	TRIES_TABLE,
 ];
 const ready = new WeakMap();
-function init(db) {
+export function init(db) {
 	if (!ready.has(db)) ready.set(db, db.batch(SCHEMA.map((s) => db.prepare(s))).catch((e) => { ready.delete(db); throw e; }));
 	return ready.get(db);
 }
 
 // Limits, so no one device can fill the database.
-const MAX_CONV_BYTES = 400_000; // one conversation, as JSON (a long one is ~100 KB)
+const MAX_CONV_BYTES = 1_900_000; // one conversation, as JSON: about 5 hours of steady talk (a D1 row holds 2 MB)
+const MAX_DEVICE_BYTES = 200_000_000; // all of one device's conversations
 const MAX_CONVS = { shared: 5000, own: 500 }; // per device
 const MAX_EVENTS_PER_DAY = 300; // per device
 const EVENT_KINDS = new Set(["open", "start", "connected", "stop", "error"]);
 
-function json(body, status = 200) {
-	return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
-}
-function sameSecret(a, b) {
-	const x = new TextEncoder().encode(a), y = new TextEncoder().encode(b);
-	if (x.length !== y.length) return false;
-	let diff = 0;
-	for (let i = 0; i < x.length; i++) diff |= x[i] ^ y[i];
-	return diff === 0;
-}
 async function fingerprint(device) {
 	const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("tomoni-device:" + device));
 	return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -46,12 +40,14 @@ const num = (v) => (Number.isFinite(v) ? Math.round(v) : null);
 // Saving is always on for the shared passcode unless SHARED_SAVE is "off" (a Worker variable, so it changes for
 // everyone on the shared passcode without new code). For everyone else it is the device's own choice.
 const sharedSaveOn = (env) => env.SHARED_SAVE !== "off";
-const isShared = (request, env) => Boolean(env.APP_PASSCODE) && sameSecret(request.headers.get("x-passcode") || "", env.APP_PASSCODE);
 
 async function readDevice(request, env) {
 	const body = await request.json().catch(() => null);
 	if (!body || typeof body.device !== "string" || !/^[0-9a-f]{32}$/.test(body.device)) return { error: json({ error: "Bad device." }, 400) };
-	return { body, fp: await fingerprint(body.device), shared: isShared(request, env) };
+	// A wrong passcode (an old one, after a change) is treated like none, unless the address is locked for guessing.
+	const pass = readPasscode(request, env, init), no = await pass.no;
+	if (no?.status === 429) return { error: no };
+	return { body, fp: await fingerprint(body.device), shared: pass.who === "shared" };
 }
 async function device(env, fp) {
 	return env.DB.prepare("SELECT * FROM devices WHERE fp = ?").bind(fp).first();
@@ -84,6 +80,8 @@ async function putConv(request, env) {
 	const text = JSON.stringify({ id, start: c.start, end: num(c.end), names: c.names && typeof c.names === "object" ? c.names : undefined, title: str(c.title, 80) || undefined, segs: c.segs });
 	const bytes = new TextEncoder().encode(text).length;
 	if (bytes > MAX_CONV_BYTES) return json({ error: "Conversation too large." }, 413);
+	const others = (await env.DB.prepare("SELECT SUM(bytes) AS n FROM convs WHERE fp = ? AND id <> ?").bind(fp, id).first("n")) || 0;
+	if (others + bytes > MAX_DEVICE_BYTES) return json({ error: "Online copy is full." }, 507);
 	const exists = await env.DB.prepare("SELECT 1 AS x FROM convs WHERE fp = ? AND id = ?").bind(fp, id).first();
 	if (!exists) {
 		const n = (await env.DB.prepare("SELECT COUNT(*) AS n FROM convs WHERE fp = ?").bind(fp).first("n")) || 0;
@@ -132,11 +130,9 @@ async function event(request, env) {
 // ---- admin: the owner's view, behind ADMIN_PASSCODE ----
 async function adminGate(request, env) {
 	if (!env.ADMIN_PASSCODE) return json({ error: "Server is missing ADMIN_PASSCODE." }, 503);
-	if (!sameSecret(request.headers.get("x-admin") || "", env.ADMIN_PASSCODE)) {
-		await new Promise((r) => setTimeout(r, 700));
-		return json({ error: "Wrong admin passcode." }, 401);
-	}
-	return null;
+	const no = await readAdmin(request, env, init);
+	if (no) await new Promise((r) => setTimeout(r, 700));
+	return no;
 }
 async function adminSummary(env) {
 	const q = (sql, ...a) => env.DB.prepare(sql).bind(...a).all().then((r) => r.results);

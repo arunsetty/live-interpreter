@@ -172,5 +172,11 @@
   "voiceTitle": "Übersetzte Stimme",
   "voiceHelp": "Aus zeigt nur den Text, in den Ohrhörern ist nichts zu hören, und es startet meist schneller. Die Lautsprecher-Taste im Live-Bildschirm macht dasselbe.",
   "voiceOnToast": "Stimme an",
-  "voiceOffToast": "Stimme aus: nur Text"
+  "voiceOffToast": "Stimme aus: nur Text",
+  "paused": "Pausiert",
+  "pausedTitle": "Noch da?",
+  "pausedHelp": "Seit {n} Minuten hat niemand gesprochen, deshalb ist die Übersetzung pausiert. Das bisher Gesagte ist gespeichert.",
+  "tooManyTries": "Zu viele falsche Versuche. Warte 15 Minuten und versuche es dann erneut.",
+  "notSavedOnline": "Dieses Gespräch ist zu lang, um es online zu speichern, oder die Online-Kopie ist voll. Es ist weiterhin auf diesem Gerät.",
+  "personalNote": "Diese App läuft über die privaten Konten ihres Betreibers. Bitte nutze sie nicht für vertrauliche Gespräche."
 }

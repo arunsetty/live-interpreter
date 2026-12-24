@@ -172,5 +172,11 @@
   "voiceTitle": "翻译语音",
   "voiceHelp": "关闭后只显示文字，耳机里没有声音，通常也开始得更快。实时画面上的扬声器按钮也能切换。",
   "voiceOnToast": "语音已开启",
-  "voiceOffToast": "语音已关闭：仅文字"
+  "voiceOffToast": "语音已关闭：仅文字",
+  "paused": "已暂停",
+  "pausedTitle": "还在吗？",
+  "pausedHelp": "已有 {n} 分钟没有人说话，翻译已暂停。之前的内容已保存。",
+  "tooManyTries": "错误次数过多。请等待 15 分钟后再试。",
+  "notSavedOnline": "这段对话太长，或在线副本已满，无法在线保存。它仍保存在此设备上。",
+  "personalNote": "此应用使用所有者的个人账户运行。请勿用于机密对话。"
 }

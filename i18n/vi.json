@@ -172,5 +172,11 @@
   "voiceTitle": "Giọng dịch",
   "voiceHelp": "Tắt thì chỉ hiện chữ, tai nghe không phát gì, và thường bắt đầu nhanh hơn. Nút loa trên màn hình trực tiếp cũng làm như vậy.",
   "voiceOnToast": "Đã bật giọng",
-  "voiceOffToast": "Đã tắt giọng: chỉ chữ"
+  "voiceOffToast": "Đã tắt giọng: chỉ chữ",
+  "paused": "Đã tạm dừng",
+  "pausedTitle": "Bạn còn ở đó không?",
+  "pausedHelp": "Không ai nói trong {n} phút nên bản dịch đã tạm dừng. Những gì đã nói đều được lưu.",
+  "tooManyTries": "Nhập sai quá nhiều lần. Hãy đợi 15 phút rồi thử lại.",
+  "notSavedOnline": "Cuộc trò chuyện này quá dài để lưu trực tuyến, hoặc bản sao trực tuyến đã đầy. Nó vẫn còn trên thiết bị này.",
+  "personalNote": "Ứng dụng này chạy bằng tài khoản cá nhân của chủ sở hữu. Vui lòng không dùng cho các cuộc trò chuyện bảo mật."
 }

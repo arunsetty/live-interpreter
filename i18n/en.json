@@ -172,5 +172,11 @@
   "voiceTitle": "Translated voice",
   "voiceHelp": "Off shows the text only, with nothing in your earbuds, and usually starts faster. The speaker button on the live screen does the same.",
   "voiceOnToast": "Voice on",
-  "voiceOffToast": "Voice off: text only"
+  "voiceOffToast": "Voice off: text only",
+  "paused": "Paused",
+  "pausedTitle": "Still there?",
+  "pausedHelp": "No one has spoken for {n} minutes, so the translation is paused. What was said so far is saved.",
+  "tooManyTries": "Too many wrong tries. Wait 15 minutes, then try again.",
+  "notSavedOnline": "This conversation is too long to save online, or the online copy is full. It is still on this device.",
+  "personalNote": "This app runs on its owner's personal accounts. Please don't use it for confidential conversations."
 }

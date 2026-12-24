@@ -172,5 +172,11 @@
   "voiceTitle": "Voix traduite",
   "voiceHelp": "Désactivée, seul le texte s'affiche, rien n'arrive dans vos écouteurs, et le démarrage est souvent plus rapide. Le bouton haut-parleur de l'écran en direct fait la même chose.",
   "voiceOnToast": "Voix activée",
-  "voiceOffToast": "Voix désactivée : texte seul"
+  "voiceOffToast": "Voix désactivée : texte seul",
+  "paused": "En pause",
+  "pausedTitle": "Toujours là ?",
+  "pausedHelp": "Personne n'a parlé depuis {n} minutes, la traduction est donc en pause. Ce qui a été dit est enregistré.",
+  "tooManyTries": "Trop d'essais incorrects. Attendez 15 minutes, puis réessayez.",
+  "notSavedOnline": "Cette conversation est trop longue pour être enregistrée en ligne, ou la copie en ligne est pleine. Elle reste sur cet appareil.",
+  "personalNote": "Cette application fonctionne avec les comptes personnels de son propriétaire. Ne l'utilisez pas pour des conversations confidentielles."
 }

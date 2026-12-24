@@ -29,7 +29,37 @@ for (const [path, pc, want] of [["/api/session", "own-test", 401], ["/api/soniox
   ok("worker suggests a name: cheap model, no reasoning, not stored, in the app language, cleaned", r.status === 200 && got.name === "Lost passport" && sent.body.model === "gpt-6-luna" && sent.body.reasoning_effort === "none" && sent.body.store === false && sent.auth === "Bearer x" && /Japanese/.test(sent.body.messages[0].content) && sent.body.messages[1].content === "I lost my passport.", JSON.stringify([got, sent?.body?.model]));
   ok("worker: nothing to name -> 400", (await ask("main-test", { text: " " })).status === 400);
 }
+{ // guessing passcodes: 10 different wrong ones from one address, then nothing from there works for 15 minutes
+  const { fakeD1 } = await import("./d1.mjs");
+  const { network } = await import("../src/guard.js");
+  const DEV = "b".repeat(32), DB = fakeD1();
+  for (const [name, e] of [["with a database", { ...env, DB, ADMIN_PASSCODE: "adm" }], ["without a database", { ...env, ADMIN_PASSCODE: "adm2" }]]) {
+    const hit = (path, h, ip, body = {}) => worker.fetch(new Request("http://x" + path, { method: "POST", headers: { "cf-connecting-ip": ip, ...h }, body: JSON.stringify(body) }), e);
+    const codes = await Promise.all(Array.from({ length: 60 }, (_, i) => hit("/api/session", { "x-passcode": i === 40 ? "main-test" : "guess" + i }, "1.1.1.1").then((r) => r.status)));
+    ok(`${name}: 60 guesses at once, the right one among them: 10 answered, the rest refused`, codes.filter((c) => c === 401).length === 10 && codes[40] === 429 && codes.filter((c) => c === 429).length === 50, codes.join());
+    ok(`${name}: every other way to ask is refused too`, (await Promise.all(["/api/unlock", "/api/soniox-key", "/api/name-suggest", ...(e.DB ? ["/api/sync/hello"] : [])].map((x) => hit(x, { "x-passcode": "main-test" }, "1.1.1.1", { device: DEV }).then((r) => r.status)))).every((c) => c === 429));
+    ok(`${name}: another address still gets in`, (await hit("/api/unlock", { "x-passcode": "main-test" }, "2.2.2.2")).status === 200);
+    for (let i = 0; i < 15; i++) await hit("/api/soniox-key", { "x-passcode": "last-months" }, "3.3.3.3");
+    ok(`${name}: a phone repeating one old passcode is one guess, not fifteen`, (await hit("/api/unlock", { "x-passcode": "main-test" }, "3.3.3.3")).status === 200);
+    if (!e.DB) continue;
+    const adm = await Promise.all(Array.from({ length: 30 }, (_, i) => hit("/api/admin/summary", { "x-admin": "a" + i }, "4.4.4.4").then((r) => r.status)));
+    ok("admin guesses are limited the same way, and do not lock the app", adm.filter((c) => c === 401).length === 10 && (await hit("/api/admin/summary", { "x-admin": "adm" }, "4.4.4.4")).status === 429 && (await hit("/api/unlock", { "x-passcode": "main-test" }, "4.4.4.4")).status === 200, adm.join());
+    const rows = DB.sqlite.prepare("select * from tries").all();
+    ok("no address or guess is stored as it is", rows.length > 0 && !/1\.1\.1\.1|guess\d|last-months/.test(JSON.stringify(rows)));
+    // another copy of the Worker knows only the database
+    const other = (await import("../src/guard.js?copy")).readPasscode;
+    const ask = (ip) => other(new Request("http://x/", { headers: { "cf-connecting-ip": ip, "x-passcode": "main-test" } }), e, async () => {}).no;
+    for (let i = 0; i < 10; i++) await hit("/api/unlock", { "x-passcode": "slow" + i }, "5.5.5.5");
+    ok("another copy of the Worker refuses that address too", (await ask("5.5.5.5"))?.status === 429 && (await ask("6.6.6.6")) === null);
+    DB.sqlite.prepare("update tries set ts = ts - 16 * 60000").run();
+    ok("open again after 15 minutes", (await ask("5.5.5.5")) === null);
+  }
+  ok("one IPv6 network counts as one address", network("2001:db8:0:1::5") === network("2001:0db8:0:1:9:8:7:6") && network("2001:db8::1") === "2001:db8:0:0" && network("2001:db8:0:2::5") !== network("2001:db8:0:1::5"));
+}
 const which = process.argv[2] || "chrome";
+// Optional second argument: only one part ("net", "voice" or "rest"), so the parts can run side by side.
+const part = process.argv[3] || "", runs = (x) => !part || part === x;
+if (!["chrome", "safari"].includes(which) || !["", "net", "voice", "rest"].includes(part)) { console.error(`Unknown: ${which} ${part}`); process.exit(2); }
 const bt = which === "safari" ? webkit : chromium;
 const site = await serve();
 const b = await bt.launch(which === "safari" ? {} : { executablePath: CHROME, args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] });
@@ -46,6 +76,118 @@ const hidden = (s) => p.$eval(s, (e) => e.hidden);
 const ls = (k) => p.evaluate((k) => localStorage.getItem("li." + k), k);
 const tap = (s) => p.$eval(s, (e) => e.click());
 const W = (ms) => p.waitForTimeout(ms);
+
+// The Soniox connection on a bad network, with a scripted WebSocket: each entry says how the next connection behaves
+if (which === "chrome" && runs("net")) {
+  const net = async (script, act, voice = "off") => {
+    // its own context: nothing it saves reaches the page the other checks use
+    const own = await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: "block", isMobile: true, hasTouch: true, permissions: ["microphone"] });
+    const q = await own.newPage(); q.on("pageerror", (e) => errs.push(e.message));
+    await q.route("**/api/**", async (r) => {
+      const u = r.request().url();
+      if (u.endsWith("/api/session")) await new Promise((z) => setTimeout(z, 2500));
+      r.fulfill({ status: u.endsWith("/api/session") ? 500 : 200, contentType: "application/json", body: u.endsWith("soniox-key") ? '{"key":"temp"}' : "{}" }).catch(() => {});
+    });
+    await q.addInitScript(([script, voice]) => {
+      window.socks = [];
+      window.WebSocket = class {
+        constructor() { this.readyState = 0; this.how = script[Math.min(socks.length, script.length - 1)]; this.sent = 0; socks.push(this);
+          if (this.how === "fail") setTimeout(() => this.end(1006), 50); else setTimeout(() => this.open(), this.how === "slow" ? 1500 : 50); }
+        open() { if (this.readyState) return; this.readyState = 1; this.onopen?.();
+          if (this.how === "refuse") setTimeout(() => { this.onmessage?.({ data: '{"error_code":401,"error_message":"Incorrect API key"}' }); this.end(1000); }, 100);
+          if (this.how === "drop") setTimeout(() => this.end(1006), 1200); }
+        end(code) { if (this.readyState === 3) return; const early = !this.readyState; this.readyState = 3; if (early) this.onerror?.({}); this.onclose?.({ code }); }
+        send(d) { if (typeof d !== "string") this.sent++; }
+        close() { setTimeout(() => this.end(1006)); }
+      };
+      localStorage.setItem("li.voice", voice);
+    }, [script, voice]);
+    await q.goto(site.url + "/"); await q.waitForTimeout(400);
+    await q.evaluate(async () => { window.errsLogged = []; const ev = Sync.event.bind(Sync); Sync.event = (k, d) => { if (k === "error") errsLogged.push(d.msg); return ev(k, d); };
+      state.passcode = "x"; $("#lock").hidden = true; show("home"); await changeDirection("talk"); pre.sx = null; pre.oa = null; start(); });
+    await q.waitForTimeout(700); await act?.(q); await q.waitForTimeout(voice === "on" ? 1200 : 4200);
+    const got = await q.evaluate(() => ({ screen: SCREENS.find((s) => !$("#" + s).hidden), convo: !!state.convo, dir: state.dir, status: $("#live-status").textContent, socks: socks.length, live: socks.filter((w) => w.readyState === 1).length, sent: socks.at(-1).sent, errors: errsLogged }));
+    await own.close(); return got;
+  };
+  const well = (g, n) => g.screen === "live" && g.convo && g.live === 1 && g.socks === n && g.sent > 5 && !g.errors.length;
+  let g = await net(["slow", "ok"], (q) => q.evaluate(() => { changeDirection("listen"); }));
+  ok("mode switched while connecting: no false error, the conversation goes on", well(g, 2) && g.dir === "listen", JSON.stringify(g));
+  g = await net(["fail", "ok"]); ok("first connection fails: tried again, no error", well(g, 2), JSON.stringify(g));
+  g = await net(["refuse", "ok"]); ok("key refused after opening: connects again with a new key", well(g, 2), JSON.stringify(g));
+  g = await net(["drop", "ok"]); ok("dropped mid-conversation: reconnects", well(g, 2), JSON.stringify(g));
+  g = await net(["drop", "fail", "fail", "ok"]); ok("speech during a reconnect is kept and sent (over 1 s of it)", g.live === 1 && g.sent > 20, JSON.stringify(g));
+  g = await net(["fail"]); ok("never reachable: three tries, then one error with its reason logged", g.screen === "home" && g.socks === 3 && g.errors.length === 1 && /closed 1006.*online.*tries 3/.test(g.errors[0]), JSON.stringify(g));
+  g = await net(["refuse"]); ok("always refused: stops trying, and the reason is logged", g.socks === 3 && g.errors.length === 1 && g.errors[0].includes("401 Incorrect API key"), JSON.stringify(g));
+  g = await net(["refuse", "ok"], null, "on"); ok("refused while the voice call is still connecting: reconnects, no error", well(g, 2), JSON.stringify(g));
+}
+// The voice call on a bad network, with a scripted RTCPeerConnection; Soniox stays up (or is down, when sx is false)
+if (which === "chrome" && runs("voice")) {
+  const call = async (script, { act, sx = true, wait = 3000 } = {}) => {
+    const own = await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: "block", isMobile: true, hasTouch: true, permissions: ["microphone"] });
+    const q = await own.newPage(); q.on("pageerror", (e) => errs.push(e.message));
+    await q.route("**/api/**", (r) => { const k = r.request().url().endsWith("soniox-key");
+      r.fulfill({ status: k && !sx ? 500 : 200, contentType: "application/json", body: k ? '{"key":"temp"}' : '{"value":"ek","language":"en"}' }); });
+    await q.route("https://api.openai.com/v1/realtime/translations/calls", (r) => r.fulfill({ status: 200, contentType: "text/plain", body: "answer" }));
+    await q.addInitScript((script) => {
+      window.calls = [];
+      window.WebSocket = class { constructor() { this.readyState = 0; setTimeout(() => { this.readyState = 1; this.onopen?.(); }, 30); } send() {} close() { this.readyState = 3; } };
+      window.RTCPeerConnection = class {
+        constructor() { this.connectionState = "new"; this.how = script[Math.min(calls.length, script.length - 1)]; calls.push(this); }
+        addTrack() {} createDataChannel() { return this.ch = { close() {} }; }
+        async createOffer() { return { sdp: "offer" }; } async setLocalDescription() {}
+        async setRemoteDescription() {
+          const at = (ms, s) => setTimeout(() => this.to(s), ms);
+          if (this.how === "never") { at(50, "failed"); return; }
+          at(50, "connected");
+          if (this.how === "drop") at(400, "failed");
+          if (this.how === "dip") { at(400, "disconnected"); at(1400, "connected"); }
+          if (this.how === "gone") at(400, "disconnected");
+          if (this.how === "ended") setTimeout(() => { if (!this.shut) this.ch.onclose?.(); }, 400);
+        }
+        to(s) { if (this.shut) return; this.connectionState = s; this.onconnectionstatechange?.(); }
+        close() { this.shut = true; this.connectionState = "closed"; }
+      };
+      localStorage.setItem("li.voice", "on");
+    }, script);
+    await q.goto(site.url + "/"); await q.waitForTimeout(400);
+    await q.evaluate((sx) => { window.errsLogged = []; const ev = Sync.event.bind(Sync); Sync.event = (k, d) => { if (k === "error") errsLogged.push(d.msg); return ev(k, d); };
+      state.passcode = "x"; $("#lock").hidden = true; show("home"); state.dir = sx ? "talk" : "listen"; render(); pre.sx = null; pre.oa = null; start(); }, sx);
+    await act?.(q); await q.waitForTimeout(wait);
+    const got = await q.evaluate(() => ({ screen: SCREENS.find((s) => !$("#" + s).hidden), convo: !!state.convo, status: $("#live-status").textContent, calls: calls.length, open: calls.filter((c) => !c.shut).length, up: state.pc?.connectionState || "", errors: errsLogged }));
+    await own.close(); return got;
+  };
+  const well = (g, n) => g.screen === "live" && g.convo && g.calls === n && g.open === 1 && g.up === "connected" && !g.errors.length;
+  const off = (ms, thenOn) => async (q) => { await q.waitForTimeout(ms); await q.evaluate(async (on) => { await setVoice(false); if (on) await setVoice(true); }, thenOn); };
+  let g = await call(["drop", "ok"]); ok("voice call drops: calls again, no error", well(g, 2) && g.status === EN.iTalk, JSON.stringify(g));
+  g = await call(["dip"]); ok("voice call dips for a second: left alone, no second call", well(g, 1), JSON.stringify(g));
+  g = await call(["gone", "ok"], { wait: 5500 }); ok("voice call stays disconnected: calls again", well(g, 2), JSON.stringify(g));
+  g = await call(["ended", "ok"]); ok("voice call closed by OpenAI: calls again", well(g, 2), JSON.stringify(g));
+  g = await call(["never"], { wait: 4000 }); ok("voice never gets through: three calls, then one error with its reason", g.calls === 3 && g.open === 0 && g.errors.length === 1 && /voice failed; no sound, online/.test(g.errors[0]) && g.convo, JSON.stringify(g));
+  g = await call(["drop", "ok"], { act: off(700, false) }); ok("voice switched off while it is calling again: stays off", g.open === 0 && g.convo && !g.errors.length, JSON.stringify(g));
+  g = await call(["drop", "ok"], { act: off(700, true) }); ok("voice off and on while it is calling again: one call, not two", g.open === 1 && g.up === "connected" && !g.errors.length, JSON.stringify(g));
+  g = await call(["ok"], { act: off(0, false) }); ok("voice switched off while connecting: no call left open, conversation goes on", g.screen === "live" && g.convo && g.open === 0 && !g.errors.length, JSON.stringify(g));
+  g = await call(["drop", "ok"], { act: async (q) => { await q.waitForTimeout(700); await q.evaluate(() => stop()); } }); ok("Stop while it is calling again: nothing left open", !g.convo && g.open === 0 && !g.errors.length, JSON.stringify(g));
+  g = await call(["ok", "ok"], { act: async (q) => { await q.waitForTimeout(700); await q.evaluate(() => calls[0].to("failed")); }, sx: false }); ok("OpenAI writing the words too: calls again, status back to Listening", g.open === 1 && !g.errors.length && g.status === EN.listening, JSON.stringify(g));
+  // nobody speaks: everything closes, and Keep going carries on in the same conversation
+  const quiet = async (q, min) => { await q.waitForTimeout(900); await q.evaluate((min) => { addDelta("out", "hello there"); state.convo.start -= 60 * 60000; window.id0 = state.convo.id; state.heard = Date.now() - min * 60000; pauseIfQuiet(); }, min); await q.waitForTimeout(200); };
+  const look = (q) => q.evaluate(() => ({ sheet: !$("#pause-sheet").hidden, open: calls.filter((c) => !c.shut).length, sx: state.ws?.readyState ?? null, mic: !!state.stream, same: state.convo?.id === id0, status: $("#live-status").textContent }));
+  let mid; g = await call(["ok"], { wait: 200, act: async (q) => { await quiet(q, 4); mid = await look(q); } });
+  ok("4 quiet minutes: goes on", !mid.sheet && mid.open === 1 && mid.mic, JSON.stringify(mid));
+  g = await call(["ok"], { wait: 1200, act: async (q) => { await quiet(q, 6); mid = await look(q); mid.text = await q.$eval("#pause-help", (e) => e.textContent); await q.click("#pause-go"); await q.waitForTimeout(800); mid.after = await look(q); } });
+  ok("6 quiet minutes: paused, voice, words and microphone all closed", mid.sheet && mid.open === 0 && mid.sx === null && !mid.mic && mid.same && mid.status === EN.paused && mid.text.includes("5 minutes"), JSON.stringify(mid));
+  ok("Keep going: same conversation, connected again", !mid.after.sheet && mid.after.open === 1 && mid.after.mic && mid.after.same && !g.errors.length, JSON.stringify([mid.after, g]));
+  g = await call(["ok"], { wait: 100, act: async (q) => { await quiet(q, 6); await q.evaluate(() => { state.pausedAt -= 30 * 60000; }); await q.click("#pause-stop"); await q.waitForTimeout(700); mid = await q.evaluate(async () => { const c = await Store.get(id0); return Math.round((c.end - c.start) / 60000); }); } });
+  ok("Stop from there: saved, and the paused time is not counted", !g.convo && g.screen === "transcript-screen" && mid === 30, JSON.stringify([mid, g]));
+  g = await call(["ok"], { wait: 100, act: async (q) => { await quiet(q, 6); await q.route("**/api/session", (r) => r.fulfill({ status: 500, contentType: "application/json", body: '{"error":"down"}' })); await q.click("#pause-go"); await q.waitForTimeout(700); mid = await look(q); } });
+  ok("Keep going fails: still paused, can try again or stop", mid.sheet && mid.open === 0 && !mid.mic && mid.same, JSON.stringify(mid));
+}
+const done = async () => {
+  ok("no page errors", errs.length === 0, errs.join(" ; "));
+  await b.close(); site.close();
+  console.log(`\n${which}${part && " " + part}: ${fails ? fails + " FAILED" : "all passed"}`);
+  process.exit(fails ? 1 : 0);
+};
+if (!runs("rest")) await done();
 
 await p.goto(site.url + "/"); await W(1200);
 ok("opens on the lock", (await vis()) === "lock");
@@ -262,98 +404,6 @@ ok("voice back on", (await ls("voice")) === "on" && !(await p.evaluate(() => $("
   await p.evaluate(async () => { await changeDirection("listen"); setVoice(true); state.labels = "on"; });
 }
 }
-// The Soniox connection on a bad network, with a scripted WebSocket: each entry says how the next connection behaves
-if (which === "chrome") {
-  const net = async (script, act, voice = "off") => {
-    // its own context: nothing it saves reaches the page the other checks use
-    const own = await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: "block", isMobile: true, hasTouch: true, permissions: ["microphone"] });
-    const q = await own.newPage(); q.on("pageerror", (e) => errs.push(e.message));
-    await q.route("**/api/**", async (r) => {
-      const u = r.request().url();
-      if (u.endsWith("/api/session")) await new Promise((z) => setTimeout(z, 2500));
-      r.fulfill({ status: u.endsWith("/api/session") ? 500 : 200, contentType: "application/json", body: u.endsWith("soniox-key") ? '{"key":"temp"}' : "{}" }).catch(() => {});
-    });
-    await q.addInitScript(([script, voice]) => {
-      window.socks = [];
-      window.WebSocket = class {
-        constructor() { this.readyState = 0; this.how = script[Math.min(socks.length, script.length - 1)]; this.sent = 0; socks.push(this);
-          if (this.how === "fail") setTimeout(() => this.end(1006), 50); else setTimeout(() => this.open(), this.how === "slow" ? 1500 : 50); }
-        open() { if (this.readyState) return; this.readyState = 1; this.onopen?.();
-          if (this.how === "refuse") setTimeout(() => { this.onmessage?.({ data: '{"error_code":401,"error_message":"Incorrect API key"}' }); this.end(1000); }, 100);
-          if (this.how === "drop") setTimeout(() => this.end(1006), 1200); }
-        end(code) { if (this.readyState === 3) return; const early = !this.readyState; this.readyState = 3; if (early) this.onerror?.({}); this.onclose?.({ code }); }
-        send(d) { if (typeof d !== "string") this.sent++; }
-        close() { setTimeout(() => this.end(1006)); }
-      };
-      localStorage.setItem("li.voice", voice);
-    }, [script, voice]);
-    await q.goto(site.url + "/"); await q.waitForTimeout(400);
-    await q.evaluate(async () => { window.errsLogged = []; const ev = Sync.event.bind(Sync); Sync.event = (k, d) => { if (k === "error") errsLogged.push(d.msg); return ev(k, d); };
-      state.passcode = "x"; $("#lock").hidden = true; show("home"); await changeDirection("talk"); pre.sx = null; pre.oa = null; start(); });
-    await q.waitForTimeout(700); await act?.(q); await q.waitForTimeout(voice === "on" ? 1200 : 4200);
-    const got = await q.evaluate(() => ({ screen: SCREENS.find((s) => !$("#" + s).hidden), convo: !!state.convo, dir: state.dir, status: $("#live-status").textContent, socks: socks.length, live: socks.filter((w) => w.readyState === 1).length, sent: socks.at(-1).sent, errors: errsLogged }));
-    await own.close(); return got;
-  };
-  const well = (g, n) => g.screen === "live" && g.convo && g.live === 1 && g.socks === n && g.sent > 5 && !g.errors.length;
-  let g = await net(["slow", "ok"], (q) => q.evaluate(() => { changeDirection("listen"); }));
-  ok("mode switched while connecting: no false error, the conversation goes on", well(g, 2) && g.dir === "listen", JSON.stringify(g));
-  g = await net(["fail", "ok"]); ok("first connection fails: tried again, no error", well(g, 2), JSON.stringify(g));
-  g = await net(["refuse", "ok"]); ok("key refused after opening: connects again with a new key", well(g, 2), JSON.stringify(g));
-  g = await net(["drop", "ok"]); ok("dropped mid-conversation: reconnects", well(g, 2), JSON.stringify(g));
-  g = await net(["drop", "fail", "fail", "ok"]); ok("speech during a reconnect is kept and sent (over 1 s of it)", g.live === 1 && g.sent > 20, JSON.stringify(g));
-  g = await net(["fail"]); ok("never reachable: three tries, then one error with its reason logged", g.screen === "home" && g.socks === 3 && g.errors.length === 1 && /closed 1006.*online.*tries 3/.test(g.errors[0]), JSON.stringify(g));
-  g = await net(["refuse"]); ok("always refused: stops trying, and the reason is logged", g.socks === 3 && g.errors.length === 1 && g.errors[0].includes("401 Incorrect API key"), JSON.stringify(g));
-  g = await net(["refuse", "ok"], null, "on"); ok("refused while the voice call is still connecting: reconnects, no error", well(g, 2), JSON.stringify(g));
-}
-// The voice call on a bad network, with a scripted RTCPeerConnection; Soniox stays up (or is down, when sx is false)
-if (which === "chrome") {
-  const call = async (script, { act, sx = true, wait = 3000 } = {}) => {
-    const own = await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: "block", isMobile: true, hasTouch: true, permissions: ["microphone"] });
-    const q = await own.newPage(); q.on("pageerror", (e) => errs.push(e.message));
-    await q.route("**/api/**", (r) => { const k = r.request().url().endsWith("soniox-key");
-      r.fulfill({ status: k && !sx ? 500 : 200, contentType: "application/json", body: k ? '{"key":"temp"}' : '{"value":"ek","language":"en"}' }); });
-    await q.route("https://api.openai.com/v1/realtime/translations/calls", (r) => r.fulfill({ status: 200, contentType: "text/plain", body: "answer" }));
-    await q.addInitScript((script) => {
-      window.calls = [];
-      window.WebSocket = class { constructor() { this.readyState = 0; setTimeout(() => { this.readyState = 1; this.onopen?.(); }, 30); } send() {} close() { this.readyState = 3; } };
-      window.RTCPeerConnection = class {
-        constructor() { this.connectionState = "new"; this.how = script[Math.min(calls.length, script.length - 1)]; calls.push(this); }
-        addTrack() {} createDataChannel() { return this.ch = { close() {} }; }
-        async createOffer() { return { sdp: "offer" }; } async setLocalDescription() {}
-        async setRemoteDescription() {
-          const at = (ms, s) => setTimeout(() => this.to(s), ms);
-          if (this.how === "never") { at(50, "failed"); return; }
-          at(50, "connected");
-          if (this.how === "drop") at(400, "failed");
-          if (this.how === "dip") { at(400, "disconnected"); at(1400, "connected"); }
-          if (this.how === "gone") at(400, "disconnected");
-          if (this.how === "ended") setTimeout(() => { if (!this.shut) this.ch.onclose?.(); }, 400);
-        }
-        to(s) { if (this.shut) return; this.connectionState = s; this.onconnectionstatechange?.(); }
-        close() { this.shut = true; this.connectionState = "closed"; }
-      };
-      localStorage.setItem("li.voice", "on");
-    }, script);
-    await q.goto(site.url + "/"); await q.waitForTimeout(400);
-    await q.evaluate((sx) => { window.errsLogged = []; const ev = Sync.event.bind(Sync); Sync.event = (k, d) => { if (k === "error") errsLogged.push(d.msg); return ev(k, d); };
-      state.passcode = "x"; $("#lock").hidden = true; show("home"); state.dir = sx ? "talk" : "listen"; render(); pre.sx = null; pre.oa = null; start(); }, sx);
-    await act?.(q); await q.waitForTimeout(wait);
-    const got = await q.evaluate(() => ({ screen: SCREENS.find((s) => !$("#" + s).hidden), convo: !!state.convo, status: $("#live-status").textContent, calls: calls.length, open: calls.filter((c) => !c.shut).length, up: state.pc?.connectionState || "", errors: errsLogged }));
-    await own.close(); return got;
-  };
-  const well = (g, n) => g.screen === "live" && g.convo && g.calls === n && g.open === 1 && g.up === "connected" && !g.errors.length;
-  const off = (ms, thenOn) => async (q) => { await q.waitForTimeout(ms); await q.evaluate(async (on) => { await setVoice(false); if (on) await setVoice(true); }, thenOn); };
-  let g = await call(["drop", "ok"]); ok("voice call drops: calls again, no error", well(g, 2) && g.status === EN.iTalk, JSON.stringify(g));
-  g = await call(["dip"]); ok("voice call dips for a second: left alone, no second call", well(g, 1), JSON.stringify(g));
-  g = await call(["gone", "ok"], { wait: 5500 }); ok("voice call stays disconnected: calls again", well(g, 2), JSON.stringify(g));
-  g = await call(["ended", "ok"]); ok("voice call closed by OpenAI: calls again", well(g, 2), JSON.stringify(g));
-  g = await call(["never"], { wait: 4000 }); ok("voice never gets through: three calls, then one error with its reason", g.calls === 3 && g.open === 0 && g.errors.length === 1 && /voice failed; no sound, online/.test(g.errors[0]) && g.convo, JSON.stringify(g));
-  g = await call(["drop", "ok"], { act: off(700, false) }); ok("voice switched off while it is calling again: stays off", g.open === 0 && g.convo && !g.errors.length, JSON.stringify(g));
-  g = await call(["drop", "ok"], { act: off(700, true) }); ok("voice off and on while it is calling again: one call, not two", g.open === 1 && g.up === "connected" && !g.errors.length, JSON.stringify(g));
-  g = await call(["ok"], { act: off(0, false) }); ok("voice switched off while connecting: no call left open, conversation goes on", g.screen === "live" && g.convo && g.open === 0 && !g.errors.length, JSON.stringify(g));
-  g = await call(["drop", "ok"], { act: async (q) => { await q.waitForTimeout(700); await q.evaluate(() => stop()); } }); ok("Stop while it is calling again: nothing left open", !g.convo && g.open === 0 && !g.errors.length, JSON.stringify(g));
-  g = await call(["ok", "ok"], { act: async (q) => { await q.waitForTimeout(700); await q.evaluate(() => calls[0].to("failed")); }, sx: false }); ok("OpenAI writing the words too: calls again, status back to Listening", g.open === 1 && !g.errors.length && g.status === EN.listening, JSON.stringify(g));
-}
 // history and transcript
 await tap("#open-history"); await W(600);
 ok("history lists the kept conversation", (await vis()) === "history" && (await p.$$(".item")).length >= 1 && (await txt("#history-count")) !== "");
@@ -470,6 +520,7 @@ await q.fill("#lock-input", "main-test"); await q.press("#lock-input", "Enter");
 const qh = (s) => q.$eval(s, (e) => e.hidden);
 ok("welcome sheet after unlock", !(await qh("#welcome-sheet")));
 ok("shared passcode: no switch, says saved online", (await qh("#welcome-switch")) && (await q.$eval("#welcome-save-label", (e) => e.textContent)) === EN.savedOnline);
+ok("welcome sheet says whose accounts it runs on", (await q.$eval("#welcome-sheet", (e) => e.innerText)).includes(EN.personalNote));
 ok("nothing online before the sheet is answered", sql("select count(*) n from convs")[0].n === 0 && sql("select count(*) n from devices")[0].n === 0);
 await q.fill("#welcome-name", "Arun"); await q.click("#welcome-form .primary"); await q.waitForTimeout(1500);
 ok("sheet closes, name kept", (await qh("#welcome-sheet")) && (await q.evaluate(() => localStorage.getItem("li.name"))) === "Arun");
@@ -484,6 +535,22 @@ ok("usage: stop counted with its length", stopEv.length === 1 && JSON.parse(stop
 ok("usage: open counted", sql("select count(*) n from events where kind = 'open'")[0].n === 1);
 await q.reload(); await q.waitForTimeout(2000);
 ok("sheet not shown again once answered", await qh("#welcome-sheet"));
+{ // the phone closes the app in the middle of a conversation
+  await q.evaluate(async () => { state.convo = { id: "cut1", start: Date.now() - 60000, end: 0, segs: [{ t: Date.now(), kind: "out", lang: "en", text: "half" }] }; Sync.expect("cut1"); await Store.put(state.convo); await Sync.flush(); });
+  ok("a running conversation is not uploaded half way", !sql("select id from convs").some((r) => r.id === "cut1"));
+  await q.reload(); await q.waitForTimeout(2000);
+  ok("interrupted conversation goes up on the next open", sql("select id from convs").some((r) => r.id === "cut1"));
+  const put = (id, n) => q.evaluate(async ([id, n]) => { $("#toast").textContent = ""; await Store.put({ id, start: Date.now() - 9e6, end: Date.now(), segs: Array.from({ length: n * 2 }, (_, i) => ({ t: 1e12 + i, tl: 1e12 + i, kind: i % 2 ? "out" : "src", dir: "listen", speaker: "1", lang: i % 2 ? "en" : "ja", text: i % 2 ? "We should confirm the delivery date with the supplier before the end of the month." : "月末までに納期を仕入先に確認しておいたほうがいいと思います。" })) }); Sync.enqueue("put", id); }, [id, n]).then(() => q.waitForTimeout(1500));
+  await put("long1", 3600);
+  ok("a 4-hour conversation is saved online", sql("select id from convs").some((r) => r.id === "long1"));
+  await put("huge1", 9000);
+  ok("too long even for that: says so", !sql("select id from convs").some((r) => r.id === "huge1") && (await q.$eval("#toast", (e) => e.textContent)) === EN.notSavedOnline);
+  // someone who answered the sheet before the line about accounts existed
+  await q.evaluate(async () => { localStorage.removeItem("li.note"); for (const id of ["cut1", "long1", "huge1"]) { await Store.remove(id); Sync.enqueue("del", id); } }); await q.waitForTimeout(800);
+  await q.reload(); await q.waitForTimeout(1500); const once = !(await qh("#welcome-sheet")); await q.click("#welcome-form .primary"); await q.waitForTimeout(400);
+  await q.reload(); await q.waitForTimeout(1500);
+  ok("people already using the app see the accounts line once", once && (await qh("#welcome-sheet")));
+}
 await q.evaluate(() => openTranscript("old1")); await q.waitForTimeout(500);
 await q.click("#t-rename"); await q.fill("#name-input", "Old talk"); await q.click("#name-form .primary"); await q.waitForTimeout(1500);
 ok("the name goes to the online copy", JSON.parse(sql("select body from convs where id = 'old1'")[0].body).title === "Old talk");
@@ -515,6 +582,8 @@ ok("own keys, switched on in Settings: uploaded", sql("select id from convs").so
 // delete everything online
 await q.click("#wipe-open"); await q.click("#wipe-go"); await q.waitForTimeout(1000);
 ok("Delete my online copy empties it", sql("select count(*) n from convs where fp = ?", d1[0].fp)[0].n === 0);
+await q.reload(); await q.waitForTimeout(2000);
+ok("and the next open does not send it all again", sql("select count(*) n from convs where fp = ?", d1[0].fp)[0].n === 0);
 ok("no passcode or key in any request body", sent.every((s) => { const body = s.slice(s.lastIndexOf("}") + 1); return !/main-test|own-test|sk-test-own|sx-test-own/.test(body); }));
 // admin page
 const a = await page2();
@@ -540,7 +609,4 @@ ok("admin: a conversation opens as a transcript", !(await a.$eval("#tr", (e) => 
 await a.setViewportSize({ width: 390, height: 844 }); await a.waitForTimeout(200);
 ok("admin on a phone: still no page scroll", await a.evaluate(() => document.scrollingElement.scrollHeight <= innerHeight + 1));
 
-ok("no page errors", errs.length === 0, errs.join(" ; "));
-await b.close(); site.close();
-console.log(`\n${which}: ${fails ? fails + " FAILED" : "all passed"}`);
-process.exit(fails ? 1 : 0);
+await done();

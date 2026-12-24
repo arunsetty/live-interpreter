@@ -172,5 +172,11 @@
   "voiceTitle": "Suara terjemahan",
   "voiceHelp": "Mati hanya menampilkan teks, tanpa suara di earbud, dan biasanya mulai lebih cepat. Tombol speaker di layar langsung melakukan hal yang sama.",
   "voiceOnToast": "Suara aktif",
-  "voiceOffToast": "Suara mati: hanya teks"
+  "voiceOffToast": "Suara mati: hanya teks",
+  "paused": "Dijeda",
+  "pausedTitle": "Masih di sana?",
+  "pausedHelp": "Tidak ada yang berbicara selama {n} menit, jadi terjemahan dijeda. Percakapan sejauh ini sudah disimpan.",
+  "tooManyTries": "Terlalu banyak percobaan yang salah. Tunggu 15 menit, lalu coba lagi.",
+  "notSavedOnline": "Percakapan ini terlalu panjang untuk disimpan online, atau salinan online sudah penuh. Percakapan masih ada di perangkat ini.",
+  "personalNote": "Aplikasi ini berjalan dengan akun pribadi pemiliknya. Jangan gunakan untuk percakapan rahasia."
 }

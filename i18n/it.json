@@ -172,5 +172,11 @@
   "voiceTitle": "Voce tradotta",
   "voiceHelp": "Spenta mostra solo il testo, senza nulla negli auricolari, e di solito parte più in fretta. Il pulsante altoparlante nella schermata dal vivo fa lo stesso.",
   "voiceOnToast": "Voce attiva",
-  "voiceOffToast": "Voce spenta: solo testo"
+  "voiceOffToast": "Voce spenta: solo testo",
+  "paused": "In pausa",
+  "pausedTitle": "Ci sei ancora?",
+  "pausedHelp": "Nessuno parla da {n} minuti, quindi la traduzione è in pausa. Quanto detto finora è salvato.",
+  "tooManyTries": "Troppi tentativi errati. Attendi 15 minuti e riprova.",
+  "notSavedOnline": "Questa conversazione è troppo lunga per essere salvata online, oppure la copia online è piena. È ancora su questo dispositivo.",
+  "personalNote": "Questa app usa gli account personali del suo proprietario. Non usarla per conversazioni riservate."
 }
