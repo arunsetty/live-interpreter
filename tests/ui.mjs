@@ -243,7 +243,7 @@ ok("voice back on", (await ls("voice")) === "on" && !(await p.evaluate(() => $("
   await p.route("**/api/**", async (r) => { const q = r.request(); const res = await worker.fetch(new Request(q.url(), { method: q.method(), headers: q.headers(), body: q.postData() || undefined }), env); r.fulfill({ status: res.status, contentType: "application/json", body: await res.text() }); });
   await p.route("**/api/soniox-key", (r) => r.fulfill({ status: 500, contentType: "application/json", body: '{"error":"down"}' }));
   let sess = 0; const c2 = (q) => { if (q.url().endsWith("/api/session")) sess++; }; p.on("request", c2);
-  await p.evaluate(() => { pre.oa = null; pre.sx = null; });
+  await p.evaluate(() => { nav.replace({ v: "home" }); show("home"); pre.oa = null; pre.sx = null; }); // Start is only on Home
   await tap("#go"); await W(1800);
   ok("Soniox down: falls back to OpenAI for the words", sess >= 1 && (await p.evaluate(() => diagLines.join("\n"))).includes("OpenAI writes the words"), String(sess));
   await p.evaluate(() => { if (state.convo) stop(); }); await W(800);
@@ -261,6 +261,49 @@ ok("voice back on", (await ls("voice")) === "on" && !(await p.evaluate(() => $("
   await p.unroute("**/api/soniox-key");
   await p.evaluate(async () => { await changeDirection("listen"); setVoice(true); state.labels = "on"; });
 }
+}
+// The Soniox connection on a bad network, with a scripted WebSocket: each entry says how the next connection behaves
+if (which === "chrome") {
+  const net = async (script, act, voice = "off") => {
+    // its own context: nothing it saves reaches the page the other checks use
+    const own = await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: "block", isMobile: true, hasTouch: true, permissions: ["microphone"] });
+    const q = await own.newPage(); q.on("pageerror", (e) => errs.push(e.message));
+    await q.route("**/api/**", async (r) => {
+      const u = r.request().url();
+      if (u.endsWith("/api/session")) await new Promise((z) => setTimeout(z, 2500));
+      r.fulfill({ status: u.endsWith("/api/session") ? 500 : 200, contentType: "application/json", body: u.endsWith("soniox-key") ? '{"key":"temp"}' : "{}" }).catch(() => {});
+    });
+    await q.addInitScript(([script, voice]) => {
+      window.socks = [];
+      window.WebSocket = class {
+        constructor() { this.readyState = 0; this.how = script[Math.min(socks.length, script.length - 1)]; this.sent = 0; socks.push(this);
+          if (this.how === "fail") setTimeout(() => this.end(1006), 50); else setTimeout(() => this.open(), this.how === "slow" ? 1500 : 50); }
+        open() { if (this.readyState) return; this.readyState = 1; this.onopen?.();
+          if (this.how === "refuse") setTimeout(() => { this.onmessage?.({ data: '{"error_code":401,"error_message":"Incorrect API key"}' }); this.end(1000); }, 100);
+          if (this.how === "drop") setTimeout(() => this.end(1006), 1200); }
+        end(code) { if (this.readyState === 3) return; const early = !this.readyState; this.readyState = 3; if (early) this.onerror?.({}); this.onclose?.({ code }); }
+        send(d) { if (typeof d !== "string") this.sent++; }
+        close() { setTimeout(() => this.end(1006)); }
+      };
+      localStorage.setItem("li.voice", voice);
+    }, [script, voice]);
+    await q.goto(site.url + "/"); await q.waitForTimeout(400);
+    await q.evaluate(async () => { window.errsLogged = []; const ev = Sync.event.bind(Sync); Sync.event = (k, d) => { if (k === "error") errsLogged.push(d.msg); return ev(k, d); };
+      state.passcode = "x"; $("#lock").hidden = true; show("home"); await changeDirection("talk"); pre.sx = null; pre.oa = null; start(); });
+    await q.waitForTimeout(700); await act?.(q); await q.waitForTimeout(voice === "on" ? 1200 : 4200);
+    const got = await q.evaluate(() => ({ screen: SCREENS.find((s) => !$("#" + s).hidden), convo: !!state.convo, dir: state.dir, status: $("#live-status").textContent, socks: socks.length, live: socks.filter((w) => w.readyState === 1).length, sent: socks.at(-1).sent, errors: errsLogged }));
+    await own.close(); return got;
+  };
+  const well = (g, n) => g.screen === "live" && g.convo && g.live === 1 && g.socks === n && g.sent > 5 && !g.errors.length;
+  let g = await net(["slow", "ok"], (q) => q.evaluate(() => { changeDirection("listen"); }));
+  ok("mode switched while connecting: no false error, the conversation goes on", well(g, 2) && g.dir === "listen", JSON.stringify(g));
+  g = await net(["fail", "ok"]); ok("first connection fails: tried again, no error", well(g, 2), JSON.stringify(g));
+  g = await net(["refuse", "ok"]); ok("key refused after opening: connects again with a new key", well(g, 2), JSON.stringify(g));
+  g = await net(["drop", "ok"]); ok("dropped mid-conversation: reconnects", well(g, 2), JSON.stringify(g));
+  g = await net(["drop", "fail", "fail", "ok"]); ok("speech during a reconnect is kept and sent (over 1 s of it)", g.live === 1 && g.sent > 20, JSON.stringify(g));
+  g = await net(["fail"]); ok("never reachable: three tries, then one error with its reason logged", g.screen === "home" && g.socks === 3 && g.errors.length === 1 && /closed 1006.*online.*tries 3/.test(g.errors[0]), JSON.stringify(g));
+  g = await net(["refuse"]); ok("always refused: stops trying, and the reason is logged", g.socks === 3 && g.errors.length === 1 && g.errors[0].includes("401 Incorrect API key"), JSON.stringify(g));
+  g = await net(["refuse", "ok"], null, "on"); ok("refused while the voice call is still connecting: reconnects, no error", well(g, 2), JSON.stringify(g));
 }
 // history and transcript
 await tap("#open-history"); await W(600);

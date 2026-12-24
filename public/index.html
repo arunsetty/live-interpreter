@@ -1136,7 +1136,8 @@ function setStatus(key, kind = "") {
   $("#home-status").textContent = text; $("#home-dot").className = "dot " + kind;
   $("#live-status").textContent = text; $("#live-dot").className = "dot " + (kind || "live");
 }
-function showError(msg) { Sync.event("error", { msg: String(msg).slice(0, 200) }); $("#errors").textContent = msg; $("#live-error").textContent = msg; setStatus("error", "err"); diag("ERROR " + msg); }
+// why: the technical reason, for the admin page's error list only.
+function showError(msg, why = "") { Sync.event("error", { msg: (msg + (why ? ` [${why}]` : "")).slice(0, 200) }); $("#errors").textContent = msg; $("#live-error").textContent = msg; setStatus("error", "err"); diag("ERROR " + msg); }
 function pressOnly(container, btn) { container.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b === btn))); }
 
 const WIDE = matchMedia("(min-width: 820px)");
@@ -1176,7 +1177,7 @@ async function changeDirection(dir) {
   const lang = dir === "speak" ? langName(state.them, state.me, false) : langName(state.me, state.me, false);
   toast(t(dir === "speak" ? "liveSpeak" : "liveListen", { lang }));
   disconnect();
-  try { await connect(); } catch (err) { if (err.message !== "stopped" && err.message !== "locked") showError(err.message); }
+  try { await connect(); } catch (err) { if (err.message !== "stopped" && err.message !== "locked") showError(err.message, err.why); }
 }
 
 makeMenu($("#menu-me"), state.me, (v) => setMyLanguage(v));
@@ -1413,17 +1414,42 @@ async function sonioxKey(quiet = false) {
   if (!r.ok) throw new Error(j.error || `Speaker labels failed (${r.status})`);
   return j.key;
 }
-// Runs alongside the OpenAI call set-up. ctx is this session's audio; if Start failed or was stopped while a step
-// here was waiting, disconnect() has closed it, and this stops instead of opening a socket nobody will close.
-async function connectSoniox(keyP) {
-  const ctx = state.audioCtx;
-  const key = await keyP;
-  if (state.audioCtx !== ctx) throw new Error("stopped");
-  const ws = new WebSocket(SONIOX_WS, ["soniox-api-key", key]);
-  state.ws = ws; state.sx = { words: new Map(), speakers: new Set(), t0: 0, done: null };
+/* The Soniox connection. Phones drop connections, and a key fetched ahead can be dead by the time it is used (a sleeping
+   phone's clock stands still), so a failed try is repeated with a new key. alive() throws "stopped" once this session
+   was ended or replaced (Stop, or a switch of mode), so an attempt that was cancelled never reports a failure.
+   onLost runs if the connection ends after it had opened. */
+const SX_FIRST = [300, 900], SX_AGAIN = [300, 900, 2000, 4000, 8000]; // waits between tries, ms
+const SX_OPEN_MS = 6000;
+async function connectSoniox(keyP, alive, onLost, waits = SX_FIRST) {
+  for (let n = 0; ; n++) {
+    try { return await openSoniox(await (keyP || sonioxKey()), alive, onLost); }
+    catch (err) {
+      alive();
+      diag(`speaker labels try ${n + 1} failed: ${err.message} ${err.why || ""}`);
+      if (n >= waits.length) { err.why = `${err.why || ""} tries ${n + 1}`.trim(); throw err; }
+      keyP = null; await sleep(waits[n]); alive();
+    }
+  }
+}
+async function openSoniox(key, alive, onLost) {
+  alive();
+  await startPcm(); alive();
+  const ws = new WebSocket(SONIOX_WS, ["soniox-api-key", key]), at = performance.now();
+  state.ws = ws;
   // A close before it opens (no error event in some browsers) must fail too, or Start would wait forever.
-  await new Promise((ok, fail) => { const no = () => fail(new Error("Could not reach the speaker label service.")); ws.onopen = ok; ws.onerror = no; ws.onclose = no; });
-  if (state.audioCtx !== ctx) { ws.close(); throw new Error("stopped"); }
+  await new Promise((ok, fail) => {
+    let timer = 0;
+    const no = (why) => {
+      clearTimeout(timer); ws.onopen = ws.onerror = ws.onclose = null; ws.close();
+      const err = new Error("Could not reach the speaker label service.");
+      err.why = `${why} after ${Math.round(performance.now() - at)} ms, ${navigator.onLine ? "online" : "offline"}`; fail(err);
+    };
+    timer = setTimeout(() => no("no answer"), SX_OPEN_MS);
+    ws.onopen = () => { clearTimeout(timer); ok(); }; ws.onclose = (e) => no("closed " + e.code);
+    ws.onerror = () => setTimeout(() => { if (ws.onclose) no("error"); }, 50); // the close that follows carries the code
+  });
+  try { alive(); } catch (err) { ws.onclose = null; ws.close(); throw err; }
+  state.sx = { words: new Map(), speakers: new Set(), t0: 0, done: null };
   ws.send(JSON.stringify({
     model: "stt-rt-v6", audio_format: "pcm_s16le", sample_rate: 16000, num_channels: 1,
     language_hints: [...new Set([state.them, state.me])], enable_speaker_diarization: state.labels === "on",
@@ -1432,24 +1458,46 @@ async function connectSoniox(keyP) {
     ...(state.dir === "talk" ? { enable_language_identification: true, translation: { type: "two_way", language_a: state.me, language_b: state.them } }
       : { translation: { type: "one_way", target_language: target() } }),
   }));
-  ws.onmessage = onSoniox;
-  ws.onclose = (e) => { diag("speaker labels closed " + e.code); state.sx?.done?.(); };
-  const url = URL.createObjectURL(new Blob([PCM_WORKLET], { type: "text/javascript" }));
-  await ctx.audioWorklet.addModule(url); URL.revokeObjectURL(url);
-  const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 7000;
-  const node = new AudioWorkletNode(ctx, "pcm16k");
-  const mute = ctx.createGain(); mute.gain.value = 0;
-  state.meterSource.connect(lp); lp.connect(node); node.connect(mute); mute.connect(ctx.destination);
-  node.port.onmessage = (e) => {
-    if (ws.readyState !== 1) return;
-    if (!state.sx.t0) state.sx.t0 = Date.now() - 100; // each chunk is 100 ms of audio
-    ws.send(e.data);
+  let why = "";
+  ws.onmessage = (ev) => { why = onSoniox(ev) || why; };
+  ws.onclose = (e) => {
+    diag("speaker labels closed " + e.code);
+    if (state.sx?.done) { state.sx.done(); return; } // finishing: this close was asked for
+    if (state.ws === ws) onLost(why || "closed " + e.code, performance.now() - at);
   };
+  sendPcm();
   diag("speaker labels connected");
+}
+/* The mic as 100 ms pieces for Soniox. Made once per session; while no connection is open the last 15 s are kept and
+   sent when it opens, so words said during a reconnect are not lost. */
+const PCM_KEEP = 150;
+async function startPcm() {
+  const ctx = state.audioCtx;
+  if (state.pcm?.ctx === ctx) return state.pcm.ready;
+  const pcm = state.pcm = { ctx, wait: [] };
+  return pcm.ready = (async () => {
+    const url = URL.createObjectURL(new Blob([PCM_WORKLET], { type: "text/javascript" }));
+    await ctx.audioWorklet.addModule(url); URL.revokeObjectURL(url);
+    if (state.pcm !== pcm || ctx.state === "closed") return;
+    const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 7000;
+    const node = new AudioWorkletNode(ctx, "pcm16k");
+    const mute = ctx.createGain(); mute.gain.value = 0;
+    state.meterSource.connect(lp); lp.connect(node); node.connect(mute); mute.connect(ctx.destination);
+    node.port.onmessage = (e) => {
+      if (state.pcm !== pcm) return;
+      pcm.wait.push({ at: Date.now() - 100, data: e.data }); if (pcm.wait.length > PCM_KEEP) pcm.wait.shift();
+      sendPcm();
+    };
+  })();
+}
+function sendPcm() {
+  const ws = state.ws, wait = state.pcm?.wait;
+  if (!wait || !state.sx || ws?.readyState !== 1) return;
+  for (const x of wait.splice(0)) { state.sx.t0 ||= x.at; ws.send(x.data); }
 }
 function onSoniox(ev) {
   let msg; try { msg = JSON.parse(ev.data); } catch { return; }
-  if (msg.error_code || msg.error_message) { diag(`speaker labels error: ${msg.error_message || msg.error_type} (${msg.error_code})`); return; }
+  if (msg.error_code || msg.error_message) { const why = `${msg.error_code} ${msg.error_message || msg.error_type}`; diag("speaker labels error: " + why); return why; } // Soniox closes next
   const sx = state.sx; if (!sx) return;
   if (state.dir === "talk") { onTalk(msg); return; }
   if (state.sxWords) { onOneWay(msg); return; }
@@ -1746,11 +1794,10 @@ async function setVoice(on) {
   state.voice = on ? "on" : "off"; save("voice", state.voice); syncVoice();
   if (state.convo) toast(t(on ? "voiceOnToast" : "voiceOffToast"));
   if (!state.convo || !state.sxWords) return; // OpenAI writes the words: off only mutes it
-  const convo = state.convo;
   if (!on && state.pc) { state.dc?.close(); state.pc.close(); state.pc = null; state.dc = null; $("#out").srcObject = null; diag("voice off: OpenAI call closed"); }
   else if (on && !state.pc && state.sendStream) {
     const t0 = performance.now();
-    const alive = () => { if (state.convo !== convo) throw new Error("stopped"); };
+    const alive = aliveNow();
     try { await openVoice(takeKey("oa", target()) || mintOpenAI(target()), false, alive, () => Math.round(performance.now() - t0)); }
     catch (err) { if (err.message !== "stopped" && err.message !== "locked") toast(err.message); }
   }
@@ -1796,6 +1843,11 @@ setInterval(prefetchKeys, 7000); // cheap: it only fetches a key when the last o
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { pre.active = performance.now(); prefetchKeys(); } });
 document.addEventListener("pointerdown", () => { pre.active = performance.now(); prefetchKeys(); }, { capture: true, passive: true });
 
+// A check that this session is still the one running: disconnect() ends it, also when a switch of mode starts another.
+function aliveNow() {
+  const run = state.run, convo = state.convo;
+  return () => { if (state.run !== run || state.convo !== convo) throw new Error("stopped"); };
+}
 async function connect() {
   // Conversation mode on a laptop may play the translation out loud: cancel it so it is not heard as a third speaker.
   const audio = { echoCancellation: state.dir === "talk", noiseSuppression: false, autoGainControl: true };
@@ -1804,8 +1856,8 @@ async function connect() {
   const wantLabels = sxText(); // Soniox: the words on screen (and speaker labels when on)
   state.sxWords = wantLabels;
   // These three don't depend on each other, so they are asked for at the same time.
-  const convo = state.convo, t0 = state.t0, ms = () => Math.round(performance.now() - t0);
-  const alive = () => { if (state.convo !== convo) throw new Error("stopped"); }; // Stop was pressed while connecting
+  const t0 = state.t0, ms = () => Math.round(performance.now() - t0);
+  const alive = aliveNow(); // Stop was pressed, or the mode switched, while connecting
   // When Soniox writes the words and the voice is off, nothing is needed from OpenAI, so it is not called.
   const needVoice = !(wantLabels && state.voice === "off");
   const preKey = needVoice ? takeKey("oa", target()) : null, preSx = wantLabels ? takeKey("sx") : null;
@@ -1816,48 +1868,72 @@ async function connect() {
   const sxKeyP = wantLabels ? (preSx || sonioxKey()) : null;
   [micP, keyP, sxKeyP].forEach((x) => x?.catch(() => {})); // each is awaited below; this only silences an early failure
   keyP?.then(() => { state.steps.key = ms(); }, () => {});
-  state.stream = await micP;
+  const mic = await micP;
+  try { alive(); } catch (err) { mic.getTracks().forEach((tr) => tr.stop()); throw err; }
+  state.stream = mic;
   state.steps.mic = ms();
-  if (state.convo !== convo) { state.stream.getTracks().forEach((tr) => tr.stop()); throw new Error("stopped"); }
   diag("mic: " + (state.stream.getAudioTracks()[0]?.label || "unknown"));
   listMics().catch(() => {});
   state.sendStream = buildSendStream(state.stream);
   diag("mic boost: " + state.boost);
-  // Soniox connects while OpenAI sets up the call below.
-  const sxP = sxKeyP ? connectSoniox(sxKeyP) : null;
-  sxP?.catch(() => {});
-
-  if (needVoice) await openVoice(keyP, !!preKey, alive, ms);
-  else diag("voice off: text only, OpenAI not used");
-  startMeter();
-  state.open = { src: null, out: null };
   const liveStatus = () => {
     setStatus(state.dir === "listen" ? "listening" : state.dir === "speak" ? "speaking" : "iTalk", "live"); // iTalk = "Conversation"
     const w = $("#waiting"); if (w) { w.dataset.i18n = "waiting"; w.textContent = t("waiting"); }
   };
-  // Soniox finishes connecting on its own; the voice does not wait for it. Its words are what the screen shows, so
-  // the status turns live when it is ready (at once when the voice is on and it is a one-way mode).
-  if (!sxP) { liveStatus(); return; }
-  if (!talk && needVoice) liveStatus();
+  const live = () => { try { alive(); return true; } catch { return false; } };
   // If Soniox fails in a one-way mode, OpenAI writes the words instead (opening its call, muted, if the voice is off).
+  let voiceP = null;
   const fallBack = async (err) => {
+    await voiceP; // a voice call still being set up is the one to use
     diag("Soniox off, OpenAI writes the words: " + err.message);
     state.ws?.close(); state.ws = null; state.sx = null; state.sxWords = false;
     if (!state.pc) await openVoice(takeKey("oa", target()) || mintOpenAI(target()), false, alive, ms);
     liveStatus(); toast(t("labelsUnavailable"));
   };
+  // Soniox connects while OpenAI sets up the call below.
+  let quick = 0; // connections in a row that ended within seconds: a refusal, not a bad moment
+  const onLost = async (why, lived) => {
+    quick = lived < 5000 ? quick + 1 : 0;
+    try {
+      alive();
+      diag("speaker labels lost: " + why);
+      if (quick > 2) throw Object.assign(new Error(t("connectionLost")), { why });
+      setStatus("connecting");
+      if (document.visibilityState === "hidden" && state.audioCtx.state !== "running") { // the phone paused the mic
+        await new Promise((r) => document.addEventListener("visibilitychange", r, { once: true })); alive();
+        state.audioCtx.resume().catch(() => {});
+      }
+      await connectSoniox(null, alive, onLost, SX_AGAIN);
+      liveStatus();
+    } catch (err) {
+      if (err.message === "stopped") return;
+      if (talk) showError(t("connectionLost"), `${why}; ${err.why || err.message}`);
+      else fallBack(err).catch(() => {});
+    }
+  };
+  const sxP = sxKeyP ? connectSoniox(sxKeyP, alive, onLost) : null;
+  sxP?.catch(() => {});
+
+  if (needVoice) await (voiceP = openVoice(keyP, !!preKey, alive, ms));
+  else diag("voice off: text only, OpenAI not used");
+  startMeter();
+  state.open = { src: null, out: null };
+  // Soniox finishes connecting on its own; the voice does not wait for it. Its words are what the screen shows, so
+  // the status turns live when it is ready (at once when the voice is on and it is a one-way mode).
+  if (!sxP) { liveStatus(); return; }
+  if (!talk && needVoice) liveStatus();
   sxP.then(() => {
-    if (state.convo !== convo) return;
+    if (!live()) return;
     state.steps.labels = ms(); diag("Soniox ready: it writes the words"); liveStatus();
   }, (err) => {
-    if (state.convo !== convo || err.message === "stopped" || !needVoice) return;
-    if (talk) { showError(t("talkFailed", { reason: err.message })); return; }
+    if (!live() || err.message === "stopped" || !needVoice) return;
+    if (talk) { showError(t("talkFailed", { reason: err.message }), err.why); return; }
     fallBack(err).catch(() => {});
   });
   if (!needVoice) { // text only: its words are the whole conversation, so Start waits for them
     try { await sxP; } catch (err) {
       if (err.message === "stopped") throw err;
-      if (talk) throw new Error(t("talkFailed", { reason: err.message }));
+      if (talk) throw Object.assign(new Error(t("talkFailed", { reason: err.message })), { why: err.why });
       await fallBack(err);
     }
   }
@@ -1903,12 +1979,13 @@ async function openVoice(keyP, wasAhead, alive, ms) {
 }
 
 function disconnect() {
+  state.run = (state.run || 0) + 1; // whatever is still connecting belongs to the past (see aliveNow)
   state.dc?.close(); state.pc?.close();
   if (state.ws) { state.ws.onclose = null; state.ws.close(); }
   state.ws = null;
   state.stream?.getTracks().forEach((t) => t.stop());
   stopMeter();
-  Object.assign(state, { pc: null, dc: null, stream: null, sx: null });
+  Object.assign(state, { pc: null, dc: null, stream: null, sx: null, pcm: null });
   $("#out").srcObject = null;
 }
 
@@ -1949,7 +2026,7 @@ async function start() {
     await shown;
     if (err.message !== "locked") {
       if (history.state?.v === "live") nav.back(); else nav.replace({ v: "home" });
-      show("home"); showError(err.message || String(err));
+      show("home"); showError(err.message || String(err), err.why);
     }
   } finally { go.disabled = false; go.classList.remove("connecting"); go.querySelector("b").textContent = t("start"); }
 }
