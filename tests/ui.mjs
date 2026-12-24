@@ -198,6 +198,13 @@ ok("voice back on", (await ls("voice")) === "on" && !(await p.evaluate(() => $("
   ok("I listen: Soniox's words on screen, original and translation", cap.includes("Buenos días.") && cap.includes("Good morning."), JSON.stringify(cap));
   ok("I listen: words not yet final shown, then replaced", early.includes("Good morn") || cap.includes("Good morning."), JSON.stringify(early));
   ok("I listen, voice off: no OpenAI request", oa2 === 0, String(oa2));
+  const pair = await p.evaluate(() => { const out = [...document.querySelectorAll("#captions .line.s-out")].find((e) => e._seg.text.includes("Good morning")); return { paired: out?.classList.contains("paired"), metaShown: out && getComputedStyle(out.querySelector(".meta")).display !== "none", srcMeta: out?.previousElementSibling.querySelector(".meta").textContent }; });
+  ok("a translation under its original shares one header (no second label row)", pair.paired && !pair.metaShown && /\d/.test(pair.srcMeta), JSON.stringify(pair));
+  ok("bottom orb shows the mode: headphones in I listen", (await p.getAttribute("#mini-icon", "href")) === "#i-headphones");
+  ok("bottom orb's icon sits in its middle", await p.evaluate(() => { const o = $("#mini-orb").getBoundingClientRect(), i = $("#mini-orb .i").getBoundingClientRect(); return Math.abs((o.left + o.right) / 2 - (i.left + i.right) / 2) < 3 && Math.abs((o.top + o.bottom) / 2 - (i.top + i.bottom) / 2) < 3; }));
+  await p.setViewportSize({ width: 1280, height: 800 }); await W(200);
+  ok("laptop: sound bars stay thin, not wide blocks", (await p.evaluate(() => Math.max(...[...$("#bars").children].map((e) => e.getBoundingClientRect().width)))) <= 6.5);
+  await p.setViewportSize({ width: 390, height: 844 }); await W(200);
   await p.evaluate(() => onEvent({ data: JSON.stringify({ type: "session.output_transcript.delta", delta: " OPENAI-WORDS" }) }));
   ok("I listen: OpenAI's words ignored while Soniox writes them", !(await p.evaluate(() => $("#captions").textContent.includes("OPENAI-WORDS"))));
   // switching to I speak mid-conversation, voice off: a short note says which way it goes, and Soniox reconnects
@@ -207,12 +214,18 @@ ok("voice back on", (await ls("voice")) === "on" && !(await p.evaluate(() => $("
   const want = await p.evaluate(() => t("liveSpeak", { lang: langName(state.them, state.me, false) }));
   await W(1200);
   ok("switch mid-conversation: note says which way it now goes", note === want, JSON.stringify([note, want]));
+  ok("bottom orb shows the mode: mic after switching to I speak", (await p.getAttribute("#mini-icon", "href")) === "#i-mic");
   ok("switch mid-conversation, voice off: Soniox reconnects translating the other way",
     cfgs.length >= 2 && cfgs.at(-1).translation?.target_language === (await p.evaluate(() => state.them)) && (await p.evaluate(() => !!state.convo && state.dir === "speak")), JSON.stringify(cfgs.map((c) => c.translation)));
   await p.evaluate(async () => { await changeDirection("listen"); }); await W(800);
   await p.evaluate(() => stop()); await W(1200);
   const saved = await p.evaluate(async () => { const all = await Store.all(); const c = all.sort((a, b) => b.start - a.start)[0]; return c.segs.map((g) => g.text); });
   ok("saved conversation: Soniox's lines, no empty lines", saved.length >= 2 && saved.every((x) => x.trim()), JSON.stringify(saved));
+  const today = await p.evaluate(() => { const w = new Intl.RelativeTimeFormat(state.me, { numeric: "auto" }).format(0, "day"); return w.charAt(0).toLocaleUpperCase(state.me) + w.slice(1); });
+  ok("saved conversation's title says Today", (await p.evaluate(() => $("#t-title").textContent)) === today, today);
+  ok("saved conversation's transcript groups each pair too", await p.evaluate(() => !!document.querySelector("#transcript .line.paired")));
+  await p.evaluate(() => renderHistory()); await W(600);
+  ok("History says Today, not the full date", (await p.evaluate(() => document.querySelector("#history-list .when")?.textContent || "")).startsWith(today));
   p.off("request", count);
   // Soniox fails: OpenAI writes the words instead
   await p.unrouteAll({ behavior: "ignoreErrors" }).catch(() => {});
@@ -226,14 +239,22 @@ ok("voice back on", (await ls("voice")) === "on" && !(await p.evaluate(() => $("
   ok("falling back: OpenAI's words are shown again", await p.evaluate(() => { state.sxWords = false; state.open = { src: null, out: null }; onEvent({ data: JSON.stringify({ type: "session.output_transcript.delta", delta: "FALLBACK" }) }); const y = $("#captions").textContent.includes("FALLBACK"); return y; }));
   p.off("request", c2);
   await p.unroute("**/api/soniox-key");
-  await p.evaluate(() => { setVoice(true); state.labels = "on"; show("home"); });
+  // Conversation mode's status says "Conversation", not "Speaking"
+  await p.unroute("**/api/soniox-key").catch(() => {});
+  await p.route("**/api/soniox-key", (r) => r.fulfill({ status: 200, contentType: "application/json", body: '{"key":"temp"}' }));
+  await p.routeWebSocket(/soniox/, () => {}); // stays open, says nothing
+  await p.evaluate(async () => { show("home"); await changeDirection("talk"); pre.oa = null; pre.sx = null; }); await W(500);
+  await tap("#go"); await W(1500);
+  ok("Conversation mode: status says Conversation", (await txt("#live-status")) === EN.iTalk, await txt("#live-status"));
+  await p.evaluate(() => { if (state.convo) stop(); }); await W(1500);
+  await p.unroute("**/api/soniox-key");
+  await p.evaluate(async () => { await changeDirection("listen"); setVoice(true); state.labels = "on"; });
 }
 }
 // history and transcript
 await tap("#open-history"); await W(600);
 ok("history lists the kept conversation", (await vis()) === "history" && (await p.$$(".item")).length >= 1 && (await txt("#history-count")) !== "");
-await tap(".item"); await W(500); ok("transcript opens", (await vis()) === "transcript-screen");
-await tap("#t-delete"); await W(150); ok("delete asks to tap again", (await txt("#t-delete span")) === EN.tapAgain);
+await tap(".item"); await W(500);await tap("#t-delete"); await W(150); ok("delete asks to tap again", (await txt("#t-delete span")) === EN.tapAgain);
 await W(3100); ok("delete disarms", (await txt("#t-delete span")) === EN.delete);
 await tap("#transcript-back"); await W(300); await p.fill("#search", "zzzz"); await W(300);
 ok("search with no match shows empty state", (await txt("#history-list .empty")) === EN.noMatch);

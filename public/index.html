@@ -135,6 +135,8 @@
   #captions .line.recent { opacity:1; }
   @keyframes rise { from { opacity:0; transform: translateY(14px); } }
   .line .meta { font-size:11px; color:var(--mute); margin-bottom:2px; }
+  .line.paired .meta { display:none; }
+  #captions .line.paired { margin-top:-11px; } /* sits under its original: the pair reads as one block */
   .line.s-src .txt { color:var(--mute); font-size:15px; }
   .line.s-out .txt { font-size:20px; font-weight:500; }
   .line.s-out.speak .txt { color:var(--green); }
@@ -180,8 +182,12 @@
   .mini { display:flex; align-items:center; gap:14px; padding-top:8px; }
   .mini-orb { width:54px; height:54px; border-radius:50%; background:var(--grad); flex:none; transform: scale(calc(1 + var(--lvl) * .35));
     box-shadow: 0 0 calc(10px + var(--lvl) * 50px) rgba(79,140,255,.7); transition: transform .08s linear, box-shadow .08s linear; }
-  .bars { flex:1; display:flex; align-items:center; gap:3px; height:40px; }
-  .bars i { flex:1; border-radius:3px; background:var(--grad); height:6%; transition: height .1s linear; opacity:.85; }
+  .mini-orb { display:grid; place-items:center; color:#fff; }
+  .mini-orb .i { width:24px; height:24px; stroke-width:2; filter: drop-shadow(0 1px 2px rgba(0,0,0,.35)); }
+  .mini-orb.turn .i { animation: orb-turn .5s cubic-bezier(.2,.8,.2,1); }
+  @keyframes orb-turn { 0% { transform: rotateY(90deg) scale(.6); opacity:0; } 100% { transform:none; opacity:1; } }
+  .bars { flex:1; display:flex; align-items:center; justify-content:center; gap:3px; height:40px; }
+  .bars i { flex:1; max-width:6px; border-radius:3px; /* laptops: thin bars, not wide blocks */ background:var(--grad); height:6%; transition: height .1s linear; opacity:.85; }
   .mini .icon-btn { flex:none; }
 
   /* ----- history ----- */
@@ -214,6 +220,7 @@
   #transcript { gap:6px; }
   #transcript .line { animation:none; padding:2px 0 2px 14px; border-left:2px solid rgba(255,255,255,.08); }
   #transcript .line.s-out { border-left-color: rgba(79,140,255,.6); margin-bottom:10px; }
+  #transcript .line.paired { padding-top:0; }
   #transcript .line.s-out.speak { border-left-color: rgba(34,211,166,.65); }
   #transcript .line.s-out .txt { font-size:18px; }
   .toolbar { display:grid; grid-template-columns: repeat(4, 1fr); gap:4px; padding:6px; border-radius:20px; background: rgba(255,255,255,.05); border:1px solid var(--line); backdrop-filter: blur(14px); }
@@ -636,7 +643,7 @@
     <div class="pane mine" id="pane-me" aria-live="polite"></div>
   </div>
   <div class="mini">
-    <div class="mini-orb"></div>
+    <div class="mini-orb" id="mini-orb"><svg class="i" aria-hidden="true"><use id="mini-icon" href="#i-headphones"/></svg></div>
     <div class="bars" id="bars"></div>
     <button class="icon-btn" id="live-swap" aria-label="Swap direction" data-i18n-aria="swap"><svg class="i"><use href="#i-swap"/></svg></button>
   </div>
@@ -1022,6 +1029,14 @@ function scheduleSave() { clearTimeout(saveTimer); saveTimer = setTimeout(() => 
 /* ---------------- formatting ---------------- */
 const fmtTime = (t) => new Date(t).toLocaleTimeString(state.me, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 const fmtDay = (t) => new Date(t).toLocaleDateString(state.me, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+// History and a conversation's title: "Today", "Yesterday" (in the app language), else the date, with the year only
+// when it is not this year. Exports keep the full date (fmtDay).
+function fmtWhen(t) {
+  const d = new Date(t), now = new Date(), day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((day(now) - day(d)) / 86400000);
+  if (diff === 0 || diff === 1) { const w = new Intl.RelativeTimeFormat(state.me, { numeric: "auto" }).format(-diff, "day"); return w.charAt(0).toLocaleUpperCase(state.me) + w.slice(1); }
+  return d.toLocaleDateString(state.me, { weekday: "short", day: "numeric", month: "short", ...(d.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }) });
+}
 const fmtShort = (t) => new Date(t).toLocaleTimeString(state.me, { hour: "2-digit", minute: "2-digit" });
 function duration(a, b) { const m = Math.max(1, Math.round((b - a) / 60000)); return m < 60 ? t("minutes", { m }) : t("hoursMinutes", { h: Math.floor(m / 60), m: m % 60 }); }
 function asText(c) {
@@ -1098,7 +1113,13 @@ function render() {
   $("#seg").dataset.dir = state.dir;
   const sp = state.dir === "speak";
   $("#dir-listen-icon").setAttribute("href", sp ? "#i-mic" : "#i-headphones");
-  $("#go-icon").setAttribute("href", state.dir === "talk" ? "#i-chat" : sp ? "#i-mic" : "#i-headphones");
+  const icon = state.dir === "talk" ? "#i-chat" : sp ? "#i-mic" : "#i-headphones";
+  $("#go-icon").setAttribute("href", icon);
+  // The live screen's small orb shows the mode, and turns over when it changes.
+  if ($("#mini-icon").getAttribute("href") !== icon) {
+    $("#mini-icon").setAttribute("href", icon);
+    const o = $("#mini-orb"); o.classList.remove("turn"); void o.offsetWidth; o.classList.add("turn");
+  }
   $("#dir-listen b").textContent = t(sp ? "iSpeak" : "iListen"); $("#dir-listen small").textContent = t(sp ? "theyListen" : "theySpeak");
   $("#live").classList.toggle("talk", state.dir === "talk");
   const me = langName(state.me, state.me, false), them = langName(state.them, state.me, false);
@@ -1181,6 +1202,12 @@ function setMeta(p, s, live) {
   const name = () => { const w = document.createElement("span"); w.className = "who"; w.dataset.sp = s.speaker; w.textContent = who(s, names); return w; };
   if (s.kind === "src") { m.append(`${fmtTime(s.t)} · `); s.speaker ? m.append(name()) : m.append(who(s)); }
   else {
+    // A translation right under its own original (same speaker) shares that line's header, so the pair reads as one
+    // block. An unclear-audio warning still shows.
+    const prev = p.previousElementSibling, ps = prev?._seg;
+    const paired = !s.unclear && ps?.kind === "src" && (ps.speaker || "") === (s.speaker || "") && ps.dir === s.dir;
+    p.classList.toggle("paired", paired);
+    if (paired) return;
     if (!live) m.append(fmtTime(s.t) + " · ");
     if (s.speaker) m.append(name(), " · ");
     m.append(`→ ${short(s.lang)}`);
@@ -1194,7 +1221,7 @@ function openSeg(kind, o = {}) {
   if (kind === "out") s.unclear = Date.now() - state.last.src > UNCLEAR_MS;
   state.convo?.segs.push(s);
   const p = segEl(s, true); p._seg = s;
-  $("#captions").appendChild(p);
+  $("#captions").appendChild(p); setMeta(p, s, true); // again now it has a line above it (pairing)
   if (kind === "out") { document.querySelectorAll("#captions .latest").forEach((e) => e.classList.remove("latest")); p.classList.add("latest"); }
   const all = [...document.querySelectorAll("#captions .line")];
   all.forEach((e, i) => e.classList.toggle("recent", i >= all.length - 4));
@@ -1726,7 +1753,7 @@ async function connect() {
   startMeter();
   state.open = { src: null, out: null };
   const liveStatus = () => {
-    setStatus(state.dir === "listen" ? "listening" : "speaking", "live");
+    setStatus(state.dir === "listen" ? "listening" : state.dir === "speak" ? "speaking" : "iTalk", "live"); // iTalk = "Conversation"
     const w = $("#waiting"); if (w) { w.dataset.i18n = "waiting"; w.textContent = t("waiting"); }
   };
   // Soniox finishes connecting on its own; the voice does not wait for it. Its words are what the screen shows, so
@@ -1923,7 +1950,7 @@ async function renderHistory() {
   for (const [i, x] of idx.entries()) {
     const b = document.createElement("button"); b.className = "item"; b.style.animationDelay = Math.min(i, 10) * 30 + "ms";
     b.innerHTML = '<div class="item-top"><span class="when"></span><svg class="i"><use href="#i-next"/></svg></div><div class="chips"></div><div class="prev"></div>';
-    b.querySelector(".when").textContent = `${fmtDay(x.start)} · ${fmtShort(x.start)}`;
+    b.querySelector(".when").textContent = `${fmtWhen(x.start)} · ${fmtShort(x.start)}`;
     const chips = [duration(x.start, x.end), t("lines", { n: x.n }), x.langs.map(short).join(" · ")];
     if (x.speakers?.length > 1) chips.push(t("speakers", { n: x.speakers.length }));
     for (const c of chips.filter(Boolean)) { const sp = document.createElement("span"); sp.textContent = c; b.querySelector(".chips").append(sp); }
@@ -1937,7 +1964,7 @@ async function openTranscript(id, q = "", fromBack = false) {
   const c = await Store.get(id); if (!c) { nav.replace({ v: "home" }); show("home"); return; }
   if (!fromBack) nav.push({ v: "transcript", id });
   openId = id; openConvo = c;
-  $("#t-title").textContent = `${fmtDay(c.start)}`;
+  $("#t-title").textContent = fmtWhen(c.start);
   $("#t-sub").textContent = `${fmtShort(c.start)}–${fmtShort(c.end)} · ${duration(c.start, c.end)} · ${t("translatedLines", { n: c.segs.filter((g) => g.kind === "out").length })}`;
   const box = $("#transcript"); box.textContent = "";
   let first = null;
@@ -1945,7 +1972,7 @@ async function openTranscript(id, q = "", fromBack = false) {
     const p = segEl(g, false); p._seg = g;
     highlight(p.querySelector(".txt"), g.text.trim(), q);
     if (q && !first && g.text.toLowerCase().includes(q.toLowerCase())) first = p;
-    box.append(p);
+    box.append(p); setMeta(p, g, false); // again now it has a line above it (pairing)
   }
   $("#t-delete").classList.remove("armed"); $("#t-delete span").textContent = t("delete");
   show("transcript-screen");
