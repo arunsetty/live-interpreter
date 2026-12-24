@@ -178,5 +178,7 @@
   "pausedHelp": "Tidak ada yang berbicara selama {n} menit, jadi terjemahan dijeda. Percakapan sejauh ini sudah disimpan.",
   "tooManyTries": "Terlalu banyak percobaan yang salah. Tunggu 15 menit, lalu coba lagi.",
   "notSavedOnline": "Percakapan ini terlalu panjang untuk disimpan online, atau salinan online sudah penuh. Percakapan masih ada di perangkat ini.",
-  "personalNote": "Aplikasi ini berjalan dengan akun pribadi pemiliknya. Jangan gunakan untuk percakapan rahasia."
+  "personalNote": "Aplikasi ini berjalan dengan akun pribadi pemiliknya. Jangan gunakan untuk percakapan rahasia.",
+  "termsTitle": "Nama dan istilah",
+  "termsHelp": "Satu per baris: orang, perusahaan, istilah kerja. Tulis \"kata mereka = kata Anda\" untuk menentukan terjemahan. Dipakai untuk teks di layar."
 }

@@ -178,5 +178,7 @@
   "pausedHelp": "Personne n'a parlé depuis {n} minutes, la traduction est donc en pause. Ce qui a été dit est enregistré.",
   "tooManyTries": "Trop d'essais incorrects. Attendez 15 minutes, puis réessayez.",
   "notSavedOnline": "Cette conversation est trop longue pour être enregistrée en ligne, ou la copie en ligne est pleine. Elle reste sur cet appareil.",
-  "personalNote": "Cette application fonctionne avec les comptes personnels de son propriétaire. Ne l'utilisez pas pour des conversations confidentielles."
+  "personalNote": "Cette application fonctionne avec les comptes personnels de son propriétaire. Ne l'utilisez pas pour des conversations confidentielles.",
+  "termsTitle": "Noms et termes",
+  "termsHelp": "Un par ligne : personnes, entreprises, mots du métier. Écrivez « leur mot = votre mot » pour choisir la traduction. Utilisé pour le texte à l'écran."
 }

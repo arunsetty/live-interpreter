@@ -178,5 +178,7 @@
   "pausedHelp": "Nessuno parla da {n} minuti, quindi la traduzione è in pausa. Quanto detto finora è salvato.",
   "tooManyTries": "Troppi tentativi errati. Attendi 15 minuti e riprova.",
   "notSavedOnline": "Questa conversazione è troppo lunga per essere salvata online, oppure la copia online è piena. È ancora su questo dispositivo.",
-  "personalNote": "Questa app usa gli account personali del suo proprietario. Non usarla per conversazioni riservate."
+  "personalNote": "Questa app usa gli account personali del suo proprietario. Non usarla per conversazioni riservate.",
+  "termsTitle": "Nomi e termini",
+  "termsHelp": "Uno per riga: persone, aziende, parole di lavoro. Scrivi \"parola loro = parola tua\" per scegliere la traduzione. Usato per il testo sullo schermo."
 }

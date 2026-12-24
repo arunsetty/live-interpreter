@@ -29,6 +29,13 @@ for (const [path, pc, want] of [["/api/session", "own-test", 401], ["/api/soniox
   ok("worker suggests a name: cheap model, no reasoning, not stored, in the app language, cleaned", r.status === 200 && got.name === "Lost passport" && sent.body.model === "gpt-6-luna" && sent.body.reasoning_effort === "none" && sent.body.store === false && sent.auth === "Bearer x" && /Japanese/.test(sent.body.messages[0].content) && sent.body.messages[1].content === "I lost my passport.", JSON.stringify([got, sent?.body?.model]));
   ok("worker: nothing to name -> 400", (await ask("main-test", { text: " " })).status === 400);
 }
+{ // Soniox keys: speech to text by default, text to speech only when asked
+  const uses = [], keep = globalThis.fetch;
+  globalThis.fetch = async (u, o) => { uses.push(JSON.parse(o.body).usage_type); return new Response('{"api_key":"k"}', { status: 200 }); };
+  for (const body of [undefined, "{}", '{"use":"speak"}']) await worker.fetch(new Request("http://x/api/soniox-key", { method: "POST", headers: { "x-passcode": "main-test" }, body }), env);
+  globalThis.fetch = keep;
+  ok("worker: Soniox key for listening, or for speaking when asked", uses.join() === "transcribe_websocket,transcribe_websocket,tts_rt", uses.join());
+}
 { // guessing passcodes: 10 different wrong ones from one address, then nothing from there works for 15 minutes
   const { fakeD1 } = await import("./d1.mjs");
   const { network } = await import("../src/guard.js");
@@ -97,7 +104,7 @@ if (which === "chrome" && runs("net")) {
           if (this.how === "refuse") setTimeout(() => { this.onmessage?.({ data: '{"error_code":401,"error_message":"Incorrect API key"}' }); this.end(1000); }, 100);
           if (this.how === "drop") setTimeout(() => this.end(1006), 1200); }
         end(code) { if (this.readyState === 3) return; const early = !this.readyState; this.readyState = 3; if (early) this.onerror?.({}); this.onclose?.({ code }); }
-        send(d) { if (typeof d !== "string") this.sent++; }
+        send(d) { if (typeof d !== "string") this.sent++; else if (d) { this.cfg = JSON.parse(d); if (this.how === "noterms" && this.cfg.context) setTimeout(() => { this.onmessage?.({ data: '{"error_code":400,"error_type":"invalid_request","error_message":"context"}' }); this.end(1000); }, 50); } }
         close() { setTimeout(() => this.end(1006)); }
       };
       localStorage.setItem("li.voice", voice);
@@ -116,6 +123,10 @@ if (which === "chrome" && runs("net")) {
   g = await net(["refuse", "ok"]); ok("key refused after opening: connects again with a new key", well(g, 2), JSON.stringify(g));
   g = await net(["drop", "ok"]); ok("dropped mid-conversation: reconnects", well(g, 2), JSON.stringify(g));
   g = await net(["drop", "fail", "fail", "ok"]); ok("speech during a reconnect is kept and sent (over 1 s of it)", g.live === 1 && g.sent > 20, JSON.stringify(g));
+  const list = (text, then) => async (q) => { await q.evaluate(([x, then]) => { disconnect(); socks.length = 0; $("#terms").value = x; $("#terms").oninput(); if (then) { stop(); return; } state.dir = "talk"; connect(); }, [text, then]); await q.waitForTimeout(1500); window_cfg = await q.evaluate(() => socks.map((w) => w.cfg?.context ?? null)); };
+  let window_cfg; g = await net(["ok"], list("Sakura Dental\n 田中 ＝ Tanaka \n\n= x\n"));
+  ok("names and terms go to Soniox, both ways in Conversation mode", JSON.stringify(window_cfg) === JSON.stringify([{ terms: ["Sakura Dental", "田中", "Tanaka", "x"], translation_terms: [{ source: "田中", target: "Tanaka" }, { source: "Tanaka", target: "田中" }] }]), JSON.stringify(window_cfg));
+  g = await net(["noterms"], list("Tanaka")); ok("list refused by Soniox: connects without it, no error", window_cfg.length === 2 && window_cfg[0] && !window_cfg[1] && g.live === 1 && !g.errors.length, JSON.stringify([window_cfg, g]));
   g = await net(["fail"]); ok("never reachable: three tries, then one error with its reason logged", g.screen === "home" && g.socks === 3 && g.errors.length === 1 && /closed 1006.*online.*tries 3/.test(g.errors[0]), JSON.stringify(g));
   g = await net(["refuse"]); ok("always refused: stops trying, and the reason is logged", g.socks === 3 && g.errors.length === 1 && g.errors[0].includes("401 Incorrect API key"), JSON.stringify(g));
   g = await net(["refuse", "ok"], null, "on"); ok("refused while the voice call is still connecting: reconnects, no error", well(g, 2), JSON.stringify(g));
@@ -404,6 +415,7 @@ ok("voice back on", (await ls("voice")) === "on" && !(await p.evaluate(() => $("
   await p.evaluate(async () => { await changeDirection("listen"); setVoice(true); state.labels = "on"; });
 }
 }
+ok("terms: I listen translates their word into mine, I speak the other way, empty list sends nothing", await p.evaluate(() => { const f = (d) => JSON.stringify(sonioxContext("a = b", d).translation_terms); return f("listen") === '[{"source":"a","target":"b"}]' && f("speak") === '[{"source":"b","target":"a"}]' && sonioxContext(" \n", "talk") === null; }));
 // history and transcript
 await tap("#open-history"); await W(600);
 ok("history lists the kept conversation", (await vis()) === "history" && (await p.$$(".item")).length >= 1 && (await txt("#history-count")) !== "");

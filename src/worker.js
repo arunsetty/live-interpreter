@@ -65,13 +65,14 @@ async function createSonioxKey(request, env) {
 	if (!env.SONIOX_API_KEY || !env.APP_PASSCODE) {
 		return json({ error: "Server is missing SONIOX_API_KEY or APP_PASSCODE." }, 500);
 	}
-	return withShared(request, env, () => mintSonioxKey(env));
+	return withShared(request, env, () => mintSonioxKey(request, env));
 }
-async function mintSonioxKey(env) {
+async function mintSonioxKey(request, env) {
+	const speak = (await request.json().catch(() => ({})))?.use === "speak"; // Soniox reading a translation aloud
 	const upstream = await fetch(SONIOX_KEY_URL, {
 		method: "POST",
 		headers: { authorization: `Bearer ${env.SONIOX_API_KEY}`, "content-type": "application/json" },
-		body: JSON.stringify({ usage_type: "transcribe_websocket", expires_in_seconds: 60, single_use: true, max_session_duration_seconds: 14400 }),
+		body: JSON.stringify({ usage_type: speak ? "tts_rt" : "transcribe_websocket", expires_in_seconds: 60, single_use: true, max_session_duration_seconds: 14400 }),
 	});
 	const text = await upstream.text();
 	if (!upstream.ok) return json({ error: `Soniox ${upstream.status}: ${text.slice(0, 500)}` }, 502);

@@ -178,5 +178,7 @@
   "pausedHelp": "No one has spoken for {n} minutes, so the translation is paused. What was said so far is saved.",
   "tooManyTries": "Too many wrong tries. Wait 15 minutes, then try again.",
   "notSavedOnline": "This conversation is too long to save online, or the online copy is full. It is still on this device.",
-  "personalNote": "This app runs on its owner's personal accounts. Please don't use it for confidential conversations."
+  "personalNote": "This app runs on its owner's personal accounts. Please don't use it for confidential conversations.",
+  "termsTitle": "Names and terms",
+  "termsHelp": "One per line: people, companies, work words. Add \"their word = your word\" to choose the translation. Used for the words on screen."
 }

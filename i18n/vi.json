@@ -178,5 +178,7 @@
   "pausedHelp": "Không ai nói trong {n} phút nên bản dịch đã tạm dừng. Những gì đã nói đều được lưu.",
   "tooManyTries": "Nhập sai quá nhiều lần. Hãy đợi 15 phút rồi thử lại.",
   "notSavedOnline": "Cuộc trò chuyện này quá dài để lưu trực tuyến, hoặc bản sao trực tuyến đã đầy. Nó vẫn còn trên thiết bị này.",
-  "personalNote": "Ứng dụng này chạy bằng tài khoản cá nhân của chủ sở hữu. Vui lòng không dùng cho các cuộc trò chuyện bảo mật."
+  "personalNote": "Ứng dụng này chạy bằng tài khoản cá nhân của chủ sở hữu. Vui lòng không dùng cho các cuộc trò chuyện bảo mật.",
+  "termsTitle": "Tên và thuật ngữ",
+  "termsHelp": "Mỗi dòng một mục: người, công ty, từ chuyên môn. Viết \"từ của họ = từ của bạn\" để chọn cách dịch. Dùng cho chữ trên màn hình."
 }

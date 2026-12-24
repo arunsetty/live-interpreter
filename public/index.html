@@ -400,6 +400,9 @@
   .card2 { background: rgba(255,255,255,.035); border:1px solid var(--line); border-radius:20px; padding:4px 14px 14px; }
   .srow { display:flex; align-items:flex-start; gap:12px; padding:12px 0 2px; }
   .srow .stext { padding-top:7px; }
+  #terms { display:block; width:100%; margin-top:12px; padding:12px 14px; border-radius:12px; border:1px solid var(--line); background:rgba(255,255,255,.05); color:var(--fg); font:inherit; font-size:16px; line-height:1.5; resize:vertical; outline:none; }
+  #terms:focus { border-color:rgba(139,92,246,.8); box-shadow:0 0 0 3px rgba(139,92,246,.18); }
+  #terms::placeholder { color:var(--mute); opacity:.7; }
   .srow .switch { align-self:center; }
   .card2 > .srow ~ .srow { border-top:1px solid var(--line); margin-top:12px; padding-top:14px; }
   .ico { width:36px; height:36px; flex:none; border-radius:11px; display:grid; place-items:center; color: var(--c, #4f8cff); background: color-mix(in srgb, var(--c, #4f8cff) 18%, transparent); border:1px solid color-mix(in srgb, var(--c, #4f8cff) 30%, transparent); }
@@ -807,6 +810,8 @@
         <div class="card2">
           <div class="srow"><span class="ico" style="--c:#8b5cf6"><svg class="i"><use href="#i-users"/></svg></span><div class="stext"><b data-i18n="labelsTitle">Show who is speaking</b><small data-i18n="labelsHelp"></small></div>
             <button type="button" class="switch" id="labels-switch" role="switch" aria-checked="true" aria-label="Show who is speaking" data-i18n-aria="labelsTitle"><i></i></button></div>
+          <div id="terms-row"><div class="srow"><span class="ico" style="--c:#4f8cff"><svg class="i"><use href="#i-pencil"/></svg></span><div class="stext"><b id="terms-title" data-i18n="termsTitle">Names and terms</b><small data-i18n="termsHelp"></small></div></div>
+            <textarea id="terms" rows="4" maxlength="2000" autocomplete="off" autocapitalize="off" spellcheck="false" aria-labelledby="terms-title" placeholder="Sakura Dental&#10;田中 = Tanaka"></textarea></div>
         </div>
       </section>
       <section class="group" id="online-section" hidden>
@@ -906,6 +911,7 @@ const state = {
   labels: saved("labels", "on"), ws: null, sx: null, passcode: saved("passcode", ""),
   okey: saved("okey", ""), skey: saved("skey", ""), // your own OpenAI / Soniox keys: kept on this device only
   gate: saved("gate", ""), // which passcode opened the app: "ours" (this server's keys) or "own" (your keys only)
+  terms: saved("terms", ""), // names and terms, one per line (see sonioxContext)
   voice: saved("voice", "on"), // "off": text only, no translated voice
   mic: saved("mic", ""), noise: saved("noise", "far_field"), boost: saved("boost", "off"), sendStream: null,
   me: saved("me", guessLanguage()), them: "", dir: saved("dir", "listen"), status: ["ready", ""],
@@ -1210,6 +1216,22 @@ pressOnly($("#boost"), $(`[data-boost="${state.boost}"]`));
 const syncLabels = () => $("#labels-switch").setAttribute("aria-checked", String(state.labels === "on"));
 syncLabels();
 $("#labels-switch").onclick = () => { state.labels = state.labels === "on" ? "off" : "on"; save("labels", state.labels); syncLabels(); };
+$("#terms").value = state.terms;
+$("#terms").oninput = () => { state.terms = $("#terms").value; save("terms", state.terms); };
+/* Names and terms, one per line, for Soniox: "Sakura Dental" is spelled that way; "their word = my word" is also
+   translated that way, in whichever direction this mode translates. */
+function sonioxContext(text, dir) {
+  const terms = new Set(), pairs = [];
+  for (const line of text.split("\n")) {
+    const [theirs, mine] = line.split(/[=＝]/).map((x) => x.trim());
+    if (theirs) terms.add(theirs);
+    if (mine) terms.add(mine);
+    if (!theirs || !mine) continue;
+    if (dir !== "speak") pairs.push({ source: theirs, target: mine });
+    if (dir !== "listen") pairs.push({ source: mine, target: theirs });
+  }
+  return terms.size ? { terms: [...terms], ...(pairs.length ? { translation_terms: pairs } : {}) } : null;
+}
 $("#boost").addEventListener("click", (e) => { const b = e.target.closest("[data-boost]"); if (!b) return; state.boost = b.dataset.boost; save("boost", state.boost); pressOnly($("#boost"), b); });
 $("#noise").addEventListener("click", (e) => { const b = e.target.closest("[data-noise]"); if (!b) return; state.noise = b.dataset.noise; save("noise", state.noise); pressOnly($("#noise"), b); });
 /* Microphones use the same dropdown. The browser names them only after it has let the app use the mic once. */
@@ -1468,7 +1490,9 @@ async function openSoniox(key, alive, onLost) {
   });
   try { alive(); } catch (err) { ws.onclose = null; ws.close(); throw err; }
   state.sx = { words: new Map(), speakers: new Set(), t0: 0, done: null };
+  const context = state.noTerms ? null : sonioxContext(state.terms, state.dir);
   ws.send(JSON.stringify({
+    ...(context ? { context } : {}),
     model: "stt-rt-v6", audio_format: "pcm_s16le", sample_rate: 16000, num_channels: 1,
     language_hints: [...new Set([state.them, state.me])], enable_speaker_diarization: state.labels === "on",
     // Conversation mode: Soniox tells which language each word is in and translates each way on its own.
@@ -1477,7 +1501,10 @@ async function openSoniox(key, alive, onLost) {
       : { translation: { type: "one_way", target_language: target() } }),
   }));
   let why = "";
-  ws.onmessage = (ev) => { why = onSoniox(ev) || why; };
+  ws.onmessage = (ev) => {
+    why = onSoniox(ev) || why;
+    if (context && why.startsWith("400 ")) state.noTerms = true; // refused: the next try goes without the list
+  };
   ws.onclose = (e) => {
     diag("speaker labels closed " + e.code);
     if (state.sx?.done) { state.sx.done(); return; } // finishing: this close was asked for
@@ -2061,7 +2088,7 @@ async function start() {
   const go = $("#go");
   go.disabled = true; go.classList.add("connecting"); go.querySelector("b").textContent = t("connecting"); setStatus("connecting");
   state.convo = { id: String(Date.now()), start: Date.now(), end: 0, segs: [] };
-  state.heard = Date.now(); state.pausedAt = 0; Sync.expect(state.convo.id);
+  state.heard = Date.now(); state.pausedAt = 0; state.noTerms = false; Sync.expect(state.convo.id);
   state.t0 = performance.now(); warmUp();
   state.counts = {}; diagLines.length = 0; $("#live-error").textContent = ""; renderDiag();
   $("#captions").innerHTML = '<div class="waiting" id="waiting" data-i18n="connecting"></div>'; $("#waiting").textContent = t("connecting"); // "start talking" once the call is up
@@ -2488,6 +2515,7 @@ $("#m-history").onclick = () => $("#open-history").click();
 $("#callout-keys").onclick = () => openSettings("keys");
 
 function openSettings(section = "", focus = "") {
+  $("#terms-row").hidden = !sxAvailable(); // only Soniox can use the list
   syncKeyRow(); syncOnline(); listMics().catch(() => {});
   if ($("#settings").hidden) nav.push({ ...(history.state || { v: "home" }), settings: true });
   $("#settings").hidden = false;
