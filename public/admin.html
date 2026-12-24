@@ -178,13 +178,13 @@ async function load() {
   table($("#starts-t"), [["When", (r) => when(r.ts)], ["Who", (r) => esc(r.name || "(no name)")], ["Device", (r) => esc(r.platform)], ["Mic", (r) => secs(r.mic), 1],
     ["Key", (r) => (r.preKey ? "ahead" : secs(r.key)), 1], ["Answered", (r) => secs(r.ms), 1], ["Sound", (r) => (r.voice === "off" && r.mode === "talk" ? "text only" : secs(r.audio)), 1], ["Labels", (r) => secs(r.labels), 1]], starts);
   table($("#errors-t"), [["When", (r) => when(r.ts)], ["Who", (r) => esc(r.name || "(no name)")], ["Device", (r) => esc(r.platform)], ["Error", (r) => esc(parse(r.data).msg)]], d.errors);
-  table($("#convs-t"), [["Started", (r) => when(r.start)], ["Who", (r) => esc(r.name || "(no name)")], ["Length", (r) => (r.end_ts ? mins((r.end_ts - r.start) / 1000) : ""), 1], ["Lines", (r) => r.lines, 1], ["Languages", (r) => esc(r.langs)]],
+  table($("#convs-t"), [["Started", (r) => when(r.start)], ["Who", (r) => esc(r.name || "(no name)")], ["Name", (r) => esc(r.title || "")], ["Length", (r) => (r.end_ts ? mins((r.end_ts - r.start) / 1000) : ""), 1], ["Lines", (r) => r.lines, 1], ["Languages", (r) => esc(r.langs)]],
     d.convs, openConv);
   $("#updated").textContent = "Updated " + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 async function openConv(r) {
   const c = await call("conv", { fp: r.fp, id: r.id });
-  $("#tr-title").textContent = `${r.name || "(no name)"} · ${when(c.start)}`;
+  $("#tr-title").textContent = `${c.title ? c.title + " · " : ""}${r.name || "(no name)"} · ${when(c.start)}`;
   $("#tr-body").innerHTML = c.segs.filter((s) => s.text && s.text.trim()).map((s) => {
     const who = s.speaker ? (c.names?.[s.speaker] || "Speaker " + s.speaker) + ": " : "";
     const at = s.t ? new Date(s.t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "";

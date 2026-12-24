@@ -81,7 +81,7 @@ async function putConv(request, env) {
 	const c = body.conv;
 	const id = str(c?.id, 40);
 	if (!id || !Array.isArray(c.segs) || !Number.isFinite(c.start)) return json({ error: "Bad conversation." }, 400);
-	const text = JSON.stringify({ id, start: c.start, end: num(c.end), names: c.names && typeof c.names === "object" ? c.names : undefined, segs: c.segs });
+	const text = JSON.stringify({ id, start: c.start, end: num(c.end), names: c.names && typeof c.names === "object" ? c.names : undefined, title: str(c.title, 80) || undefined, segs: c.segs });
 	const bytes = new TextEncoder().encode(text).length;
 	if (bytes > MAX_CONV_BYTES) return json({ error: "Conversation too large." }, 413);
 	const exists = await env.DB.prepare("SELECT 1 AS x FROM convs WHERE fp = ? AND id = ?").bind(fp, id).first();
@@ -156,7 +156,7 @@ async function adminSummary(env) {
 			WHERE e.kind = 'connected' AND e.ts > ? ORDER BY e.ts DESC LIMIT 300`, since),
 		q(`SELECT e.ts, e.data, e.country, d.name, d.platform FROM events e LEFT JOIN devices d ON d.fp = e.fp
 			WHERE e.kind = 'error' ORDER BY e.ts DESC LIMIT 50`),
-		q(`SELECT c.fp, c.id, c.start, c.end_ts, c.lines, c.langs, d.name FROM convs c LEFT JOIN devices d ON d.fp = c.fp
+		q(`SELECT c.fp, c.id, c.start, c.end_ts, c.lines, c.langs, json_extract(c.body, '$.title') AS title, d.name FROM convs c LEFT JOIN devices d ON d.fp = c.fp
 			ORDER BY c.start DESC LIMIT 200`),
 	]);
 	return json({ devices, days, langs, connect, errors, convs });

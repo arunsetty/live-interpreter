@@ -208,6 +208,13 @@
   .item-top { display:flex; align-items:center; gap:8px; }
   .item .when { flex:1; font-weight:600; font-size:15.5px; }
   .item-top .i { width:18px; height:18px; color:var(--mute); }
+  .item .item-name { font-weight:650; font-size:16.5px; margin-bottom:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .item.named .when { font-weight:500; font-size:13.5px; color:var(--mute); }
+  .title-btn { all:unset; cursor:pointer; display:flex; align-items:center; gap:8px; max-width:100%; border-radius:8px; }
+  .title-btn .title { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .title-btn .i { width:17px; height:17px; flex:none; color:var(--mute); stroke-width:2; }
+  .title-btn:hover .i, .title-btn:focus-visible .i { color:var(--text, #fff); }
+  .title-btn:focus-visible { outline:2px solid rgba(79,140,255,.7); outline-offset:3px; }
   .chips { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0 9px; }
   .chips span { font-size:12px; color:#b9c1da; background: rgba(255,255,255,.06); border:1px solid var(--line); border-radius:999px; padding:3px 9px; }
   .item .prev { font-size:14px; color:#cdd3e4; line-height:1.5; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
@@ -520,6 +527,7 @@
   <symbol id="i-volume" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4 4 0 0 1 0 6M18.2 6.3a8 8 0 0 1 0 11.4"/></symbol>
   <symbol id="i-radar" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></symbol>
   <symbol id="i-code" viewBox="0 0 24 24"><path d="M8 7.5 3.5 12 8 16.5M16 7.5l4.5 4.5-4.5 4.5M13.5 4.5l-3 15"/></symbol>
+  <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M14.5 5.5l4 4M4 20l1-4.5L15.8 4.7a1.8 1.8 0 0 1 2.5 0l1 1a1.8 1.8 0 0 1 0 2.5L8.5 19z"/></symbol>
   <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.5 21.5 20h-19z"/><path d="M12 10v4.5M12 17.2v.2"/></symbol>
 </svg>
 
@@ -664,7 +672,7 @@
 <section class="screen" id="transcript-screen" hidden>
   <header class="top">
     <button class="icon-btn" id="transcript-back" aria-label="Back" data-i18n-aria="back"><svg class="i"><use href="#i-back"/></svg></button>
-    <div class="ttl"><h1 class="title" id="t-title">Conversation</h1><div class="sub" id="t-sub"></div></div>
+    <div class="ttl"><button class="title-btn" id="t-rename" type="button" aria-label="Name this conversation" data-i18n-aria="convNameTitle"><h1 class="title" id="t-title">Conversation</h1><svg class="i"><use href="#i-pencil"/></svg></button><div class="sub" id="t-sub"></div></div>
   </header>
   <div class="list" id="transcript"></div>
   <nav class="toolbar">
@@ -678,7 +686,7 @@
 <div class="sheet" id="name-sheet" hidden>
   <form class="sheet-card" id="name-form">
     <h3 id="name-title">Name this speaker</h3>
-    <p data-i18n="nameHelp">Shown on every line from this speaker in this conversation.</p>
+    <p id="name-help" data-i18n="nameHelp">Shown on every line from this speaker in this conversation.</p>
     <input type="text" id="name-input" maxlength="40" placeholder="Type a name" data-i18n-ph="namePlaceholder" autocomplete="off">
     <div class="sheet-actions"><button type="button" id="name-cancel" data-i18n="cancel">Cancel</button><button class="primary" type="submit" data-i18n="save">Save</button></div>
   </form>
@@ -989,7 +997,7 @@ const Sync = {
         const { op, id } = q[0];
         if (op === "put" && this.on()) {
           const c = await Store.get(id);
-          if (c) await this.post("put", { conv: { id: c.id, start: c.start, end: c.end, names: c.names, segs: c.segs } });
+          if (c) await this.post("put", { conv: { id: c.id, start: c.start, end: c.end, names: c.names, title: c.title, segs: c.segs } });
         } else if (op === "del") await this.post("delete", { id });
         this.setQueue(this.queue().filter((x) => !(x.id === id && x.op === op)));
       }
@@ -1040,7 +1048,7 @@ function fmtWhen(t) {
 const fmtShort = (t) => new Date(t).toLocaleTimeString(state.me, { hour: "2-digit", minute: "2-digit" });
 function duration(a, b) { const m = Math.max(1, Math.round((b - a) / 60000)); return m < 60 ? t("minutes", { m }) : t("hoursMinutes", { h: Math.floor(m / 60), m: m % 60 }); }
 function asText(c) {
-  const head = `${t("appName")}: ${fmtDay(c.start)}, ${fmtShort(c.start)}–${fmtShort(c.end || Date.now())}`;
+  const head = `${c.title ? c.title + "\n" : ""}${t("appName")}: ${fmtDay(c.start)}, ${fmtShort(c.start)}–${fmtShort(c.end || Date.now())}`;
   const body = c.segs.map((s) => s.kind === "src"
     ? `\n[${fmtTime(s.t)}] ${who(s, c.names)}: ${s.text.trim()}`
     : `[${fmtTime(s.t)}]   → ${short(s.lang)}${s.speaker ? ` (${who(s, c.names)})` : ""}: ${s.text.trim()}`).join("\n");
@@ -1592,10 +1600,14 @@ $("#talk").addEventListener("click", (e) => {
 
 /* ---------------- speaker names ---------------- */
 let naming = null;
+// The same sheet names a speaker (sp) or, with sp null, the whole conversation.
 function askName(sp, convo, onDone) {
   naming = { sp, convo, onDone };
-  $("#name-title").textContent = t("nameTitle", { speaker: t("speaker", { n: sp }) });
-  $("#name-input").value = convo?.names?.[sp] || "";
+  $("#name-title").textContent = sp ? t("nameTitle", { speaker: t("speaker", { n: sp }) }) : t("convNameTitle");
+  $("#name-help").textContent = sp ? t("nameHelp") : t("convNameHelp");
+  $("#name-input").placeholder = sp ? t("namePlaceholder") : t("convNamePlaceholder");
+  $("#name-input").maxLength = sp ? 40 : 80;
+  $("#name-input").value = (sp ? convo?.names?.[sp] : convo?.title) || "";
   $("#name-sheet").hidden = false;
   setTimeout(() => $("#name-input").focus(), 50);
 }
@@ -1606,8 +1618,8 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape" && naming) 
 $("#name-form").onsubmit = (e) => {
   e.preventDefault(); if (!naming?.convo) return closeName();
   const c = naming.convo, v = $("#name-input").value.trim();
-  c.names = { ...(c.names || {}) };
-  if (v) c.names[naming.sp] = v; else delete c.names[naming.sp];
+  if (!naming.sp) { if (v) c.title = v; else delete c.title; }
+  else { c.names = { ...(c.names || {}) }; if (v) c.names[naming.sp] = v; else delete c.names[naming.sp]; }
   const done = naming.onDone; closeName(); done();
 };
 function refreshMetas(box, live) { box.querySelectorAll(".line").forEach((e) => e._seg && setMeta(e, e._seg, live)); }
@@ -1615,6 +1627,18 @@ $("#captions").addEventListener("click", (e) => {
   const w = e.target.closest(".who"); if (!w || !state.convo) return;
   askName(w.dataset.sp, state.convo, () => { refreshMetas($("#captions"), true); scheduleSave(); });
 });
+// A conversation's header: its name if it has one (the day moves to the line below), else the day.
+function setHeader(c) {
+  $("#t-title").textContent = c.title || fmtWhen(c.start);
+  $("#t-sub").textContent = `${c.title ? fmtWhen(c.start) + " · " : ""}${fmtShort(c.start)}–${fmtShort(c.end)} · ${duration(c.start, c.end)} · ${t("translatedLines", { n: c.segs.filter((g) => g.kind === "out").length })}`;
+}
+$("#t-rename").onclick = () => {
+  if (!openConvo) return;
+  askName(null, openConvo, () => {
+    setHeader(openConvo);
+    Store.put(openConvo).then(() => { Sync.enqueue("put", openConvo.id); toast(t("saved")); });
+  });
+};
 $("#transcript").addEventListener("click", (e) => {
   const w = e.target.closest(".who"); if (!w || !openConvo) return;
   askName(w.dataset.sp, openConvo, () => { refreshMetas($("#transcript"), false); Store.put(openConvo).then(() => { Sync.enqueue("put", openConvo.id); toast(t("saved")); }); });
@@ -1936,6 +1960,7 @@ async function renderHistory() {
   if (q) {
     const ql = q.toLowerCase();
     idx = idx.filter((c) => {
+      if (c.title?.toLowerCase().includes(ql)) return true; // the conversation's own name
       const seg = (c.segs || []).find((g) => g.text.toLowerCase().includes(ql));
       if (seg) hits[c.id] = seg.text.trim();
       return !!seg;
@@ -1951,6 +1976,7 @@ async function renderHistory() {
     const b = document.createElement("button"); b.className = "item"; b.style.animationDelay = Math.min(i, 10) * 30 + "ms";
     b.innerHTML = '<div class="item-top"><span class="when"></span><svg class="i"><use href="#i-next"/></svg></div><div class="chips"></div><div class="prev"></div>';
     b.querySelector(".when").textContent = `${fmtWhen(x.start)} · ${fmtShort(x.start)}`;
+    if (x.title) { const n = document.createElement("div"); n.className = "item-name"; highlight(n, x.title, q); b.prepend(n); b.classList.add("named"); }
     const chips = [duration(x.start, x.end), t("lines", { n: x.n }), x.langs.map(short).join(" · ")];
     if (x.speakers?.length > 1) chips.push(t("speakers", { n: x.speakers.length }));
     for (const c of chips.filter(Boolean)) { const sp = document.createElement("span"); sp.textContent = c; b.querySelector(".chips").append(sp); }
@@ -1964,8 +1990,7 @@ async function openTranscript(id, q = "", fromBack = false) {
   const c = await Store.get(id); if (!c) { nav.replace({ v: "home" }); show("home"); return; }
   if (!fromBack) nav.push({ v: "transcript", id });
   openId = id; openConvo = c;
-  $("#t-title").textContent = fmtWhen(c.start);
-  $("#t-sub").textContent = `${fmtShort(c.start)}–${fmtShort(c.end)} · ${duration(c.start, c.end)} · ${t("translatedLines", { n: c.segs.filter((g) => g.kind === "out").length })}`;
+  setHeader(c);
   const box = $("#transcript"); box.textContent = "";
   let first = null;
   for (const g of c.segs || []) {

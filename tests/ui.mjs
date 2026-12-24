@@ -254,7 +254,27 @@ ok("voice back on", (await ls("voice")) === "on" && !(await p.evaluate(() => $("
 // history and transcript
 await tap("#open-history"); await W(600);
 ok("history lists the kept conversation", (await vis()) === "history" && (await p.$$(".item")).length >= 1 && (await txt("#history-count")) !== "");
-await tap(".item"); await W(500);await tap("#t-delete"); await W(150); ok("delete asks to tap again", (await txt("#t-delete span")) === EN.tapAgain);
+await tap(".item"); await W(500); ok("transcript opens", (await vis()) === "transcript-screen");
+// naming a conversation: tap its title
+const dayTitle = await txt("#t-title");
+await tap("#t-rename"); await W(200);
+ok("tapping the title asks for the conversation's name", !(await hidden("#name-sheet")) && (await txt("#name-title")) === EN.convNameTitle && (await txt("#name-help")) === EN.convNameHelp, await txt("#name-title"));
+await p.fill("#name-input", "Passport office"); await p.click("#name-form .primary"); await W(500);
+ok("named: the title shows the name, the day moves to the line below", (await txt("#t-title")) === "Passport office" && (await txt("#t-sub")).startsWith(dayTitle + " · "), await txt("#t-sub"));
+ok("name saved with the conversation", await p.evaluate(async () => (await Store.get(openId)).title === "Passport office"));
+ok("download starts with the name", await p.evaluate(() => asText(openConvo).startsWith("Passport office\n")));
+await p.evaluate(() => askName("1", openConvo, () => {})); await W(200);
+ok("speaker names still use the speaker sheet", (await txt("#name-help")) === EN.nameHelp && (await p.$eval("#name-input", (e) => e.value)) === "");
+await tap("#name-cancel"); await W(200);
+await tap("#transcript-back"); await W(500);
+ok("History shows the name above the day", await p.evaluate(() => { const i = document.querySelector("#history-list .item.named"); return i?.querySelector(".item-name").textContent === "Passport office" && !!i.querySelector(".when").textContent; }));
+await p.fill("#search", "passport off"); await W(400);
+ok("search finds a conversation by its name", (await p.$$("#history-list .item")).length === 1);
+await p.fill("#search", ""); await W(300);
+await tap("#history-list .item.named"); await W(500);
+await tap("#t-rename"); await W(200); await p.fill("#name-input", ""); await p.click("#name-form .primary"); await W(400);
+ok("clearing the name brings the day back", (await txt("#t-title")) === dayTitle && !(await p.evaluate(async () => "title" in (await Store.get(openId)))));
+await tap("#t-delete"); await W(150); ok("delete asks to tap again", (await txt("#t-delete span")) === EN.tapAgain);
 await W(3100); ok("delete disarms", (await txt("#t-delete span")) === EN.delete);
 await tap("#transcript-back"); await W(300); await p.fill("#search", "zzzz"); await W(300);
 ok("search with no match shows empty state", (await txt("#history-list .empty")) === EN.noMatch);
@@ -323,6 +343,9 @@ ok("usage: stop counted with its length", stopEv.length === 1 && JSON.parse(stop
 ok("usage: open counted", sql("select count(*) n from events where kind = 'open'")[0].n === 1);
 await q.reload(); await q.waitForTimeout(2000);
 ok("sheet not shown again once answered", await qh("#welcome-sheet"));
+await q.evaluate(() => openTranscript("old1")); await q.waitForTimeout(500);
+await q.click("#t-rename"); await q.fill("#name-input", "Old talk"); await q.click("#name-form .primary"); await q.waitForTimeout(1500);
+ok("the name goes to the online copy", JSON.parse(sql("select body from convs where id = 'old1'")[0].body).title === "Old talk");
 await q.evaluate(() => openTranscript("new1")); await q.waitForTimeout(500);
 await q.click("#t-delete"); await q.click("#t-delete"); await q.waitForTimeout(1200);
 ok("deleting on the phone deletes the online copy", sql("select id from convs").map((r) => r.id).join() === "old1");
@@ -337,6 +360,7 @@ await r2.click("#restore-open"); await r2.fill("#restore-input", "0000-0000"); a
 ok("restore: a short code is refused", (await r2.$eval("#toast", (e) => e.textContent)) === EN.restoreBad);
 await r2.fill("#restore-input", dev.toUpperCase().match(/.{4}/g).join("-")); await r2.click("#restore-go"); await r2.waitForTimeout(1500);
 ok("restore from a code brings the conversations back", (await r2.evaluate(async () => (await Store.all()).map((c) => c.id).join())) === "old1");
+ok("restore brings the name back", (await r2.evaluate(async () => (await Store.get("old1")).title)) === "Old talk");
 ok("restored phone takes over that device ID", (await r2.evaluate(() => localStorage.getItem("li.device"))) === dev);
 // own keys: saving is off until switched on
 const o = await page2(() => { localStorage.setItem("li.passcode", "own-test"); localStorage.setItem("li.gate", "own"); localStorage.setItem("li.okey", "sk-test-own"); localStorage.setItem("li.skey", "sx-test-own"); });
@@ -362,6 +386,9 @@ ok("admin: tabs, and the page itself does not scroll", (await a.$$eval(".tab", (
   && (await a.evaluate(() => document.scrollingElement.scrollHeight <= innerHeight + 1)));
 await a.click('.tab[data-tab="people"]'); await a.waitForTimeout(200);
 ok("admin: opens with people and conversations", !(await a.$eval("#app", (e) => e.hidden)) && (await a.$eval("#people-t", (e) => e.textContent)).includes("Arun") && (await a.$$("#convs-t tbody tr")).length >= 1);
+env2.DB.sqlite.prepare("update convs set body = json_set(body, '$.title', 'Old talk')").run();
+await a.click("#refresh"); await a.waitForTimeout(1000);
+ok("admin: the Conversations tab shows a conversation's name", (await a.$eval("#convs-t", (e) => e.textContent)).includes("Old talk"));
 await a.click('.tab[data-tab="speed"]'); await a.waitForTimeout(200);
 ok("admin: Speed tab shows each step", (await a.isVisible("#steps-t")) && !(await a.isVisible("#people-t")) && (await a.$eval("#steps-t", (e) => e.textContent)).includes("Sound connected"));
 await a.keyboard.press("ArrowRight"); await a.waitForTimeout(150);
