@@ -161,6 +161,86 @@ await tap("#menu-btn"); await W(200);
 ok("Japanese menu", (await p.$$eval("#menu-pop [role=menuitem]", (xs) => xs.map((x) => x.textContent.trim()).join("|"))) === [JA.settings, JA.apiKeys, JA.history, JA.sourceCode, JA.logOut].join("|"));
 await tap("#m-settings"); await W(500); ok("Japanese settings title", (await txt("#set-title")) === JA.settings);
 ok("no emoji left on screen", !(await p.evaluate(() => /[⌀-⏿①-⓿■-➿\u{1F000}-\u{1FAFF}]/u.test(document.body.innerText))));
+
+// ---- online copy, on a server with a database (D1 stood in for by Node's SQLite) ----
+const { fakeD1 } = await import("./d1.mjs");
+const env2 = { ...env, DB: fakeD1(), ADMIN_PASSCODE: "admin-test" };
+const sql = (q, ...a) => { try { return env2.DB.sqlite.prepare(q).all(...a); } catch (e) { if (/no such table/.test(e.message)) return q.includes("count(*)") ? [{ n: 0 }] : []; throw e; } };
+const sent = []; // every request body and header set the page sends to /api
+async function page2(init) {
+  const c = await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: "block" });
+  if (init) await c.addInitScript(init);
+  const q = await c.newPage(); q.on("pageerror", (e) => errs.push(e.message));
+  await q.route("**/api/**", async (r) => {
+    const rq = r.request(); sent.push(JSON.stringify(rq.headers()) + (rq.postData() || ""));
+    const res = await worker.fetch(new Request(rq.url(), { method: rq.method(), headers: rq.headers(), body: rq.postData() || undefined }), env2);
+    r.fulfill({ status: res.status, contentType: "application/json", body: await res.text() });
+  });
+  return q;
+}
+const q = await page2();
+await q.goto(site.url + "/"); await q.waitForTimeout(1000);
+const dev = await q.evaluate(() => localStorage.getItem("li.device"));
+ok("device ID made on first open, on the lock screen", /^[0-9a-f]{32}$/.test(dev || ""), dev);
+await q.evaluate(() => Store.put({ id: "old1", start: Date.now() - 9e6, end: Date.now() - 8e6, segs: [{ t: Date.now() - 9e6, kind: "out", lang: "en", text: "old talk" }] }));
+await q.fill("#lock-input", "main-test"); await q.press("#lock-input", "Enter"); await q.waitForTimeout(3800);
+const qh = (s) => q.$eval(s, (e) => e.hidden);
+ok("welcome sheet after unlock", !(await qh("#welcome-sheet")));
+ok("shared passcode: no switch, says saved online", (await qh("#welcome-switch")) && (await q.$eval("#welcome-save-label", (e) => e.textContent)) === EN.savedOnline);
+ok("nothing online before the sheet is answered", sql("select count(*) n from convs")[0].n === 0 && sql("select count(*) n from devices")[0].n === 0);
+await q.fill("#welcome-name", "Arun"); await q.click("#welcome-form .primary"); await q.waitForTimeout(1500);
+ok("sheet closes, name kept", (await qh("#welcome-sheet")) && (await q.evaluate(() => localStorage.getItem("li.name"))) === "Arun");
+const d1 = sql("select * from devices");
+ok("device on the server: name, shared, saving on, fingerprint not the ID", d1.length === 1 && d1[0].name === "Arun" && d1[0].gate === "shared" && d1[0].saving === 1 && d1[0].fp !== dev, JSON.stringify(d1[0]));
+ok("old conversation uploaded after the sheet", sql("select id from convs").map((r) => r.id).join() === "old1");
+await q.evaluate(async () => { state.convo = { id: "new1", start: Date.now() - 61000, end: 0, segs: [{ t: Date.now() - 5000, kind: "out", lang: "ja", text: "こんにちは" }] }; await stop(); });
+await q.waitForTimeout(1500);
+ok("stopped conversation uploaded", sql("select id from convs order by id").map((r) => r.id).join() === "new1,old1");
+const stopEv = sql("select data from events where kind = 'stop'");
+ok("usage: stop counted with its length", stopEv.length === 1 && JSON.parse(stopEv[0].data).secs >= 60, JSON.stringify(stopEv));
+ok("usage: open counted", sql("select count(*) n from events where kind = 'open'")[0].n === 1);
+await q.reload(); await q.waitForTimeout(2000);
+ok("sheet not shown again once answered", await qh("#welcome-sheet"));
+await q.evaluate(() => openTranscript("new1")); await q.waitForTimeout(500);
+await q.click("#t-delete"); await q.click("#t-delete"); await q.waitForTimeout(1200);
+ok("deleting on the phone deletes the online copy", sql("select id from convs").map((r) => r.id).join() === "old1");
+await q.evaluate(() => openSettings()); await q.waitForTimeout(500);
+ok("Settings: online section, no switch for shared, restore code shown", !(await qh("#online-section")) && (await qh("#save-switch")) && (await q.$eval("#rcode", (e) => e.textContent)) === dev.toUpperCase().match(/.{4}/g).join("-"));
+// a new phone restores with the code and carries on as that device
+const r2 = await page2(() => { localStorage.setItem("li.passcode", "main-test"); localStorage.setItem("li.gate", "ours"); localStorage.setItem("li.nameAsk", "never"); });
+await r2.goto(site.url + "/"); await r2.waitForTimeout(1500);
+await r2.click("#welcome-form .primary"); await r2.waitForTimeout(800);
+await r2.evaluate(() => openSettings()); await r2.waitForTimeout(400);
+await r2.click("#restore-open"); await r2.fill("#restore-input", "0000-0000"); await r2.click("#restore-go"); await r2.waitForTimeout(300);
+ok("restore: a short code is refused", (await r2.$eval("#toast", (e) => e.textContent)) === EN.restoreBad);
+await r2.fill("#restore-input", dev.toUpperCase().match(/.{4}/g).join("-")); await r2.click("#restore-go"); await r2.waitForTimeout(1500);
+ok("restore from a code brings the conversations back", (await r2.evaluate(async () => (await Store.all()).map((c) => c.id).join())) === "old1");
+ok("restored phone takes over that device ID", (await r2.evaluate(() => localStorage.getItem("li.device"))) === dev);
+// own keys: saving is off until switched on
+const o = await page2(() => { localStorage.setItem("li.passcode", "own-test"); localStorage.setItem("li.gate", "own"); localStorage.setItem("li.okey", "sk-test-own"); localStorage.setItem("li.skey", "sx-test-own"); });
+await o.goto(site.url + "/"); await o.waitForTimeout(1500);
+await o.evaluate(() => Store.put({ id: "own1", start: Date.now(), end: Date.now() + 1000, segs: [{ t: Date.now(), kind: "out", lang: "en", text: "mine" }] }));
+ok("own keys: sheet shows a switch, off", !(await o.$eval("#welcome-switch", (e) => e.hidden)) && (await o.getAttribute("#welcome-switch", "aria-checked")) === "false");
+await o.click("#welcome-never"); await o.waitForTimeout(1200);
+ok("own keys, left off: nothing uploaded", !sql("select id from convs").some((r) => r.id === "own1"));
+await o.evaluate(() => openSettings()); await o.waitForTimeout(400); await o.click("#save-switch"); await o.waitForTimeout(1500);
+ok("own keys, switched on in Settings: uploaded", sql("select id from convs").some((r) => r.id === "own1"));
+// delete everything online
+await q.click("#wipe-open"); await q.click("#wipe-go"); await q.waitForTimeout(1000);
+ok("Delete my online copy empties it", sql("select count(*) n from convs where fp = ?", d1[0].fp)[0].n === 0);
+ok("no passcode or key in any request body", sent.every((s) => { const body = s.slice(s.lastIndexOf("}") + 1); return !/main-test|own-test|sk-test-own|sx-test-own/.test(body); }));
+// admin page
+const a = await page2();
+await a.goto(site.url + "/admin.html"); await a.waitForTimeout(500);
+await a.fill("#pc", "wrong"); await a.press("#pc", "Enter"); await a.waitForTimeout(1200);
+ok("admin: wrong passcode refused", (await a.$eval("#msg", (e) => e.textContent)) === "Wrong admin passcode." && (await a.$eval("#app", (e) => e.hidden)));
+await a.fill("#pc", "admin-test"); await a.press("#pc", "Enter"); await a.waitForTimeout(800);
+ok("admin: passcode box gone once open", !(await a.isVisible("#gate")) && (await a.isVisible("#app")));
+ok("admin: opens with people and conversations", !(await a.$eval("#app", (e) => e.hidden)) && (await a.$eval("#people-t", (e) => e.textContent)).includes("Arun") && (await a.$$("#convs-t tbody tr")).length >= 1);
+await a.click("#convs-t tbody tr"); await a.waitForTimeout(500);
+ok("admin: a conversation opens as a transcript", !(await a.$eval("#tr", (e) => e.hidden)) && (await a.$eval("#tr-body", (e) => e.textContent)).length > 0);
+ok("admin: left index from the headings", (await a.$$eval("#toc a", (xs) => xs.length)) === 8);
+
 ok("no page errors", errs.length === 0, errs.join(" ; "));
 await b.close(); site.close();
 console.log(`\n${which}: ${fails ? fails + " FAILED" : "all passed"}`);

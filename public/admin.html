@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0b0d14">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="/icons/favicon-32.png" sizes="32x32">
+<title>Tomoni admin</title>
+<style>
+  :root { --bg:#0b0d14; --card:#141826; --line:rgba(255,255,255,.09); --fg:#eef1fa; --mute:#97a0b8; --a:#4f8cff; --g:#22d3a6; --bad:#ff6b81; }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  html, body { margin:0; background:var(--bg); color:var(--fg); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  button, input { font:inherit; color:inherit; }
+  .gate { min-height:100vh; display:grid; place-items:center; padding:24px; }
+  .gate form { width:min(360px, 100%); background:var(--card); border:1px solid var(--line); border-radius:20px; padding:28px; display:grid; gap:14px; text-align:center; }
+  .gate h1 { margin:0; font-size:22px; }
+  input { width:100%; background:rgba(255,255,255,.06); border:1px solid var(--line); border-radius:12px; padding:11px 13px; outline:none; }
+  input:focus { border-color:var(--a); }
+  .btn { border:0; border-radius:12px; padding:11px 16px; background:linear-gradient(135deg, #4f8cff, #8b5cf6); color:#fff; font-weight:600; cursor:pointer; }
+  .btn2 { border:1px solid var(--line); border-radius:10px; padding:7px 12px; background:rgba(255,255,255,.05); cursor:pointer; }
+  .msg { min-height:1.4em; color:var(--bad); font-size:14px; }
+  .app { display:grid; grid-template-columns: 230px minmax(0, 1fr); min-height:100vh; }
+  nav { position:sticky; top:0; height:100vh; overflow:auto; border-right:1px solid var(--line); padding:20px 12px; }
+  nav .brand { display:flex; align-items:center; gap:10px; font-weight:700; margin:0 8px 16px; }
+  nav .brand svg { width:30px; height:30px; }
+  nav a { display:block; color:var(--mute); text-decoration:none; padding:6px 10px; border-radius:9px; font-size:14px; }
+  nav a.sub { padding-left:22px; font-size:13px; }
+  nav a.on { color:var(--fg); background:rgba(79,140,255,.16); }
+  main { padding:24px 28px 80px; min-width:0; }
+  h2 { margin:34px 0 12px; font-size:19px; } h2:first-child { margin-top:0; }
+  h3 { margin:22px 0 10px; font-size:15px; color:var(--mute); font-weight:600; }
+  .tiles { display:grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap:12px; }
+  .tile { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:14px 16px; }
+  .tile b { display:block; font-size:26px; font-variant-numeric: tabular-nums; }
+  .tile span { color:var(--mute); font-size:13px; }
+  .tbl { overflow:auto; border:1px solid var(--line); border-radius:14px; background:var(--card); }
+  table { border-collapse:collapse; width:100%; font-size:14px; }
+  th, td { text-align:left; padding:9px 12px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  th { color:var(--mute); font-weight:600; font-size:12.5px; position:sticky; top:0; background:var(--card); }
+  td.num, th.num { text-align:right; font-variant-numeric: tabular-nums; }
+  tr.click { cursor:pointer; } tr.click:hover td { background:rgba(255,255,255,.04); }
+  .bar { height:8px; border-radius:4px; background:linear-gradient(90deg, var(--a), var(--g)); min-width:2px; }
+  .empty { color:var(--mute); padding:14px; }
+  .tr { position:fixed; inset:0; background:rgba(5,6,10,.7); display:grid; place-items:center; padding:20px; }
+  .tr[hidden] { display:none; }
+  .tr .card { width:min(760px, 100%); max-height:86vh; overflow:auto; background:var(--card); border:1px solid var(--line); border-radius:18px; padding:20px 22px; }
+  .tr .head { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:10px; }
+  .seg { padding:6px 0; border-bottom:1px solid var(--line); }
+  .seg small { color:var(--mute); margin-right:8px; font-variant-numeric: tabular-nums; }
+  .seg.out { color:#cfe6ff; }
+  @media (max-width: 760px) {
+    .app { grid-template-columns: 1fr; }
+    nav { position:static; height:auto; border-right:0; border-bottom:1px solid var(--line); display:flex; flex-wrap:wrap; gap:4px; }
+    nav .brand { width:100%; } nav a.sub { display:none; }
+    main { padding:18px 14px 60px; }
+  }
+</style>
+</head>
+<body>
+<div class="gate" id="gate">
+  <form id="gate-form">
+    <h1>Tomoni admin</h1>
+    <input type="password" id="pc" autocomplete="current-password" placeholder="Admin passcode" aria-label="Admin passcode">
+    <button class="btn" type="submit">Open</button>
+    <div class="msg" id="msg"></div>
+  </form>
+</div>
+
+<div class="app" id="app" hidden>
+  <nav id="toc"><div class="brand"><svg viewBox="80 81 352 352" aria-hidden="true"><defs>
+    <linearGradient id="b" x1="90" y1="110" x2="320" y2="380" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#5d9dff"/><stop offset="1" stop-color="#7a5cf5"/></linearGradient>
+    <linearGradient id="g" x1="200" y1="160" x2="430" y2="440" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#30e3b8"/><stop offset="1" stop-color="#10a9b0"/></linearGradient>
+    <clipPath id="c"><circle cx="206" cy="232" r="122"/></clipPath></defs><g transform="translate(0,-19)">
+    <circle cx="206" cy="232" r="122" fill="url(#b)"/><path fill="url(#b)" d="M150 330 Q128 372 90 394 Q150 388 190 351 Z"/>
+    <circle cx="306" cy="280" r="122" fill="url(#g)"/><path fill="url(#g)" d="M362 378 Q384 420 422 442 Q362 436 322 399 Z"/>
+    <g clip-path="url(#c)"><circle cx="306" cy="280" r="122" fill="#f3f7ff"/></g></g></svg>Tomoni admin</div></nav>
+  <main id="main">
+    <h2 id="overview">Overview</h2>
+    <div class="tiles" id="tiles"></div>
+    <h2 id="people">People</h2>
+    <div class="tbl" id="people-t"></div>
+    <h2 id="usage">Usage</h2>
+    <h3 id="per-day">Per day (last 30 days)</h3>
+    <div class="tbl" id="days-t"></div>
+    <h3 id="languages">Languages and modes</h3>
+    <div class="tbl" id="langs-t"></div>
+    <h3 id="connect">Time to connect</h3>
+    <div class="tiles" id="connect-t"></div>
+    <h3 id="errors">Errors</h3>
+    <div class="tbl" id="errors-t"></div>
+    <h2 id="conversations">Conversations</h2>
+    <div class="tbl" id="convs-t"></div>
+  </main>
+</div>
+
+<div class="tr" id="tr" hidden><div class="card" role="dialog" aria-modal="true" aria-labelledby="tr-title">
+  <div class="head"><b id="tr-title"></b><button class="btn2" id="tr-close" type="button">Close</button></div>
+  <div id="tr-body"></div>
+</div></div>
+
+<script>
+// The owner's view of the online copy and usage counts. The admin passcode stays in this tab only (sessionStorage).
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const when = (ms) => (ms ? new Date(ms).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "");
+const mins = (s) => (s >= 3600 ? (s / 3600).toFixed(1) + " h" : Math.round((s || 0) / 60) + " min");
+let pass = sessionStorage.getItem("tomoni.admin") || "";
+
+async function call(path, body = {}) {
+  const r = await fetch("/api/admin/" + path, { method: "POST", headers: { "content-type": "application/json", "x-admin": pass }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(j.error || "Error " + r.status), { status: r.status });
+  return j;
+}
+function table(el, cols, rows, onRow) {
+  if (!rows.length) { el.innerHTML = '<div class="empty">Nothing yet.</div>'; return; }
+  el.innerHTML = `<table><thead><tr>${cols.map((c) => `<th${c[2] ? ' class="num"' : ""}>${esc(c[0])}</th>`).join("")}</tr></thead><tbody>${rows.map((r, i) =>
+    `<tr data-i="${i}"${onRow ? ' class="click"' : ""}>${cols.map((c) => `<td${c[2] ? ' class="num"' : ""}>${c[1](r)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+  if (onRow) el.querySelectorAll("tbody tr").forEach((tr) => { tr.onclick = () => onRow(rows[tr.dataset.i]); });
+}
+
+async function load() {
+  const d = await call("summary");
+  const active7 = d.devices.filter((x) => x.last_seen > Date.now() - 7 * 864e5).length;
+  const secs = d.devices.reduce((a, x) => a + (x.secs || 0), 0);
+  $("#tiles").innerHTML = [[d.devices.length, "devices"], [active7, "active in the last 7 days"], [d.devices.filter((x) => x.gate === "shared").length, "on the shared passcode"],
+    [d.convs.length >= 200 ? "200+" : d.convs.length, "conversations saved"], [mins(secs), "talked in total"], [d.errors.length, "recent errors"]]
+    .map(([n, l]) => `<div class="tile"><b>${esc(n)}</b><span>${esc(l)}</span></div>`).join("");
+  table($("#people-t"), [["Name", (r) => esc(r.name || "(no name)")], ["Passcode", (r) => (r.gate === "shared" ? "shared" : "own keys")], ["Saving", (r) => (r.saving ? "on" : "off")],
+    ["Conversations", (r) => r.convs, 1], ["Talked", (r) => mins(r.secs), 1], ["Device", (r) => esc(r.platform)], ["App language", (r) => esc(r.lang)], ["Country", (r) => esc(r.country)],
+    ["First seen", (r) => when(r.first_seen)], ["Last seen", (r) => when(r.last_seen)]], d.devices);
+  const maxS = Math.max(1, ...d.days.map((x) => x.secs));
+  table($("#days-t"), [["Day", (r) => esc(r.day)], ["Devices", (r) => r.devices, 1], ["Starts", (r) => r.starts, 1], ["Errors", (r) => r.errors, 1], ["Talked", (r) => mins(r.secs), 1],
+    ["", (r) => `<div class="bar" style="width:${Math.round((160 * r.secs) / maxS)}px"></div>`]], d.days);
+  table($("#langs-t"), [["Me", (r) => esc(r.me)], ["Them", (r) => esc(r.them)], ["Mode", (r) => esc(r.mode)], ["Starts", (r) => r.n, 1]], d.langs);
+  $("#connect-t").innerHTML = [[d.connect.n, "connections"], [d.connect.p50 == null ? "-" : (d.connect.p50 / 1000).toFixed(1) + " s", "median"], [d.connect.p90 == null ? "-" : (d.connect.p90 / 1000).toFixed(1) + " s", "slowest 10%"]]
+    .map(([n, l]) => `<div class="tile"><b>${esc(n)}</b><span>${esc(l)}</span></div>`).join("");
+  table($("#errors-t"), [["When", (r) => when(r.ts)], ["Who", (r) => esc(r.name || "(no name)")], ["Device", (r) => esc(r.platform)], ["Error", (r) => { try { return esc(JSON.parse(r.data).msg); } catch { return ""; } }]], d.errors);
+  table($("#convs-t"), [["Started", (r) => when(r.start)], ["Who", (r) => esc(r.name || "(no name)")], ["Length", (r) => (r.end_ts ? mins((r.end_ts - r.start) / 1000) : ""), 1], ["Lines", (r) => r.lines, 1], ["Languages", (r) => esc(r.langs)]],
+    d.convs, openConv);
+  buildToc();
+}
+async function openConv(r) {
+  const c = await call("conv", { fp: r.fp, id: r.id });
+  $("#tr-title").textContent = `${r.name || "(no name)"} · ${when(c.start)}`;
+  $("#tr-body").innerHTML = c.segs.filter((s) => s.text && s.text.trim()).map((s) => {
+    const who = s.speaker ? (c.names?.[s.speaker] || "Speaker " + s.speaker) + ": " : "";
+    const at = s.t ? new Date(s.t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "";
+    return `<div class="seg ${s.kind === "out" ? "out" : ""}"><small>${esc(at)}${s.kind === "out" ? " → " + esc(s.lang || "") : ""}</small>${esc(who)}${esc(s.text)}</div>`;
+  }).join("") || '<div class="empty">Empty.</div>';
+  $("#tr").hidden = false; $("#tr-close").focus();
+}
+$("#tr-close").onclick = () => { $("#tr").hidden = true; };
+$("#tr").onclick = (e) => { if (e.target.id === "tr") $("#tr").hidden = true; };
+addEventListener("keydown", (e) => { if (e.key === "Escape") $("#tr").hidden = true; });
+
+// Left index built from the page's own headings, with the section in view highlighted.
+function buildToc() {
+  const nav = $("#toc"); nav.querySelectorAll("a").forEach((a) => a.remove());
+  const hs = [...document.querySelectorAll("main h2, main h3")];
+  for (const h of hs) { const a = document.createElement("a"); a.href = "#" + h.id; a.textContent = h.textContent; if (h.tagName === "H3") a.className = "sub"; nav.append(a); }
+  const spy = () => {
+    let cur = hs[0];
+    for (const h of hs) if (h.getBoundingClientRect().top < 120) cur = h;
+    nav.querySelectorAll("a").forEach((a) => { const on = a.getAttribute("href") === "#" + cur.id; a.classList.toggle("on", on); if (on) a.scrollIntoView({ block: "nearest" }); });
+  };
+  removeEventListener("scroll", window._spy || (() => {})); window._spy = spy; addEventListener("scroll", spy, { passive: true }); spy();
+}
+
+async function enter() {
+  try { await load(); sessionStorage.setItem("tomoni.admin", pass); $("#gate").hidden = true; $("#app").hidden = false; }
+  catch (e) { $("#msg").textContent = e.status === 401 ? "Wrong admin passcode." : e.message; $("#app").hidden = true; $("#gate").hidden = false; }
+}
+$("#gate-form").onsubmit = (e) => { e.preventDefault(); pass = $("#pc").value; $("#msg").textContent = ""; enter(); };
+if (pass) enter(); else $("#pc").focus();
+</script>
+</body>
+</html>

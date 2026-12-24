@@ -1,4 +1,4 @@
-# Live Interpreter
+# Tomoni
 
 [![check](https://github.com/arunsetty/live-interpreter/actions/workflows/check.yml/badge.svg)](https://github.com/arunsetty/live-interpreter/actions/workflows/check.yml)
 [![MIT licence](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
@@ -6,7 +6,7 @@
 
 **Live:** [live-interpreter.arunsetty1729.workers.dev](https://live-interpreter.arunsetty1729.workers.dev), the author's copy on Cloudflare Workers. **To try it, enter the passcode `open-sesame`.** Then either tap **Look around first** to explore the app, or paste your own [OpenAI](https://platform.openai.com/api-keys) and [Soniox](https://console.soniox.com) API keys to use it for real. Your keys stay in your browser and go only to OpenAI and Soniox. You can also [deploy your own copy](#deploy-your-own-copy) (one click, free Cloudflare account) or [run it locally](#run-it-locally).
 
-A live interpreter that runs in the browser. Put the phone or laptop near the conversation and hear it translated in your earbuds, about 1–2 seconds behind the speaker. Captions on screen show what was said, the translation, and who said it.
+Tomoni (共に, "together" in Japanese) is a live interpreter that runs in the browser. Put the phone or laptop near the conversation and hear it translated in your earbuds, about 1–2 seconds behind the speaker. Captions on screen show what was said, the translation, and who said it.
 
 It works between any two languages it supports. The speaker's language (70+) is detected automatically, and you choose the language you hear from 14: English, Japanese, Chinese, Korean, Hindi, Spanish, French, German, Italian, Portuguese, Russian, Indonesian, Vietnamese and Thai. Thai is not on OpenAI's own list of 13. It was added on 11 Dec 2026 and tested working on the live app: Thai speech in, Thai voice out, and Conversation mode between English and Thai.
 
@@ -26,13 +26,14 @@ It runs on Android, iPhone and desktop browsers, and can be installed as an app.
   - **The main passcode** lets people use your keys. In Settings they can still add their own OpenAI and Soniox keys, which are then used instead.
   - **An optional second passcode** opens the app only with the person's own keys: after it, the lock asks for an OpenAI and a Soniox key and checks each with them before it opens. **Look around first** opens the app without keys; Start then asks for them in Settings. Your keys are never used with it, so you can publish it as a demo passcode.
 
-  Whatever opened the app is remembered on the device. **Log out**, in the menu at the top right, asks first, then goes back to the lock and forgets the key or passcode. Conversations stay on the device. If the passcode is changed on the server, every device goes back to the lock.
+  Whatever opened the app is remembered on the device. **Log out**, in the menu at the top right, asks first, then goes back to the lock and forgets the key or passcode. Conversations stay on the device (and in the online copy, if it is on). If the passcode is changed on the server, every device goes back to the lock.
 - **Two modes.**
   - **I listen**: others talk and you hear your language in your earbuds. Tap it again, or the swap button, to flip it to **I speak**: you talk, the other person hears their language, and the text shows large on screen for them to read.
   - **Conversation**: described next.
 - **Conversation mode.** No switching: lay the phone between you and both people talk. Soniox works out which language each sentence is in and translates it the other way. The screen splits in two: the bottom half shows everything in your language, and the top half, upside down, shows everything in theirs. On a laptop, tablet or any screen at least 820 px wide, the two halves sit side by side instead, both upright: yours on the left, theirs on the right. What the other person says is large, and what you said is small, so you can each check you were understood. You still hear their words in your earbuds. The transcript is saved like any other.
 - **Who is speaking.** Each line is labelled Speaker 1, Speaker 2, and so on. Tap a label to type the person's name; the name then appears on all their lines in that conversation and in the saved transcript.
 - **Transcripts.** Every conversation is saved on the device, with the original words, the translation, the time and the speaker. History has search across all conversations, and each conversation can be copied, shared, downloaded as text or deleted.
+- **Online copy.** Conversations can also be saved on the server, so a lost or wiped phone can get them back with a restore code from Settings. With the main passcode this is always on; with your own keys it is off until you turn it on. The first time the app opens after the lock, a short sheet explains this and asks for your name, which is optional and can be skipped for good. Deleting a conversation on the phone deletes the online copy too, and Settings has a button that deletes the whole online copy. It needs a D1 database on the server (see Deploy your own copy); without one, everything stays on the device.
 - **One menu for everything else.** The button at the top right opens Settings (microphone, where the speaker is, mic boost, speaker names), your own API keys, History, the source code and Log out. Home keeps only Start, the mode and the two languages.
 - **Back works like an app.** The phone's Back button steps back through the screens (a saved conversation, History, Home) and closes Settings. During a conversation it asks first, so a stray swipe doesn't end it.
 - **Remembers your setup.** Languages, mode, microphone and the other settings stay as you last used them.
@@ -52,7 +53,7 @@ mic ──► OpenAI gpt-realtime-translate (WebRTC) ──► translated voice 
 
 - **The page** (`public/index.html`) is a single file with no build step. The mic audio goes to OpenAI for the voice and captions. When speaker labels are on, the same audio also goes to Soniox, which is used only to tell the speakers apart. In Conversation mode, Soniox also provides the words on screen, using its language detection and two-way translation; OpenAI then gives only the voice in your earbuds. Each caption line takes the speaker who said most of the words in the stretch of audio that line came from.
 - **With your own key** the page asks OpenAI (and Soniox) directly for a short-lived session key; both services allow this from a browser. The page carries a Content Security Policy that lets it connect only to itself, OpenAI and Soniox, so a saved key can't be sent anywhere else.
-- **The Worker** (`src/worker.js`) on Cloudflare serves the page and, if it has been given keys, lets passcode holders use them. The page never sees those keys. Every endpoint except `/api/config` checks the passcode first:
+- **The Worker** (`src/worker.js`) on Cloudflare serves the page and, if it has been given keys, lets passcode holders use them. The page never sees those keys. The key endpoints check the passcode first:
 
   | Endpoint | What it does |
   |---|---|
@@ -60,15 +61,20 @@ mic ──► OpenAI gpt-realtime-translate (WebRTC) ──► translated voice 
   | `POST /api/unlock` | Checks the passcode for the lock screen and says which kind it is: the main one (this server's keys) or the own-keys one, which `/api/session` and `/api/soniox-key` refuse. A wrong one is answered after a short delay, to slow guessing. |
   | `POST /api/session` | Creates a short-lived OpenAI key for one translation session. |
   | `POST /api/soniox-key` | Creates a single-use Soniox key, valid for 60 seconds, to open one speaker-label stream. |
+  | `POST /api/sync/hello`, `put`, `delete`, `restore`, `event` | The online copy (`src/store.js`): register the device, save or delete a conversation, bring them back with a restore code, and count usage. Saving is refused unless it is on for that device. |
+  | `POST /api/admin/summary`, `conv` | The owner's admin page (`/admin`), behind its own `ADMIN_PASSCODE`. |
 
 - **Storage:**
-  - Conversations are kept on the device only, in IndexedDB (database `live-interpreter`, store `conversations`). The app asks the browser to keep it from being cleared.
+  - Conversations are kept on the device in IndexedDB (database `live-interpreter`, store `conversations`). The app asks the browser to keep it from being cleared.
   - Settings, the passcode and your own keys are kept in localStorage on the device.
-  - Nothing is stored on the server.
+  - Each device makes a random 128-bit ID the first time the app opens. It is also the device's restore code. The server stores only a SHA-256 fingerprint of it.
+  - With the online copy on, the server's D1 database holds each conversation's text, times and speaker names, the name you gave (if any), the device type, the app language and the country Cloudflare reports. Usage counts hold session length, connection time, the languages and mode, and error messages. Each device is capped at 5,000 conversations (500 with your own keys), 400 KB per conversation and 300 counts a day.
 
 ## Privacy
 
-Your audio goes to OpenAI, and to Soniox when Conversation mode or speaker labels are on. It goes nowhere else. Transcripts stay on your device, and the server stores nothing.
+Your audio goes to OpenAI, and to Soniox when Conversation mode or speaker labels are on. It goes nowhere else, and it is never stored.
+
+Transcripts stay on your device unless the online copy is on. With the main passcode (this server's keys) it is always on, and the owner of the server can read the saved conversations on the admin page. With your own keys it is off unless you turn it on. API keys, passcodes, audio and IP addresses are never sent to the online copy. To remove what is saved, delete conversations on the phone or use **Delete my online copy** in Settings.
 
 ## Interface languages
 
@@ -112,7 +118,7 @@ Open http://localhost:8787 and paste your key. Browsers allow the microphone on 
 
 These are dev tools only; the app itself has no dependencies. Run `npm install` once.
 
-- `npm run test:ui` opens the app in Chrome and runs 64 checks: the lock and both passcodes, the menu, Settings, saving keys, log out, Start, History (including a long list), the Back button and the interface language. `npm run test:ui:safari` runs the same checks in WebKit, Safari's engine (first time: `npx playwright-core install webkit`). The checks use the real Worker code with test passcodes and mock the key checks, so they need no API keys and no microphone.
+- `npm run test:ui` opens the app in Chrome and runs 89 checks: the lock and both passcodes, the menu, Settings, saving keys, log out, Start, History (including a long list), the Back button, the interface language, and the online copy (the welcome sheet, uploads, deletes, restore by code, own keys off by default, and the admin page). The online copy runs against an in-memory SQLite stand-in for D1 (`tests/d1.mjs`). `npm run test:ui:safari` runs the same checks in WebKit, Safari's engine (first time: `npx playwright-core install webkit`). The checks use the real Worker code with test passcodes and mock the key checks, so they need no API keys and no microphone.
 - `npm run demo` records `docs/demo.mp4` (1920×1080) and `docs/demo.gif` from a scripted walkthrough, and needs `ffmpeg`. Before committing, look at `scripts/demo/.out/contact.png` and one full-size frame.
 
 Both use Google Chrome on a Mac; set `CHROME` to the path of another Chrome or Chromium.
@@ -139,7 +145,10 @@ bunx wrangler secret put OPENAI_API_KEY
 bunx wrangler secret put SONIOX_API_KEY   # optional: without it, passcode users get no speaker labels or Conversation mode
 bunx wrangler secret put APP_PASSCODE
 bunx wrangler secret put APP_PASSCODE_OWN_KEYS   # optional: a second passcode that opens the app only with the visitor's own keys
+bunx wrangler secret put ADMIN_PASSCODE   # optional: opens the admin page at /admin
 ```
+
+The online copy uses a D1 database named `live-interpreter`, bound as `DB` in `wrangler.jsonc`. The file names the database but carries no ID, so `wrangler deploy` creates it in your account the first time, and the Worker creates its tables itself. Set the variable `SHARED_SAVE` to `off` to stop saving for everyone on the main passcode; the online copy is then each person's choice.
 
 The page is plain static files, so `public/` can also be served from any static host. With no Worker behind it, the app works with each person's own key.
 

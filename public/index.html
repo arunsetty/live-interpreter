@@ -7,9 +7,11 @@
 <!-- The page may talk only to itself, OpenAI and Soniox: a key saved on this device cannot be sent anywhere else. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://api.openai.com https://api.soniox.com wss://stt-rt.soniox.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="manifest" href="/manifest.webmanifest">
-<link rel="icon" href="/icons/icon-192.png">
-<link rel="apple-touch-icon" href="/icons/icon-192.png">
-<title>Live Interpreter</title>
+<link rel="icon" href="/icons/favicon-32.png" sizes="32x32">
+<link rel="icon" href="/icons/icon-192.png" sizes="192x192">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Tomoni">
+<title>Tomoni</title>
 <style>
   :root {
     color-scheme: dark;
@@ -445,6 +447,36 @@
   .lock-note { margin:0; font-size:12px; color:var(--mute); line-height:1.5; }
   .lock-note a { color:var(--blue); }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation:none !important; transition:none !important; } }
+  /* Tomoni mark: two speech bubbles; where they overlap turns white as they come together. */
+  .tomoni { display:block; overflow:visible; }
+  .tomoni .bl { transform-box:view-box; transform-origin:206px 232px; }
+  .tomoni .br { transform-box:view-box; transform-origin:306px 280px; }
+  .tomoni.play .bl { animation: tmL .9s cubic-bezier(.2,1.4,.4,1) both; }
+  .tomoni.play .br { animation: tmR .9s cubic-bezier(.2,1.4,.4,1) .08s both; }
+  .tomoni .shine { animation: tmShine 3.6s ease-in-out 1.6s infinite; }
+  .tomoni.talk .bl { animation: tmTalk 1.6s ease-in-out infinite; }
+  .tomoni.talk .br { animation: tmTalk 1.6s ease-in-out .8s infinite; }
+  @keyframes tmL { from { transform: translate(-90px,-30px) scale(.6); opacity:0; } to { transform:none; opacity:1; } }
+  @keyframes tmR { from { transform: translate(90px,30px) scale(.6); opacity:0; } to { transform:none; opacity:1; } }
+  @keyframes tmShine { 0%,55% { transform: translateX(-260px); } 85%,100% { transform: translateX(260px); } }
+  @keyframes tmTalk { 0%,100% { transform:none; } 25% { transform: scale(1.06); } }
+  @media (prefers-reduced-motion: reduce) { .tomoni * { animation:none !important; } }
+  .mark.tm { background:none; box-shadow:none; border-radius:0; }
+  .mark.tm .tomoni { width:34px; height:34px; filter: drop-shadow(0 4px 12px rgba(79,140,255,.35)); }
+  #live .bar .tomoni { width:30px; height:30px; flex:none; }
+  .sheet-icon.tm { background:none; box-shadow:none; border:0; width:auto; height:auto; }
+  .sheet-icon.tm .tomoni { width:56px; height:56px; }
+  .lock-tag { margin:-12px 0 2px; color:var(--mute); font-size:13px; letter-spacing:.06em; animation: rise .8s .3s cubic-bezier(.2,.8,.2,1) both; }
+  .sheet-card .lbl { display:block; text-align:left; font-size:13px; color:var(--mute); margin:4px 0 -4px; }
+  .save-row { display:flex; align-items:center; justify-content:space-between; gap:12px; text-align:left; font-weight:600; margin-top:8px; }
+  .save-help { font-size:13.5px; line-height:1.45; color:var(--mute); text-align:left; margin:6px 0 2px; }
+  .rrow { display:flex; align-items:center; gap:10px; margin:6px 0 2px; }
+  .rcode { flex:1; min-width:0; font: 600 14px ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing:.05em; color:var(--fg); }
+  #set-name { font-family:inherit; letter-spacing:normal; }
+  .btn2 { border:1px solid var(--line); background:rgba(255,255,255,.06); color:var(--fg); border-radius:12px; padding:9px 14px; font:inherit; font-size:14px; cursor:pointer; }
+  .btn2:hover { background:rgba(255,255,255,.1); }
+  .btn2.danger { color:var(--bad); border-color:rgba(255,107,129,.35); }
+  .online-actions { display:flex; gap:10px; flex-wrap:wrap; margin-top:4px; }
 </style>
 </head>
 <body>
@@ -483,6 +515,14 @@
   <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.5 21.5 20h-19z"/><path d="M12 10v4.5M12 17.2v.2"/></symbol>
 </svg>
 
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+  <linearGradient id="tmBlue" x1="90" y1="110" x2="320" y2="380" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#5d9dff"/><stop offset="1" stop-color="#7a5cf5"/></linearGradient>
+  <linearGradient id="tmGreen" x1="200" y1="160" x2="430" y2="440" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#30e3b8"/><stop offset="1" stop-color="#10a9b0"/></linearGradient>
+  <linearGradient id="tmLens" x1="215" y1="170" x2="300" y2="345" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#f3f7ff"/><stop offset="1" stop-color="#dff5ff"/></linearGradient>
+  <linearGradient id="tmShineG" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+  <clipPath id="tmCR"><circle cx="306" cy="280" r="122"/></clipPath>
+</defs></svg>
+
 <!-- LOCK -->
 <section class="screen" id="lock">
   <canvas id="fx" aria-hidden="true"></canvas>
@@ -511,7 +551,8 @@
     </div>
   </div>
   <div class="lock-lang"><svg class="i globe" aria-hidden="true"><use href="#i-globe"/></svg><div class="menu down" id="menu-ui" aria-label="My language" data-i18n-aria="myLanguage"></div></div>
-  <h1 class="lock-title" data-i18n="appName">Live Interpreter</h1>
+  <h1 class="lock-title" data-i18n="appName">Tomoni</h1>
+  <p class="lock-tag" data-i18n="tagline">Live interpreter</p>
   <p class="lock-sub" id="lock-sub">Enter your passcode to start</p>
   <form class="lock-form" id="lock-form" autocomplete="on">
     <label class="code" id="code">
@@ -537,7 +578,7 @@
 <!-- HOME -->
 <section class="screen" id="home" hidden>
   <header class="top">
-    <div class="brand"><span class="mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="name" data-i18n="appName">Live Interpreter</span></div>
+    <div class="brand"><span class="mark tm" id="brand-mark"></span><span class="name" data-i18n="appName">Tomoni</span></div>
     <span class="pill" id="home-pill"><span class="dot" id="home-dot"></span><span id="home-status">Ready</span></span>
     <button class="icon-btn" id="open-history" aria-label="History" data-i18n-aria="history"><svg class="i"><use href="#i-history"/></svg></button>
     <div class="acct">
@@ -578,6 +619,7 @@
 <!-- LIVE -->
 <section class="screen" id="live" hidden>
   <div class="bar">
+    <span id="live-mark"></span>
     <span class="pill"><span class="dot live" id="live-dot"></span><span id="live-status">Listening</span></span>
     <span class="langchip" id="live-langs"></span>
     <button class="icon-btn" id="diag-btn" aria-label="Connection log" data-i18n-aria="connectionLog"><svg class="i"><use href="#i-info"/></svg></button>
@@ -643,6 +685,36 @@
   </div>
 </div>
 
+<div class="sheet" id="welcome-sheet" hidden>
+  <form class="sheet-card" id="welcome-form" role="dialog" aria-modal="true" aria-labelledby="welcome-title">
+    <div class="sheet-icon tm" id="welcome-mark"></div>
+    <h3 id="welcome-title" data-i18n="welcomeTitle">Before you start</h3>
+    <label class="lbl" for="welcome-name" data-i18n="yourNameOptional">Your name (optional)</label>
+    <input type="text" id="welcome-name" maxlength="60" autocomplete="name" data-i18n-ph="yourName" placeholder="Your name">
+    <div class="save-row"><span id="welcome-save-label"></span><button type="button" class="switch" id="welcome-switch" role="switch" aria-checked="false" aria-label="Save my conversations online" data-i18n-aria="saveOnline"><i></i></button></div>
+    <p class="save-help" id="welcome-help"></p>
+    <div class="sheet-actions"><button type="button" id="welcome-never" data-i18n="dontAsk">Don't ask again</button><button class="primary" type="submit" data-i18n="continue">Continue</button></div>
+  </form>
+</div>
+
+<div class="sheet" id="restore-sheet" hidden>
+  <form class="sheet-card" id="restore-form" role="dialog" aria-modal="true" aria-labelledby="restore-title">
+    <h3 id="restore-title" data-i18n="restoreTitle">Restore conversations</h3>
+    <p data-i18n="restoreAsk">Enter the restore code from Settings on your other phone.</p>
+    <input type="text" id="restore-input" autocomplete="off" autocapitalize="characters" spellcheck="false" data-i18n-ph="restoreCode" placeholder="Restore code">
+    <div class="sheet-actions"><button type="button" id="restore-cancel" data-i18n="cancel">Cancel</button><button class="primary" type="submit" id="restore-go" data-i18n="restoreGo">Restore</button></div>
+  </form>
+</div>
+
+<div class="sheet" id="wipe-sheet" hidden>
+  <div class="sheet-card" role="alertdialog" aria-modal="true" aria-labelledby="wipe-title">
+    <div class="sheet-icon"><svg class="i"><use href="#i-trash"/></svg></div>
+    <h3 id="wipe-title" data-i18n="deleteOnlineTitle">Delete everything saved online?</h3>
+    <p data-i18n="deleteOnlineHelp"></p>
+    <div class="sheet-actions"><button type="button" id="wipe-cancel" data-i18n="cancel">Cancel</button><button type="button" class="danger-btn" id="wipe-go" data-i18n="delete">Delete</button></div>
+  </div>
+</div>
+
 <div class="sheet" id="logout-sheet" hidden>
   <div class="sheet-card" role="alertdialog" aria-modal="true" aria-labelledby="logout-title">
     <div class="sheet-icon"><svg class="i"><use href="#i-logout"/></svg></div>
@@ -685,6 +757,20 @@
             <button type="button" class="switch" id="labels-switch" role="switch" aria-checked="true" aria-label="Show who is speaking" data-i18n-aria="labelsTitle"><i></i></button></div>
         </div>
       </section>
+      <section class="group" id="online-section" hidden>
+        <h3 data-i18n="onlineCopy">Online copy</h3>
+        <div class="card2">
+          <div class="kfield"><div class="kname"><label for="set-name" data-i18n="yourName">Your name</label></div>
+            <span class="kin"><input type="text" id="set-name" maxlength="60" autocomplete="name" data-i18n-ph="yourName"></span></div>
+          <div class="srow"><span class="ico" style="--c:#22d3a6"><svg class="i"><use href="#i-history"/></svg></span><div class="stext"><b id="save-title"></b><small id="save-help"></small></div>
+            <button type="button" class="switch" id="save-switch" role="switch" aria-checked="false" aria-label="Save my conversations online" data-i18n-aria="saveOnline"><i></i></button></div>
+          <div class="kname"><b data-i18n="restoreCode">Restore code</b></div>
+          <div class="rrow"><code class="rcode" id="rcode"></code><button type="button" class="btn2" id="rcode-copy" data-i18n="copy">Copy</button></div>
+          <p class="shelp" data-i18n="restoreHelp"></p>
+          <div class="online-actions"><button type="button" class="btn2" id="restore-open" data-i18n="restoreFrom">Restore from a code</button><button type="button" class="btn2 danger" id="wipe-open" data-i18n="deleteOnline">Delete my online copy</button></div>
+          <p class="shelp" data-i18n="usageLine"></p>
+        </div>
+      </section>
       <section class="group" id="keys-section">
         <h3 data-i18n="apiKeys">API keys</h3>
         <div class="card2">
@@ -703,7 +789,7 @@
         </div>
       </section>
       <button type="button" class="logout-row" id="set-logout"><svg class="i"><use href="#i-logout"/></svg><span data-i18n="logOut">Log out</span></button>
-      <div class="about"><span data-i18n="appName">Live Interpreter</span> · <a href="https://github.com/arunsetty/live-interpreter" target="_blank" rel="noopener"><span data-i18n="sourceCode">Source code</span><svg class="i"><use href="#i-external"/></svg></a></div>
+      <div class="about"><span data-i18n="appName">Tomoni</span> · <a href="https://github.com/arunsetty/live-interpreter" target="_blank" rel="noopener"><span data-i18n="sourceCode">Source code</span><svg class="i"><use href="#i-external"/></svg></a></div>
     </div>
   </aside>
 </div>
@@ -775,6 +861,24 @@ const state = {
 state.them = saved("them", state.me === "ja" ? "en" : "ja");
 const target = () => (state.dir === "speak" ? state.them : state.me);
 
+/* ---------------- the Tomoni mark ----------------
+   Drawn inline (not with <use>) so the page's CSS can animate each part. The white middle is the green bubble's own
+   shape clipped by the blue bubble's shape; both move with their bubbles, so the white grows as they come together. */
+let tmCount = 0;
+function tomoniMark(cls = "") {
+  const id = "tmL" + ++tmCount;
+  return `<svg class="tomoni ${cls}" viewBox="80 81 352 352" aria-hidden="true" focusable="false"><g transform="translate(0,-19)">
+    <g class="bl"><circle cx="206" cy="232" r="122" fill="url(#tmBlue)"/><path fill="url(#tmBlue)" d="M150 330 Q128 372 90 394 Q150 388 190 351 Z"/></g>
+    <g class="br"><circle cx="306" cy="280" r="122" fill="url(#tmGreen)"/><path fill="url(#tmGreen)" d="M362 378 Q384 420 422 442 Q362 436 322 399 Z"/></g>
+    <clipPath id="${id}"><circle class="bl" cx="206" cy="232" r="122"/></clipPath>
+    <g clip-path="url(#${id})"><g class="br"><circle cx="306" cy="280" r="122" fill="url(#tmLens)"/>
+      <g clip-path="url(#tmCR)"><g transform="rotate(18 256 256)"><rect class="shine" x="200" y="100" width="90" height="320" fill="url(#tmShineG)" opacity=".7"/></g></g></g></g>
+  </g></svg>`;
+}
+// Replays the mark's opening: the bubbles come in from each side and overlap.
+function playMark(el, cls = "play") { el.innerHTML = tomoniMark(cls); }
+playMark($("#live-mark"), "talk");
+
 /* ---------------- screens ---------------- */
 const SCREENS = ["lock", "home", "live", "history", "transcript-screen"];
 function show(id) { SCREENS.forEach((s) => { $("#" + s).hidden = s !== id; }); }
@@ -825,6 +929,84 @@ const Store = {
 };
 Store.migrateFromLocalStorage().catch(() => {});
 navigator.storage?.persist?.().catch(() => {});
+/* ---------------- online copy (only when the server has a database: /api/config says sync) ----------------
+   Each device makes a random ID the first time the app opens, on any screen. The server keeps only its fingerprint, so
+   the ID is also the device's restore code. With the shared passcode, saving is always on (unless the server turns it
+   off for everyone); otherwise it is the person's choice in the welcome sheet or Settings. Nothing goes up before the
+   person has seen the welcome sheet. API keys, passcodes and audio are never part of it. */
+if (!/^[0-9a-f]{32}$/.test(saved("device", ""))) save("device", [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join(""));
+const fmtCode = (d) => d.toUpperCase().match(/.{4}/g).join("-");
+let cfgDone; const cfgReady = new Promise((r) => { cfgDone = r; });
+const Sync = {
+  avail: false, sharedOn: true, busy: false,
+  get device() { return saved("device", ""); },
+  shared() { return !!state.passcode && state.gate !== "own"; },
+  locked() { return this.shared() && this.sharedOn; }, // always on, no switch
+  kind() { return this.locked() ? "shared" : "own"; },
+  seen() { return saved("sheet", "") === this.kind(); },
+  on() { return this.avail && this.seen() && (this.locked() || saved("save", "off") === "on"); },
+  headers() { return { "content-type": "application/json", ...(state.passcode ? { "x-passcode": state.passcode } : {}) }; },
+  async post(path, body, device = this.device) {
+    const r = await fetch("/api/sync/" + path, { method: "POST", headers: this.headers(), body: JSON.stringify({ device, ...body }) });
+    if (r.status >= 500 && r.status !== 503 && r.status !== 507) throw new Error("server " + r.status);
+    return r;
+  },
+  platform() {
+    const ua = navigator.userAgent;
+    const os = /iPhone|iPad/.test(ua) ? "iOS" : /Android/.test(ua) ? "Android" : /Mac/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows" : "Other";
+    const br = /Edg\//.test(ua) ? "Edge" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /FxiOS|Firefox\//.test(ua) ? "Firefox" : /Safari\//.test(ua) ? "Safari" : "Browser";
+    return `${os} · ${br}${matchMedia("(display-mode: standalone)").matches || navigator.standalone ? " · app" : ""}`;
+  },
+  hello(saving = this.on()) { return this.post("hello", { name: saved("name", ""), saving, lang: state.me, platform: this.platform() }); },
+  queue() { try { return JSON.parse(saved("syncq", "[]")); } catch { return []; } },
+  setQueue(q) { save("syncq", JSON.stringify(q)); },
+  // Deletions go up whenever the person has seen the sheet, so a copy saved earlier never outlives the phone's.
+  enqueue(op, id) {
+    if (!this.avail || !this.seen() || (op === "put" && !this.on())) return;
+    this.setQueue([...this.queue().filter((x) => x.id !== id), { op, id }]); this.flush();
+  },
+  async flush() {
+    if (this.busy || !this.avail || !this.seen()) return;
+    this.busy = true;
+    try {
+      for (let q = this.queue(); q.length; q = this.queue()) {
+        const { op, id } = q[0];
+        if (op === "put" && this.on()) {
+          const c = await Store.get(id);
+          if (c) await this.post("put", { conv: { id: c.id, start: c.start, end: c.end, names: c.names, segs: c.segs } });
+        } else if (op === "del") await this.post("delete", { id });
+        this.setQueue(this.queue().filter((x) => !(x.id === id && x.op === op)));
+      }
+    } catch {} finally { this.busy = false; } // offline: the queue waits for the next open or the "online" event
+  },
+  // After the welcome sheet, on every open: say hello, bring conversations back if this phone has none, and send up
+  // whatever it has that isn't online yet (the first time, that is the whole history).
+  async start() {
+    if (!this.on()) return;
+    try { if (!(await this.hello()).ok) return; } catch { return; }
+    const all = await Store.all().catch(() => []);
+    if (!all.length) { if (await this.restoreFrom(this.device).catch(() => 0)) renderHistory(); }
+    else if (saved("backfill", "") !== this.device) {
+      const q = this.queue(); for (const c of all) if (!q.some((x) => x.id === c.id)) q.push({ op: "put", id: c.id });
+      this.setQueue(q); save("backfill", this.device);
+    }
+    this.event("open", {});
+    this.flush();
+  },
+  // Returns how many conversations came back; -1 when the code matches nothing online.
+  async restoreFrom(code) {
+    const r = await this.post("restore", {}, code);
+    if (!r.ok) throw new Error(String(r.status));
+    const { convs } = await r.json();
+    if (!convs.length) return -1;
+    let n = 0;
+    for (const c of convs) if (!(await Store.get(c.id))) { await Store.put(c); n++; }
+    return n;
+  },
+  event(kind, data) { if (this.on()) this.post("event", { kind, data }).catch(() => {}); },
+};
+addEventListener("online", () => Sync.flush());
+
 let saveTimer = 0;
 function scheduleSave() { clearTimeout(saveTimer); saveTimer = setTimeout(() => state.convo && Store.put(state.convo), 700); }
 
@@ -898,7 +1080,7 @@ function setStatus(key, kind = "") {
   $("#home-status").textContent = text; $("#home-dot").className = "dot " + kind;
   $("#live-status").textContent = text; $("#live-dot").className = "dot " + (kind || "live");
 }
-function showError(msg) { $("#errors").textContent = msg; $("#live-error").textContent = msg; setStatus("error", "err"); diag("ERROR " + msg); }
+function showError(msg) { Sync.event("error", { msg: String(msg).slice(0, 200) }); $("#errors").textContent = msg; $("#live-error").textContent = msg; setStatus("error", "err"); diag("ERROR " + msg); }
 function pressOnly(container, btn) { container.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b === btn))); }
 
 const WIDE = matchMedia("(min-width: 820px)");
@@ -1359,7 +1541,7 @@ $("#captions").addEventListener("click", (e) => {
 });
 $("#transcript").addEventListener("click", (e) => {
   const w = e.target.closest(".who"); if (!w || !openConvo) return;
-  askName(w.dataset.sp, openConvo, () => { refreshMetas($("#transcript"), false); Store.put(openConvo).then(() => toast(t("saved"))); });
+  askName(w.dataset.sp, openConvo, () => { refreshMetas($("#transcript"), false); Store.put(openConvo).then(() => { Sync.enqueue("put", openConvo.id); toast(t("saved")); }); });
 });
 
 /* ---------------- Back button ----------------
@@ -1483,9 +1665,11 @@ async function start() {
   $("#captions").innerHTML = '<div class="waiting" id="waiting" data-i18n="waiting"></div>'; $("#waiting").textContent = t("waiting");
   resetTalk();
   render();
+  Sync.event("start", { mode: state.dir, me: state.me, them: state.them, labels: state.labels });
   try {
     await connect();
     diag("ready");
+    Sync.event("connected", { ms: Math.round(performance.now() - state.t0) });
     try { state.wakeLock = await navigator.wakeLock?.request("screen"); } catch {}
     await warpTo("live");
     nav.push({ v: "live" });
@@ -1526,7 +1710,8 @@ async function stop() {
   clearTimeout(saveTimer);
   if (c && c.segs.some((x) => x.text.trim())) {
     c.end = Date.now();
-    Store.put(c).then(() => { nav.replace({ v: "history" }); openTranscript(c.id); })
+    Sync.event("stop", { secs: Math.round((c.end - c.start) / 1000), lines: c.segs.filter((g) => g.kind === "out" && g.text.trim()).length });
+    Store.put(c).then(() => { Sync.enqueue("put", c.id); nav.replace({ v: "history" }); openTranscript(c.id); })
       .catch((e) => { toast(t("couldNotSave", { reason: e.message })); nav.replace({ v: "home" }); show("home"); });
   } else { show("home"); if (history.state?.v === "live") nav.back(); else nav.replace({ v: "home" }); } // nothing said: drop the live step
 }
@@ -1617,7 +1802,8 @@ $("#t-download").onclick = () => {
 $("#t-delete").onclick = () => {
   const b = $("#t-delete");
   if (!b.classList.contains("armed")) { b.classList.add("armed"); b.querySelector("span").textContent = t("tapAgain"); setTimeout(() => { b.classList.remove("armed"); b.querySelector("span").textContent = t("delete"); }, 3000); return; }
-  Store.remove(openId).then(() => { toast(t("deleted")); nav.back(); });
+  const gone = openId;
+  Store.remove(gone).then(() => { Sync.enqueue("del", gone); toast(t("deleted")); nav.back(); });
 };
 
 /* ---------------- lock screen ----------------
@@ -1722,6 +1908,7 @@ $("#lock-mode").onclick = () => {
   $("#lock-icon").classList.remove("turn"); $("#lock-input").value = ""; renderDots(); $("#lock-input").focus();
 };
 fetch("/api/config").then((r) => (r.ok ? r.json() : {})).catch(() => ({})).then((c) => {
+  Sync.avail = !!c.sync; Sync.sharedOn = c.sharedSave !== false; cfgDone();
   hasPasscode = !!c.passcode;
   setLockMode(hasPasscode ? "passcode" : "key");
   // Opened earlier with only an OpenAI key, but this server wants a passcode now.
@@ -1819,7 +2006,7 @@ $("#m-history").onclick = () => $("#open-history").click();
 $("#callout-keys").onclick = () => openSettings("keys");
 
 function openSettings(section = "", focus = "") {
-  syncKeyRow(); listMics().catch(() => {});
+  syncKeyRow(); syncOnline(); listMics().catch(() => {});
   if ($("#settings").hidden) nav.push({ ...(history.state || { v: "home" }), settings: true });
   $("#settings").hidden = false;
   requestAnimationFrame(() => {
@@ -1832,10 +2019,93 @@ function openSettings(section = "", focus = "") {
 // The panel closes by going back past its own history entry, so Back and the close button do the same thing.
 function closeSettings() { if (history.state?.settings) nav.back(); else $("#settings").hidden = true; }
 $("#set-close").onclick = closeSettings;
+/* ---------------- welcome sheet + Settings → Online copy ---------------- */
+// Once per way in (shared passcode, or anything else) and while the name is still unasked. Not on the lock screen:
+// what the sheet says depends on which way in the person used.
+function maybeWelcome() {
+  // enterApp runs while the unlock animation still covers the screen: wait for the lock to go.
+  const unlocked = () => !!(state.passcode || state.okey);
+  const lockGone = () => new Promise((res) => { const w = () => (!unlocked() ? null : $("#lock").hidden ? res() : setTimeout(w, 150)); w(); });
+  cfgReady.then(lockGone).then(() => {
+    if (!Sync.avail || !unlocked()) return;
+    const askName = !saved("name", "") && saved("nameAsk", "") !== "never" && !sessionStorage.getItem("li.nameAsked");
+    if (Sync.seen() && !askName) { Sync.start(); return; }
+    $("#welcome-name").value = saved("name", "");
+    const locked = Sync.locked();
+    $("#welcome-switch").hidden = locked;
+    $("#welcome-switch").setAttribute("aria-checked", String(saved("save", "off") === "on"));
+    $("#welcome-save-label").textContent = t(locked ? "savedOnline" : "saveOnline");
+    $("#welcome-help").textContent = t(locked ? "saveHelpShared" : "saveHelpOwn");
+    playMark($("#welcome-mark"));
+    $("#welcome-sheet").hidden = false;
+  });
+}
+function finishWelcome(never) {
+  const name = $("#welcome-name").value.trim().slice(0, 60);
+  if (name) save("name", name); else sessionStorage.setItem("li.nameAsked", "1"); // asked again next time
+  if (never) save("nameAsk", "never");
+  if (!Sync.locked()) save("save", $("#welcome-switch").getAttribute("aria-checked") === "true" ? "on" : "off");
+  save("sheet", Sync.kind());
+  $("#welcome-sheet").hidden = true;
+  syncOnline(); Sync.start();
+}
+$("#welcome-switch").onclick = (e) => { const b = e.currentTarget; b.setAttribute("aria-checked", String(b.getAttribute("aria-checked") !== "true")); };
+$("#welcome-form").onsubmit = (e) => { e.preventDefault(); finishWelcome(false); };
+$("#welcome-never").onclick = () => finishWelcome(true);
+$("#welcome-sheet").addEventListener("click", (e) => { if (e.target.id === "welcome-sheet") finishWelcome(false); });
+
+function syncOnline() {
+  $("#online-section").hidden = !Sync.avail;
+  if (!Sync.avail) return;
+  const locked = Sync.locked();
+  $("#set-name").value = saved("name", "");
+  $("#save-switch").hidden = locked;
+  $("#save-switch").setAttribute("aria-checked", String(saved("save", "off") === "on"));
+  $("#save-title").textContent = t(locked ? "savedOnline" : "saveOnline");
+  $("#save-help").textContent = t(locked ? "savedAlways" : "saveHelpOwn");
+  $("#rcode").innerHTML = fmtCode(Sync.device).replaceAll("-", "-<wbr>"); // breaks only between groups
+}
+$("#set-name").onchange = () => { const v = $("#set-name").value.trim().slice(0, 60); if (v) save("name", v); else localStorage.removeItem("li.name"); if (Sync.on()) Sync.hello().catch(() => {}); };
+$("#save-switch").onclick = () => {
+  const on = saved("save", "off") !== "on";
+  if (!on && Sync.on()) Sync.hello(false).catch(() => {}); // tell the server before it stops hearing from us
+  save("save", on ? "on" : "off"); save("sheet", Sync.kind()); syncOnline();
+  if (on) Sync.start();
+};
+$("#rcode-copy").onclick = async () => { try { await navigator.clipboard.writeText(fmtCode(Sync.device)); toast(t("copied")); } catch { toast(t("copyBlocked")); } };
+$("#restore-open").onclick = () => { $("#restore-input").value = ""; $("#restore-sheet").hidden = false; setTimeout(() => $("#restore-input").focus(), 60); };
+$("#restore-cancel").onclick = () => { $("#restore-sheet").hidden = true; };
+$("#restore-sheet").addEventListener("click", (e) => { if (e.target.id === "restore-sheet") $("#restore-sheet").hidden = true; });
+$("#restore-form").onsubmit = async (e) => {
+  e.preventDefault();
+  const code = $("#restore-input").value.toLowerCase().replace(/[^0-9a-f]/g, "");
+  if (code.length !== 32) { toast(t("restoreBad")); return; }
+  $("#restore-go").disabled = true;
+  try {
+    const n = await Sync.restoreFrom(code);
+    if (n < 0) { toast(t("restoreBad")); return; }
+    // This phone carries on as that device, so new conversations join the same online copy.
+    if (code !== Sync.device) { save("device", code); localStorage.removeItem("li.backfill"); }
+    $("#restore-sheet").hidden = true; syncOnline(); renderHistory();
+    toast(t("restoredN", { n })); Sync.start();
+  } catch { toast(t("restoreFailed")); } finally { $("#restore-go").disabled = false; }
+};
+$("#wipe-open").onclick = () => { $("#wipe-sheet").hidden = false; };
+$("#wipe-cancel").onclick = () => { $("#wipe-sheet").hidden = true; };
+$("#wipe-sheet").addEventListener("click", (e) => { if (e.target.id === "wipe-sheet") $("#wipe-sheet").hidden = true; });
+$("#wipe-go").onclick = async () => {
+  $("#wipe-sheet").hidden = true;
+  try { const r = await Sync.post("delete", { all: true }); if (!r.ok) throw new Error(); Sync.setQueue([]); localStorage.removeItem("li.backfill"); toast(t("deletedOnline")); }
+  catch { toast(t("restoreFailed")); }
+};
+
 $("#settings").addEventListener("click", (e) => { if (e.target.id === "settings") closeSettings(); });
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape" || e.defaultPrevented) return;
   if (!$("#stop-sheet").hidden) $("#stop-sheet").hidden = true;
+  else if (!$("#welcome-sheet").hidden) finishWelcome(false);
+  else if (!$("#restore-sheet").hidden) $("#restore-sheet").hidden = true;
+  else if (!$("#wipe-sheet").hidden) $("#wipe-sheet").hidden = true;
   else if (!$("#logout-sheet").hidden) $("#logout-sheet").hidden = true;
   else if (!$("#settings").hidden) closeSettings();
 });
@@ -1857,7 +2127,7 @@ async function checkPasscode(code) {
 }
 
 async function lockApp(msgKey = "", animate = false) {
-  menuOpen(false); $("#settings").hidden = true; $("#logout-sheet").hidden = true; $("#stop-sheet").hidden = true;
+  menuOpen(false); $("#settings").hidden = true; ["#logout-sheet", "#stop-sheet", "#welcome-sheet", "#restore-sheet", "#wipe-sheet"].forEach((x) => { $(x).hidden = true; });
   nav.replace({ v: "home" });
   if (state.pc || state.ws) disconnect();
   state.convo = null; state.passcode = ""; state.okey = ""; state.skey = ""; state.gate = ""; lockStep = "code"; pendingPass = "";
@@ -1880,7 +2150,8 @@ async function lockApp(msgKey = "", animate = false) {
 }
 function enterApp() {
   $("#errors").textContent = "";
-  render(); syncKeyRow(); show("home");
+  render(); syncKeyRow(); show("home"); playMark($("#brand-mark"));
+  maybeWelcome();
   nav.replace({ v: "home" });
   if (nav.startHash === "#history") $("#open-history").click(); // a reload on History comes back to History
   nav.startHash = "";
@@ -1914,6 +2185,7 @@ async function unlockSequence() {
   lock.style.transition = "none"; lock.hidden = true; lock.classList.remove("iris"); fxStop();
   void lock.offsetWidth; lock.style.transition = "";
   resetLockVisuals();
+  playMark($("#brand-mark")); maybeWelcome();
 }
 
 $("#lock-input").addEventListener("input", () => {

@@ -1,3 +1,5 @@
+import { handleStore, storeConfig } from "./store.js";
+
 // Mints a short-lived OpenAI translation key for the page; the real key never leaves the Worker.
 const CLIENT_SECRETS_URL = "https://api.openai.com/v1/realtime/translations/client_secrets";
 const MODEL = "gpt-realtime-translate";
@@ -105,13 +107,17 @@ export default {
 		// Tells the page whether this server has its own keys behind a passcode. Without them the page asks for the
 		// visitor's own OpenAI key, which never comes here.
 		if (url.pathname === "/api/config") {
-			return json({ passcode: Boolean(env.APP_PASSCODE && env.OPENAI_API_KEY) });
+			return json({ passcode: Boolean(env.APP_PASSCODE && env.OPENAI_API_KEY), ...storeConfig(env) });
 		}
 		if (url.pathname === "/api/unlock" && request.method === "POST") {
 			return unlock(request, env);
 		}
 		if (url.pathname === "/api/soniox-key" && request.method === "POST") {
 			return createSonioxKey(request, env);
+		}
+		// The online copy and the admin page's data (src/store.js).
+		if (url.pathname.startsWith("/api/sync/") || url.pathname.startsWith("/api/admin/")) {
+			return handleStore(request, env, url.pathname);
 		}
 		return env.ASSETS.fetch(request);
 	},
