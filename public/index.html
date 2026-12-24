@@ -1794,6 +1794,7 @@ async function setVoice(on) {
   state.voice = on ? "on" : "off"; save("voice", state.voice); syncVoice();
   if (state.convo) toast(t(on ? "voiceOnToast" : "voiceOffToast"));
   if (!state.convo || !state.sxWords) return; // OpenAI writes the words: off only mutes it
+  if (!on) { state.voiceRun = (state.voiceRun || 0) + 1; state.voiceBack = null; } // also ends a call still being set up
   if (!on && state.pc) { state.dc?.close(); state.pc.close(); state.pc = null; state.dc = null; $("#out").srcObject = null; diag("voice off: OpenAI call closed"); }
   else if (on && !state.pc && state.sendStream) {
     const t0 = performance.now();
@@ -1877,7 +1878,7 @@ async function connect() {
   state.sendStream = buildSendStream(state.stream);
   diag("mic boost: " + state.boost);
   const liveStatus = () => {
-    setStatus(state.dir === "listen" ? "listening" : state.dir === "speak" ? "speaking" : "iTalk", "live"); // iTalk = "Conversation"
+    modeStatus();
     const w = $("#waiting"); if (w) { w.dataset.i18n = "waiting"; w.textContent = t("waiting"); }
   };
   const live = () => { try { alive(); return true; } catch { return false; } };
@@ -1887,7 +1888,7 @@ async function connect() {
     await voiceP; // a voice call still being set up is the one to use
     diag("Soniox off, OpenAI writes the words: " + err.message);
     state.ws?.close(); state.ws = null; state.sx = null; state.sxWords = false;
-    if (!state.pc) await openVoice(takeKey("oa", target()) || mintOpenAI(target()), false, alive, ms);
+    if (!state.pc && !state.voiceBack) await openVoice(takeKey("oa", target()) || mintOpenAI(target()), false, alive, ms);
     liveStatus(); toast(t("labelsUnavailable"));
   };
   // Soniox connects while OpenAI sets up the call below.
@@ -1914,7 +1915,8 @@ async function connect() {
   const sxP = sxKeyP ? connectSoniox(sxKeyP, alive, onLost) : null;
   sxP?.catch(() => {});
 
-  if (needVoice) await (voiceP = openVoice(keyP, !!preKey, alive, ms));
+  // Voice switched off while its call was being set up: that call stops, the conversation goes on.
+  if (needVoice && !(state.sxWords && state.voice === "off")) await (voiceP = openVoice(keyP, !!preKey, alive, ms).catch((err) => { if (err.message !== "stopped" || !live()) throw err; }));
   else diag("voice off: text only, OpenAI not used");
   startMeter();
   state.open = { src: null, out: null };
@@ -1939,13 +1941,45 @@ async function connect() {
   }
 }
 
+function modeStatus() { setStatus(state.dir === "listen" ? "listening" : state.dir === "speak" ? "speaking" : "iTalk", "live"); } // iTalk = "Conversation"
+
+/* The voice call ended by itself (the phone changed network, or OpenAI closed it): call again. The words go on
+   meanwhile when Soniox writes them. Three calls in a row that never carried sound: give up and say so. */
+const VOICE_GRACE_MS = 3000; // a short dip often recovers by itself
+async function voiceLost(pc, why, session) {
+  if (state.pc !== pc) return;
+  diag("voice call lost: " + why);
+  state.dc?.close(); pc.close(); state.pc = null; state.dc = null;
+  const mine = state.voiceBack = {}, t0 = performance.now();
+  const check = () => { session(); if (state.voiceBack !== mine) throw new Error("stopped"); };
+  state.voiceFails = pc._worked ? 0 : (state.voiceFails || 0) + 1;
+  if (!state.sxWords) setStatus("connecting");
+  try {
+    if (state.voiceFails > 2) throw new Error("no sound");
+    for (let n = 0; ; n++) {
+      await sleep(SX_AGAIN[n]); check();
+      try { await openVoice(mintOpenAI(target()), false, session, () => Math.round(performance.now() - t0)); break; }
+      catch (err) {
+        check();
+        diag(`voice call try ${n + 1} failed: ${err.message}`);
+        if (err.final || n + 1 >= SX_AGAIN.length) throw err;
+      }
+    }
+    if (!state.sxWords) modeStatus();
+  } catch (err) {
+    if (err.message !== "stopped" && err.message !== "locked") showError(t("connectionLost"), `voice ${why}; ${err.message}, ${navigator.onLine ? "online" : "offline"}`);
+  } finally { if (state.voiceBack === mine) state.voiceBack = null; }
+}
+
 // The OpenAI call: the translated voice, and in the one-way modes the words on screen too.
-async function openVoice(keyP, wasAhead, alive, ms) {
+async function openVoice(keyP, wasAhead, session, ms) {
+  const run = state.voiceRun = (state.voiceRun || 0) + 1;
+  const alive = () => { session(); if (state.voiceRun !== run) throw new Error("stopped"); };
   let s = await keyP;
   if (wasAhead && s.status !== 200) { diag("key fetched ahead failed, fetching again"); s = await mintOpenAI(target()); } // e.g. it expired early
   alive();
   diag(s.status === 200 ? "session key OK, hear " + short(s.language || target()) : "session failed " + s.status);
-  if (s.status === 401 && state.okey) { openSettings("keys", "#okey"); throw new Error(t("wrongKey")); }
+  if (s.status === 401 && state.okey) { openSettings("keys", "#okey"); throw Object.assign(new Error(t("wrongKey")), { final: true }); }
   if (s.status === 401) { lockApp("passcodeChanged", true); throw new Error("locked"); }
   if (s.status !== 200 || !s.value) throw new Error(t("couldNotStart", { reason: s.error || s.status }));
 
@@ -1956,26 +1990,32 @@ async function openVoice(keyP, wasAhead, alive, ms) {
     const a = $("#out"); a.srcObject = e.streams[0]; a.muted = state.voice === "off";
     a.play().then(() => diag("audio playing")).catch((err) => diag("audio blocked: " + err.message));
   };
+  let dip = 0;
   pc.onconnectionstatechange = () => {
     diag("connection " + pc.connectionState);
     if (pc.connectionState === "connected" && state.steps && !state.steps.audio) { state.steps.audio = ms(); state.steps.audioOk?.(); }
-    if (["failed", "disconnected"].includes(pc.connectionState)) showError(t("connectionLost"));
+    clearTimeout(dip);
+    if (pc.connectionState === "connected") pc._worked = true;
+    else if (pc.connectionState === "failed") voiceLost(pc, "failed", session);
+    else if (pc.connectionState === "disconnected") dip = setTimeout(() => voiceLost(pc, "disconnected", session), VOICE_GRACE_MS);
   };
   state.sendStream.getAudioTracks().forEach((t) => pc.addTrack(t, state.sendStream));
   state.dc = pc.createDataChannel("oai-events"); state.dc.onmessage = onEvent;
   state.dc.onopen = () => diag("event channel open");
-  state.dc.onclose = () => diag("event channel closed");
-  const offer = await pc.createOffer(); await pc.setLocalDescription(offer);
-  diag("setting up the call");
-  const sdp = await fetch("https://api.openai.com/v1/realtime/translations/calls", {
-    method: "POST", headers: { authorization: `Bearer ${s.value}`, "content-type": "application/sdp" }, body: offer.sdp,
-  });
-  const answer = await sdp.text();
-  alive();
-  if (!sdp.ok) throw new Error(`OpenAI ${sdp.status}: ${answer.slice(0, 300)}`);
-  await pc.setRemoteDescription({ type: "answer", sdp: answer });
-  state.steps.call = ms();
-  diag("call answered");
+  state.dc.onclose = () => { diag("event channel closed"); voiceLost(pc, "closed by OpenAI", session); };
+  try {
+    const offer = await pc.createOffer(); await pc.setLocalDescription(offer);
+    diag("setting up the call");
+    const sdp = await fetch("https://api.openai.com/v1/realtime/translations/calls", {
+      method: "POST", headers: { authorization: `Bearer ${s.value}`, "content-type": "application/sdp" }, body: offer.sdp,
+    });
+    const answer = await sdp.text();
+    alive();
+    if (!sdp.ok) throw new Error(`OpenAI ${sdp.status}: ${answer.slice(0, 300)}`);
+    await pc.setRemoteDescription({ type: "answer", sdp: answer });
+    state.steps.call = ms();
+    diag("call answered");
+  } catch (err) { pc.close(); if (state.pc === pc) { state.pc = null; state.dc = null; } throw err; }
 }
 
 function disconnect() {
@@ -1985,7 +2025,7 @@ function disconnect() {
   state.ws = null;
   state.stream?.getTracks().forEach((t) => t.stop());
   stopMeter();
-  Object.assign(state, { pc: null, dc: null, stream: null, sx: null, pcm: null });
+  Object.assign(state, { pc: null, dc: null, stream: null, sx: null, pcm: null, voiceBack: null, voiceFails: 0 });
   $("#out").srcObject = null;
 }
 
