@@ -509,6 +509,7 @@
   <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M10 5.7a9.6 9.6 0 0 1 2-.2c6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-2.6 3.4M6.4 6.6C3.9 8.3 2.5 12 2.5 12S6 18.5 12 18.5a9.4 9.4 0 0 0 5-1.4M9.9 9.9a3 3 0 0 0 4.2 4.2M4 4l16 16"/></symbol>
   <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-8.5 8.5M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/></symbol>
   <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.2a6.5 6.5 0 0 1 3.5 5.8"/></symbol>
+  <symbol id="i-volume-off" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></symbol>
   <symbol id="i-volume" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4 4 0 0 1 0 6M18.2 6.3a8 8 0 0 1 0 11.4"/></symbol>
   <symbol id="i-radar" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></symbol>
   <symbol id="i-code" viewBox="0 0 24 24"><path d="M8 7.5 3.5 12 8 16.5M16 7.5l4.5 4.5-4.5 4.5M13.5 4.5l-3 15"/></symbol>
@@ -622,6 +623,7 @@
     <span id="live-mark"></span>
     <span class="pill"><span class="dot live" id="live-dot"></span><span id="live-status">Listening</span></span>
     <span class="langchip" id="live-langs"></span>
+    <button class="icon-btn" id="voice-btn" aria-pressed="true" aria-label="Translated voice" data-i18n-aria="voiceTitle"><svg class="i"><use href="#i-volume"/></svg></button>
     <button class="icon-btn" id="diag-btn" aria-label="Connection log" data-i18n-aria="connectionLog"><svg class="i"><use href="#i-info"/></svg></button>
     <button class="stop" id="stop"><svg class="i"><use href="#i-stop"/></svg><span data-i18n="stop">Stop</span></button>
   </div>
@@ -735,6 +737,8 @@
       <section class="group">
         <h3 data-i18n="audio">Audio</h3>
         <div class="card2">
+          <div class="srow"><span class="ico" style="--c:#8b5cf6"><svg class="i"><use href="#i-volume"/></svg></span><div class="stext"><b data-i18n="voiceTitle">Translated voice</b><small data-i18n="voiceHelp"></small></div>
+            <button type="button" class="switch" id="voice-switch" role="switch" aria-checked="true" aria-label="Translated voice" data-i18n-aria="voiceTitle"><i></i></button></div>
           <div class="srow"><span class="ico" style="--c:#4f8cff"><svg class="i"><use href="#i-mic"/></svg></span><div class="stext"><b data-i18n="microphone">Microphone</b><small data-i18n="micHelp"></small></div></div>
           <div class="sctl"><div class="menu down" id="menu-mic" aria-label="Microphone" data-i18n-aria="microphone"></div></div>
           <div class="srow"><span class="ico" style="--c:#22d3a6"><svg class="i"><use href="#i-radar"/></svg></span><div class="stext"><b data-i18n="whereLabel">Where is the speaker?</b></div></div>
@@ -853,6 +857,7 @@ const state = {
   labels: saved("labels", "on"), ws: null, sx: null, passcode: saved("passcode", ""),
   okey: saved("okey", ""), skey: saved("skey", ""), // your own OpenAI / Soniox keys: kept on this device only
   gate: saved("gate", ""), // which passcode opened the app: "ours" (this server's keys) or "own" (your keys only)
+  voice: saved("voice", "on"), // "off": text only, no translated voice
   mic: saved("mic", ""), noise: saved("noise", "far_field"), boost: saved("boost", "off"), sendStream: null,
   me: saved("me", guessLanguage()), them: "", dir: saved("dir", "listen"), status: ["ready", ""],
   convo: null, // the conversation being recorded
@@ -1583,6 +1588,33 @@ $("#stop-sheet").addEventListener("click", (e) => { if (e.target.id === "stop-sh
 $("#stop-go").onclick = () => { $("#stop-sheet").hidden = true; stop(); };
 
 /* ---------------- session ---------------- */
+/* Translated voice on or off: the button on the live screen and the switch in Settings. Remembered. In the one-way
+   modes OpenAI still gives the words, so off only mutes it. In Conversation mode the words come from Soniox, so off
+   closes the OpenAI call (no voice, no cost) and on opens it again. */
+function syncVoice() {
+  const on = state.voice !== "off";
+  $("#voice-switch").setAttribute("aria-checked", String(on));
+  $("#voice-btn").setAttribute("aria-pressed", String(on));
+  $("#voice-btn use").setAttribute("href", on ? "#i-volume" : "#i-volume-off");
+  $("#out").muted = !on;
+}
+async function setVoice(on) {
+  state.voice = on ? "on" : "off"; save("voice", state.voice); syncVoice();
+  if (state.convo) toast(t(on ? "voiceOnToast" : "voiceOffToast"));
+  if (!state.convo || state.dir !== "talk") return;
+  const convo = state.convo;
+  if (!on && state.pc) { state.dc?.close(); state.pc.close(); state.pc = null; state.dc = null; $("#out").srcObject = null; diag("voice off: OpenAI call closed"); }
+  else if (on && !state.pc && state.sendStream) {
+    const t0 = performance.now();
+    const alive = () => { if (state.convo !== convo) throw new Error("stopped"); };
+    try { await openVoice(takeKey("oa", target()) || mintOpenAI(target()), false, alive, () => Math.round(performance.now() - t0)); }
+    catch (err) { if (err.message !== "stopped" && err.message !== "locked") toast(err.message); }
+  }
+}
+$("#voice-btn").onclick = () => setVoice(state.voice === "off");
+$("#voice-switch").onclick = () => setVoice(state.voice === "off");
+syncVoice();
+
 function prefetchKeys() {
   if (state.pc || state.convo || document.visibilityState !== "visible" || $("#home").hidden || !$("#lock").hidden) return;
   if (!state.passcode && !state.okey) return;
@@ -1593,7 +1625,8 @@ function prefetchKeys() {
   if (performance.now() - pre.warm > 7000) { pre.warm = performance.now(); warmUp(); }
   const fresh = (x) => x && performance.now() - x.at < KEY_TTL;
   const lang = target();
-  if (!fresh(pre.oa) || pre.oa.lang !== lang || pre.oa.noise !== state.noise || pre.oa.who !== state.okey + state.passcode) {
+  const needVoice = !(state.dir === "talk" && state.voice === "off");
+  if (needVoice && (!fresh(pre.oa) || pre.oa.lang !== lang || pre.oa.noise !== state.noise || pre.oa.who !== state.okey + state.passcode)) {
     const p = mintOpenAI(lang); p.catch(() => {});
     pre.oa = { p, at: performance.now(), lang, noise: state.noise, who: state.okey + state.passcode };
   }
@@ -1623,14 +1656,16 @@ async function connect() {
   // These three don't depend on each other, so they are asked for at the same time.
   const convo = state.convo, t0 = state.t0, ms = () => Math.round(performance.now() - t0);
   const alive = () => { if (state.convo !== convo) throw new Error("stopped"); }; // Stop was pressed while connecting
-  const preKey = takeKey("oa", target()), preSx = wantLabels ? takeKey("sx") : null;
+  // Conversation mode shows Soniox's words; with the voice off it needs nothing from OpenAI, so OpenAI is not called.
+  const needVoice = !(talk && state.voice === "off");
+  const preKey = needVoice ? takeKey("oa", target()) : null, preSx = wantLabels ? takeKey("sx") : null;
   state.steps = { preKey: !!preKey, preLabels: !!preSx };
   diag(`asking for microphone and keys${preKey ? " (key fetched ahead)" : ""}`);
   const micP = navigator.mediaDevices.getUserMedia({ audio });
-  let keyP = preKey || mintOpenAI(target());
+  const keyP = needVoice ? preKey || mintOpenAI(target()) : null;
   const sxKeyP = wantLabels ? (preSx || sonioxKey()) : null;
   [micP, keyP, sxKeyP].forEach((x) => x?.catch(() => {})); // each is awaited below; this only silences an early failure
-  keyP.then(() => { state.steps.key = ms(); }, () => {});
+  keyP?.then(() => { state.steps.key = ms(); }, () => {});
   state.stream = await micP;
   state.steps.mic = ms();
   if (state.convo !== convo) { state.stream.getTracks().forEach((tr) => tr.stop()); throw new Error("stopped"); }
@@ -1642,8 +1677,35 @@ async function connect() {
   const sxP = sxKeyP ? connectSoniox(sxKeyP) : null;
   sxP?.catch(() => {});
 
+  if (needVoice) await openVoice(keyP, !!preKey, alive, ms);
+  else diag("voice off: text only, OpenAI not used");
+  startMeter();
+  state.open = { src: null, out: null };
+  const liveStatus = () => {
+    setStatus(state.dir === "listen" ? "listening" : "speaking", "live");
+    const w = $("#waiting"); if (w) { w.dataset.i18n = "waiting"; w.textContent = t("waiting"); }
+  };
+  // Speaker labels finish connecting on their own; the translation does not wait for them. Conversation mode needs
+  // them for the words on screen, so its status turns live when they are ready.
+  if (!sxP) { liveStatus(); return; }
+  if (!talk) liveStatus();
+  sxP.then(() => {
+    if (state.convo !== convo) return;
+    state.steps.labels = ms(); diag("speaker labels ready"); if (talk) liveStatus();
+  }, (err) => {
+    if (state.convo !== convo || err.message === "stopped") return;
+    if (talk) { showError(t("talkFailed", { reason: err.message })); return; }
+    diag("speaker labels off: " + err.message); toast(t("labelsUnavailable")); state.ws?.close(); state.ws = null; state.sx = null;
+  });
+  if (talk && !needVoice) { // text only: its words are the whole conversation, so Start waits for them
+    try { await sxP; } catch (err) { throw new Error(err.message === "stopped" ? "stopped" : t("talkFailed", { reason: err.message })); }
+  }
+}
+
+// The OpenAI call: the translated voice, and in the one-way modes the words on screen too.
+async function openVoice(keyP, wasAhead, alive, ms) {
   let s = await keyP;
-  if (preKey && s.status !== 200) { diag("key fetched ahead failed, fetching again"); s = await mintOpenAI(target()); } // e.g. it expired early
+  if (wasAhead && s.status !== 200) { diag("key fetched ahead failed, fetching again"); s = await mintOpenAI(target()); } // e.g. it expired early
   alive();
   diag(s.status === 200 ? "session key OK, hear " + short(s.language || target()) : "session failed " + s.status);
   if (s.status === 401 && state.okey) { openSettings("keys", "#okey"); throw new Error(t("wrongKey")); }
@@ -1654,7 +1716,7 @@ async function connect() {
   state.steps.audioP = new Promise((res) => { state.steps.audioOk = res; });
   pc.ontrack = (e) => {
     diag("translated audio track received");
-    const a = $("#out"); a.srcObject = e.streams[0];
+    const a = $("#out"); a.srcObject = e.streams[0]; a.muted = state.voice === "off";
     a.play().then(() => diag("audio playing")).catch((err) => diag("audio blocked: " + err.message));
   };
   pc.onconnectionstatechange = () => {
@@ -1677,24 +1739,6 @@ async function connect() {
   await pc.setRemoteDescription({ type: "answer", sdp: answer });
   state.steps.call = ms();
   diag("call answered");
-  startMeter();
-  state.open = { src: null, out: null };
-  const liveStatus = () => {
-    setStatus(state.dir === "listen" ? "listening" : "speaking", "live");
-    const w = $("#waiting"); if (w) { w.dataset.i18n = "waiting"; w.textContent = t("waiting"); }
-  };
-  // Speaker labels finish connecting on their own; the translation does not wait for them. Conversation mode needs
-  // them for the words on screen, so its status turns live when they are ready.
-  if (!sxP) { liveStatus(); return; }
-  if (!talk) liveStatus();
-  sxP.then(() => {
-    if (state.convo !== convo) return;
-    state.steps.labels = ms(); diag("speaker labels ready"); if (talk) liveStatus();
-  }, (err) => {
-    if (state.convo !== convo || err.message === "stopped") return;
-    if (talk) { showError(t("talkFailed", { reason: err.message })); return; }
-    diag("speaker labels off: " + err.message); toast(t("labelsUnavailable")); state.ws?.close(); state.ws = null; state.sx = null;
-  });
 }
 
 function disconnect() {
@@ -1735,7 +1779,7 @@ async function start() {
     // Counted once audio is flowing (or after 8 s), so the time until it can be heard is in it too.
     const st = state.steps || {};
     Promise.race([st.audioP, sleep(8000)]).then(() => {
-      Sync.event("connected", { ms: st.call, audio: st.audio, mic: st.mic, key: st.key, preKey: st.preKey, preLabels: st.preLabels, labels: st.labels, mode: state.dir });
+      Sync.event("connected", { ms: st.call, audio: st.audio, mic: st.mic, key: st.key, preKey: st.preKey, preLabels: st.preLabels, labels: st.labels, mode: state.dir, voice: state.voice });
     });
   } catch (err) {
     if (err.message === "stopped") return; // Stop or Back while connecting: stop() has already gone home
@@ -1790,7 +1834,7 @@ async function stop() {
 $("#go").onclick = start;
 $("#stop").onclick = stop;
 document.addEventListener("visibilitychange", async () => {
-  if (document.visibilityState === "visible" && state.pc && (!state.wakeLock || state.wakeLock.released)) {
+  if (document.visibilityState === "visible" && state.convo && (!state.wakeLock || state.wakeLock.released)) {
     try { state.wakeLock = await navigator.wakeLock?.request("screen"); } catch {}
   }
   if (document.visibilityState === "hidden" && state.convo) Store.put(state.convo);

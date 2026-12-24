@@ -158,5 +158,9 @@
   "deleteOnlineTitle": "Supprimer tout ce qui est enregistré en ligne ?",
   "deleteOnlineHelp": "Vos conversations restent sur ce téléphone. Les nouvelles sont toujours enregistrées en ligne tant que l'enregistrement est activé.",
   "deletedOnline": "Copie en ligne supprimée",
-  "usageLine": "L'app compte aussi la façon dont elle est utilisée (durée, temps de connexion, erreurs) pour voir si elle fonctionne bien. Elle n'envoie jamais l'audio, les clés API ni les codes."
+  "usageLine": "L'app compte aussi la façon dont elle est utilisée (durée, temps de connexion, erreurs) pour voir si elle fonctionne bien. Elle n'envoie jamais l'audio, les clés API ni les codes.",
+  "voiceTitle": "Voix traduite",
+  "voiceHelp": "Désactivée, seul le texte s'affiche et rien n'arrive dans vos écouteurs. Le bouton haut-parleur de l'écran en direct fait la même chose. En mode Conversation, cela démarre aussi plus vite.",
+  "voiceOnToast": "Voix activée",
+  "voiceOffToast": "Voix désactivée : texte seul"
 }

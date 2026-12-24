@@ -158,5 +158,9 @@
   "deleteOnlineTitle": "Apagar tudo o que está salvo online?",
   "deleteOnlineHelp": "Suas conversas continuam neste celular. As novas continuam sendo salvas online enquanto o salvamento estiver ativado.",
   "deletedOnline": "Cópia online apagada",
-  "usageLine": "O app também conta como é usado, como duração, tempo de conexão e erros, para ver se funciona bem. Nunca envia áudio, chaves de API ou códigos."
+  "usageLine": "O app também conta como é usado, como duração, tempo de conexão e erros, para ver se funciona bem. Nunca envia áudio, chaves de API ou códigos.",
+  "voiceTitle": "Voz traduzida",
+  "voiceHelp": "Desligada mostra só o texto, sem nada nos fones. O botão do alto-falante na tela ao vivo faz o mesmo. No modo Conversa, desligada também começa mais rápido.",
+  "voiceOnToast": "Voz ligada",
+  "voiceOffToast": "Voz desligada: só texto"
 }

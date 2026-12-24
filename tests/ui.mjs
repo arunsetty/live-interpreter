@@ -152,6 +152,24 @@ await p.evaluate(() => { pre.oa = null; pre.sx = null; });
 await tap("#go"); await W(700); await tap("#stop"); await W(2000);
 ok("Stop while connecting: home, no error, nothing open", (await vis()) === "home" && !(await txt("#errors")).includes("late") && (await p.evaluate(() => !state.pc && !state.convo)), await vis() + " | " + (await txt("#errors")));
 await p.unroute("**/api/session");
+// translated voice off: Settings switch, remembered, live button in step; one-way modes only mute it
+await p.evaluate(() => openSettings()); await W(400); await tap("#voice-switch"); await W(200);
+ok("voice switch off: remembered, live button shows it, sound muted", (await ls("voice")) === "off" && (await p.getAttribute("#voice-btn", "aria-pressed")) === "false"
+  && (await p.getAttribute("#voice-btn use", "href")) === "#i-volume-off" && (await p.evaluate(() => $("#out").muted)));
+await tap("#set-close"); await W(400);
+// Conversation mode with the voice off never calls OpenAI: the words come from Soniox
+let oa = 0; p.on("request", (q) => { if (/\/api\/session$|api\.openai\.com\/v1\/realtime/.test(q.url())) oa++; });
+await p.route("**/api/soniox-key", (r) => r.fulfill({ status: 200, contentType: "application/json", body: '{"key":"temp"}' }));
+await p.routeWebSocket(/soniox/, (ws) => ws.close());
+await p.evaluate(() => { changeDirection("talk"); pre.oa = null; pre.sx = null; });
+await tap("#go"); await W(2500);
+ok("Conversation, voice off: no OpenAI request at all", oa === 0, String(oa));
+ok("Conversation, voice off: started on the speaker-label service alone", (await p.evaluate(() => diagLines.join("\n"))).includes("voice off: text only"));
+await p.evaluate(() => { if (state.convo) stop(); }); await W(800);
+await p.unroute("**/api/soniox-key"); await p.unrouteAll({ behavior: "ignoreErrors" }).catch(() => {});
+await p.route("**/api/**", async (r) => { const q = r.request(); const res = await worker.fetch(new Request(q.url(), { method: q.method(), headers: q.headers(), body: q.postData() || undefined }), env); r.fulfill({ status: res.status, contentType: "application/json", body: await res.text() }); });
+await p.evaluate(() => { setVoice(true); changeDirection("listen"); });
+ok("voice back on", (await ls("voice")) === "on" && !(await p.evaluate(() => $("#out").muted)));
 }
 // history and transcript
 await tap("#open-history"); await W(600);

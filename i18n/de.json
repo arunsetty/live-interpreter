@@ -158,5 +158,9 @@
   "deleteOnlineTitle": "Alles online Gespeicherte löschen?",
   "deleteOnlineHelp": "Deine Gespräche bleiben auf diesem Handy. Neue werden weiter online gespeichert, solange Speichern an ist.",
   "deletedOnline": "Online-Kopie gelöscht",
-  "usageLine": "Die App zählt auch, wie sie genutzt wird, etwa Gesprächsdauer, Verbindungszeit und Fehler, um zu sehen, wie gut sie funktioniert. Audio, API-Schlüssel und Passcodes werden nie gesendet."
+  "usageLine": "Die App zählt auch, wie sie genutzt wird, etwa Gesprächsdauer, Verbindungszeit und Fehler, um zu sehen, wie gut sie funktioniert. Audio, API-Schlüssel und Passcodes werden nie gesendet.",
+  "voiceTitle": "Übersetzte Stimme",
+  "voiceHelp": "Aus zeigt nur den Text, in den Ohrhörern ist nichts zu hören. Die Lautsprecher-Taste im Live-Bildschirm macht dasselbe. Im Gesprächsmodus startet es mit Aus auch schneller.",
+  "voiceOnToast": "Stimme an",
+  "voiceOffToast": "Stimme aus: nur Text"
 }

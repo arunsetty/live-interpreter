@@ -158,5 +158,9 @@
   "deleteOnlineTitle": "¿Borrar todo lo guardado en línea?",
   "deleteOnlineHelp": "Tus conversaciones siguen en este teléfono. Las nuevas se siguen guardando en línea mientras el guardado esté activado.",
   "deletedOnline": "Copia en línea borrada",
-  "usageLine": "La app también cuenta cómo se usa, como la duración, el tiempo de conexión y los errores, para ver qué tal funciona. Nunca envía audio, claves de API ni códigos."
+  "usageLine": "La app también cuenta cómo se usa, como la duración, el tiempo de conexión y los errores, para ver qué tal funciona. Nunca envía audio, claves de API ni códigos.",
+  "voiceTitle": "Voz traducida",
+  "voiceHelp": "Desactivada muestra solo el texto, sin nada en los auriculares. El botón del altavoz en la pantalla en vivo hace lo mismo. En el modo Conversación, desactivada también empieza más rápido.",
+  "voiceOnToast": "Voz activada",
+  "voiceOffToast": "Voz desactivada: solo texto"
 }

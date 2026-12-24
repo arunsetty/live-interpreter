@@ -158,5 +158,9 @@
   "deleteOnlineTitle": "Delete everything saved online?",
   "deleteOnlineHelp": "Your conversations stay on this phone. New ones are still saved online while saving is on.",
   "deletedOnline": "Online copy deleted",
-  "usageLine": "The app also counts how it's used, such as session length, connection time and errors, to see how well it works. It never sends audio, API keys or passcodes."
+  "usageLine": "The app also counts how it's used, such as session length, connection time and errors, to see how well it works. It never sends audio, API keys or passcodes.",
+  "voiceTitle": "Translated voice",
+  "voiceHelp": "Off shows the text only, with nothing in your earbuds. The speaker button on the live screen does the same. In Conversation mode, off also starts faster.",
+  "voiceOnToast": "Voice on",
+  "voiceOffToast": "Voice off: text only"
 }
