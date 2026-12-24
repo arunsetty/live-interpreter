@@ -160,7 +160,7 @@
   "deletedOnline": "Copia online eliminata",
   "usageLine": "L'app conta anche come viene usata, ad esempio durata, tempo di connessione ed errori, per capire quanto funziona bene. Non invia mai audio, chiavi API o codici.",
   "voiceTitle": "Voce tradotta",
-  "voiceHelp": "Spenta mostra solo il testo, senza nulla negli auricolari. Il pulsante altoparlante nella schermata dal vivo fa lo stesso. In modalità Conversazione, spenta parte anche più in fretta.",
+  "voiceHelp": "Spenta mostra solo il testo, senza nulla negli auricolari, e di solito parte più in fretta. Il pulsante altoparlante nella schermata dal vivo fa lo stesso.",
   "voiceOnToast": "Voce attiva",
   "voiceOffToast": "Voce spenta: solo testo"
 }

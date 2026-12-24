@@ -160,7 +160,7 @@
   "deletedOnline": "Online copy deleted",
   "usageLine": "The app also counts how it's used, such as session length, connection time and errors, to see how well it works. It never sends audio, API keys or passcodes.",
   "voiceTitle": "Translated voice",
-  "voiceHelp": "Off shows the text only, with nothing in your earbuds. The speaker button on the live screen does the same. In Conversation mode, off also starts faster.",
+  "voiceHelp": "Off shows the text only, with nothing in your earbuds, and usually starts faster. The speaker button on the live screen does the same.",
   "voiceOnToast": "Voice on",
   "voiceOffToast": "Voice off: text only"
 }

@@ -160,7 +160,7 @@
   "deletedOnline": "Cópia online apagada",
   "usageLine": "O app também conta como é usado, como duração, tempo de conexão e erros, para ver se funciona bem. Nunca envia áudio, chaves de API ou códigos.",
   "voiceTitle": "Voz traduzida",
-  "voiceHelp": "Desligada mostra só o texto, sem nada nos fones. O botão do alto-falante na tela ao vivo faz o mesmo. No modo Conversa, desligada também começa mais rápido.",
+  "voiceHelp": "Desligada mostra só o texto, sem nada nos fones, e costuma começar mais rápido. O botão do alto-falante na tela ao vivo faz o mesmo.",
   "voiceOnToast": "Voz ligada",
   "voiceOffToast": "Voz desligada: só texto"
 }

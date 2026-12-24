@@ -160,7 +160,7 @@
   "deletedOnline": "Salinan online dihapus",
   "usageLine": "Aplikasi juga menghitung cara pemakaiannya, seperti lama sesi, waktu terhubung, dan kesalahan, untuk melihat seberapa baik kerjanya. Audio, kunci API, dan kode sandi tidak pernah dikirim.",
   "voiceTitle": "Suara terjemahan",
-  "voiceHelp": "Mati hanya menampilkan teks, tanpa suara di earbud. Tombol speaker di layar langsung melakukan hal yang sama. Di mode Percakapan, mati juga membuat mulai lebih cepat.",
+  "voiceHelp": "Mati hanya menampilkan teks, tanpa suara di earbud, dan biasanya mulai lebih cepat. Tombol speaker di layar langsung melakukan hal yang sama.",
   "voiceOnToast": "Suara aktif",
   "voiceOffToast": "Suara mati: hanya teks"
 }

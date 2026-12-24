@@ -160,7 +160,7 @@
   "deletedOnline": "Copia en línea borrada",
   "usageLine": "La app también cuenta cómo se usa, como la duración, el tiempo de conexión y los errores, para ver qué tal funciona. Nunca envía audio, claves de API ni códigos.",
   "voiceTitle": "Voz traducida",
-  "voiceHelp": "Desactivada muestra solo el texto, sin nada en los auriculares. El botón del altavoz en la pantalla en vivo hace lo mismo. En el modo Conversación, desactivada también empieza más rápido.",
+  "voiceHelp": "Desactivada muestra solo el texto, sin nada en los auriculares, y suele empezar más rápido. El botón del altavoz en la pantalla en vivo hace lo mismo.",
   "voiceOnToast": "Voz activada",
   "voiceOffToast": "Voz desactivada: solo texto"
 }

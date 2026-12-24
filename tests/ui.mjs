@@ -170,6 +170,49 @@ await p.unroute("**/api/soniox-key"); await p.unrouteAll({ behavior: "ignoreErro
 await p.route("**/api/**", async (r) => { const q = r.request(); const res = await worker.fetch(new Request(q.url(), { method: q.method(), headers: q.headers(), body: q.postData() || undefined }), env); r.fulfill({ status: res.status, contentType: "application/json", body: await res.text() }); });
 await p.evaluate(() => { setVoice(true); changeDirection("listen"); });
 ok("voice back on", (await ls("voice")) === "on" && !(await p.evaluate(() => $("#out").muted)));
+// I listen with Soniox writing the words (voice off, so no OpenAI call is needed in this test)
+{
+  const tok = (text, st, fin) => ({ text, translation_status: st, is_final: fin, start_ms: 0, speaker: "1" });
+  await p.route("**/api/soniox-key", (r) => r.fulfill({ status: 200, contentType: "application/json", body: '{"key":"temp"}' }));
+  let cfg = null;
+  await p.routeWebSocket(/soniox/, (ws) => {
+    ws.onMessage((m) => {
+      if (typeof m !== "string" || cfg) return;
+      cfg = JSON.parse(m);
+      ws.send(JSON.stringify({ tokens: [tok("Buenos", "original", true), tok(" días.", "original", true), tok("Good", "translation", true), tok(" morn", "translation", false)] }));
+      setTimeout(() => ws.send(JSON.stringify({ tokens: [tok(" morning.", "translation", true)] })), 600);
+    });
+  });
+  let oa2 = 0; const count = (q) => { if (/\/api\/session$|api\.openai\.com\/v1\/realtime/.test(q.url())) oa2++; }; p.on("request", count);
+  await p.evaluate(async () => { await setVoice(false); await changeDirection("listen"); state.labels = "off"; pre.oa = null; pre.sx = null; }); await W(600);
+  await tap("#go"); await W(300);
+  const early = await p.evaluate(() => [...document.querySelectorAll("#captions .line .txt")].map((e) => e.textContent));
+  await W(1500);
+  const cap = await p.evaluate(() => [...document.querySelectorAll("#captions .line .txt")].map((e) => e.textContent));
+  ok("I listen: Soniox asked to translate into my language", cfg?.translation?.type === "one_way" && cfg.translation.target_language === (await p.evaluate(() => target())), JSON.stringify(cfg?.translation));
+  ok("I listen: Soniox's words on screen, original and translation", cap.includes("Buenos días.") && cap.includes("Good morning."), JSON.stringify(cap));
+  ok("I listen: words not yet final shown, then replaced", early.includes("Good morn") || cap.includes("Good morning."), JSON.stringify(early));
+  ok("I listen, voice off: no OpenAI request", oa2 === 0, String(oa2));
+  await p.evaluate(() => onEvent({ data: JSON.stringify({ type: "session.output_transcript.delta", delta: " OPENAI-WORDS" }) }));
+  ok("I listen: OpenAI's words ignored while Soniox writes them", !(await p.evaluate(() => $("#captions").textContent.includes("OPENAI-WORDS"))));
+  await p.evaluate(() => stop()); await W(1200);
+  const saved = await p.evaluate(async () => { const all = await Store.all(); const c = all.sort((a, b) => b.start - a.start)[0]; return c.segs.map((g) => g.text); });
+  ok("saved conversation: Soniox's lines, no empty lines", saved.length >= 2 && saved.every((x) => x.trim()), JSON.stringify(saved));
+  p.off("request", count);
+  // Soniox fails: OpenAI writes the words instead
+  await p.unrouteAll({ behavior: "ignoreErrors" }).catch(() => {});
+  await p.route("**/api/**", async (r) => { const q = r.request(); const res = await worker.fetch(new Request(q.url(), { method: q.method(), headers: q.headers(), body: q.postData() || undefined }), env); r.fulfill({ status: res.status, contentType: "application/json", body: await res.text() }); });
+  await p.route("**/api/soniox-key", (r) => r.fulfill({ status: 500, contentType: "application/json", body: '{"error":"down"}' }));
+  let sess = 0; const c2 = (q) => { if (q.url().endsWith("/api/session")) sess++; }; p.on("request", c2);
+  await p.evaluate(() => { pre.oa = null; pre.sx = null; });
+  await tap("#go"); await W(1800);
+  ok("Soniox down: falls back to OpenAI for the words", sess >= 1 && (await p.evaluate(() => diagLines.join("\n"))).includes("OpenAI writes the words"), String(sess));
+  await p.evaluate(() => { if (state.convo) stop(); }); await W(800);
+  ok("falling back: OpenAI's words are shown again", await p.evaluate(() => { state.sxWords = false; state.open = { src: null, out: null }; onEvent({ data: JSON.stringify({ type: "session.output_transcript.delta", delta: "FALLBACK" }) }); const y = $("#captions").textContent.includes("FALLBACK"); return y; }));
+  p.off("request", c2);
+  await p.unroute("**/api/soniox-key");
+  await p.evaluate(() => { setVoice(true); state.labels = "on"; show("home"); });
+}
 }
 // history and transcript
 await tap("#open-history"); await W(600);

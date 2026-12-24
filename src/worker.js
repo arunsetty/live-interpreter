@@ -64,7 +64,8 @@ async function createSession(request, env) {
 	return json({ value, language, noiseReduction });
 }
 
-// Soniox: used only to tell speakers apart (no translation). Mints a one-use key valid 60 s to open one stream.
+// Soniox: writes the words on screen (what was said, its translation, who said it). Mints a one-use key valid 60 s
+// to open one stream.
 const SONIOX_KEY_URL = "https://api.soniox.com/v1/auth/temporary-api-key";
 async function createSonioxKey(request, env) {
 	if (!env.SONIOX_API_KEY || !env.APP_PASSCODE) {

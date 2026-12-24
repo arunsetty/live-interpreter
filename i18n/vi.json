@@ -160,7 +160,7 @@
   "deletedOnline": "Đã xóa bản sao trực tuyến",
   "usageLine": "Ứng dụng cũng đếm cách nó được dùng, như thời lượng, thời gian kết nối và lỗi, để xem nó chạy tốt thế nào. Không bao giờ gửi âm thanh, khóa API hay mã.",
   "voiceTitle": "Giọng dịch",
-  "voiceHelp": "Tắt thì chỉ hiện chữ, tai nghe không phát gì. Nút loa trên màn hình trực tiếp cũng làm như vậy. Ở chế độ Hội thoại, tắt còn giúp bắt đầu nhanh hơn.",
+  "voiceHelp": "Tắt thì chỉ hiện chữ, tai nghe không phát gì, và thường bắt đầu nhanh hơn. Nút loa trên màn hình trực tiếp cũng làm như vậy.",
   "voiceOnToast": "Đã bật giọng",
   "voiceOffToast": "Đã tắt giọng: chỉ chữ"
 }

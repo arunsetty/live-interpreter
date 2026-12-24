@@ -1220,9 +1220,9 @@ function onEvent(ev) {
   state.counts[msg.type] = (state.counts[msg.type] || 0) + 1;
   if (state.counts[msg.type] === 1) diag("first " + msg.type);
   switch (msg.type) {
-    // In conversation mode the words on screen come from Soniox; OpenAI only gives the voice in my earbuds.
-    case "session.input_transcript.delta": if (state.dir !== "talk") { addDelta("src", msg.delta); labelRecent(); } setStatus("hearing", "live"); break;
-    case "session.output_transcript.delta": if (state.dir !== "talk") { addDelta("out", msg.delta); labelRecent(); } setStatus("translating", "live"); break;
+    // When Soniox writes the words (see sxText), OpenAI only gives the voice in my earbuds.
+    case "session.input_transcript.delta": if (!state.sxWords) { addDelta("src", msg.delta); labelRecent(); } setStatus("hearing", "live"); break;
+    case "session.output_transcript.delta": if (!state.sxWords) { addDelta("out", msg.delta); labelRecent(); } setStatus("translating", "live"); break;
     case "error": showError(JSON.stringify(msg.error || msg)); break;
     default: if (String(msg.type).includes("error")) showError(JSON.stringify(msg));
   }
@@ -1357,13 +1357,16 @@ async function connectSoniox(keyP) {
   if (state.audioCtx !== ctx) throw new Error("stopped");
   const ws = new WebSocket(SONIOX_WS, ["soniox-api-key", key]);
   state.ws = ws; state.sx = { words: new Map(), speakers: new Set(), t0: 0, done: null };
-  await new Promise((ok, fail) => { ws.onopen = ok; ws.onerror = () => fail(new Error("Could not reach the speaker label service.")); });
+  // A close before it opens (no error event in some browsers) must fail too, or Start would wait forever.
+  await new Promise((ok, fail) => { const no = () => fail(new Error("Could not reach the speaker label service.")); ws.onopen = ok; ws.onerror = no; ws.onclose = no; });
   if (state.audioCtx !== ctx) { ws.close(); throw new Error("stopped"); }
   ws.send(JSON.stringify({
     model: "stt-rt-v6", audio_format: "pcm_s16le", sample_rate: 16000, num_channels: 1,
-    language_hints: [...new Set([state.them, state.me])], enable_speaker_diarization: state.dir !== "talk" || state.labels === "on",
+    language_hints: [...new Set([state.them, state.me])], enable_speaker_diarization: state.labels === "on",
     // Conversation mode: Soniox tells which language each word is in and translates each way on its own.
-    ...(state.dir === "talk" ? { enable_language_identification: true, translation: { type: "two_way", language_a: state.me, language_b: state.them } } : {}),
+    // The one-way modes: Soniox writes what is said and translates it into the language you hear.
+    ...(state.dir === "talk" ? { enable_language_identification: true, translation: { type: "two_way", language_a: state.me, language_b: state.them } }
+      : { translation: { type: "one_way", target_language: target() } }),
   }));
   ws.onmessage = onSoniox;
   ws.onclose = (e) => { diag("speaker labels closed " + e.code); state.sx?.done?.(); };
@@ -1385,6 +1388,7 @@ function onSoniox(ev) {
   if (msg.error_code || msg.error_message) { diag(`speaker labels error: ${msg.error_message || msg.error_type} (${msg.error_code})`); return; }
   const sx = state.sx; if (!sx) return;
   if (state.dir === "talk") { onTalk(msg); return; }
+  if (state.sxWords) { onOneWay(msg); return; }
   for (const t of msg.tokens || []) {
     if (!t.speaker || t.start_ms == null || /^<\w+>$/.test(t.text || "")) continue;
     sx.words.set(t.start_ms, t.speaker); // a later message (and the final one) overwrites an early guess
@@ -1393,6 +1397,35 @@ function onSoniox(ev) {
   if (sx.words.size > 4000) { const cut = Date.now() - sx.t0 - 120000; for (const k of sx.words.keys()) if (k < cut) sx.words.delete(k); }
   if (msg.finished) sx.done?.();
   labelRecent(); renderDiag();
+}
+/* One-way modes with Soniox writing the words: final words join the lines as they come (originals and translations,
+   with the speaker when labels are on); words not yet final are shown at the end of the line and replaced next time. */
+function onOneWay(msg) {
+  const sx = state.sx, pend = { src: "", out: "" }, pendSp = { src: "", out: "" };
+  for (const k of ["src", "out"]) { const p = state.open[k]; if (p) p.querySelector(".txt").textContent = p._seg.text.trim(); }
+  let heard = false, translated = false;
+  for (const tk of msg.tokens || []) {
+    if (!tk.text || /^<\w+>$/.test(tk.text)) continue;
+    const kind = tk.translation_status === "translation" ? "out" : "src";
+    const sp = state.labels === "on" ? tk.speaker || "" : "";
+    if (kind === "src") heard = true; else translated = true;
+    if (!tk.is_final) { pend[kind] += tk.text; pendSp[kind] ||= sp; continue; }
+    addDelta(kind, tk.text, sp ? { speaker: sp } : {});
+    if (tk.speaker) sx.speakers.add(tk.speaker);
+    state.counts["sx.words"] = (state.counts["sx.words"] || 0) + 1;
+  }
+  for (const k of ["src", "out"]) showPending(k, pend[k], pendSp[k]);
+  if (heard || translated) setStatus(translated ? "translating" : "hearing", "live");
+  if (msg.finished) sx.done?.();
+  renderDiag();
+}
+function showPending(kind, text, speaker) {
+  if (!text.trim()) return;
+  let p = state.open[kind];
+  const other = speaker && p?._seg.speaker && p._seg.speaker !== speaker;
+  if (!p || other || Date.now() - state.last[kind] > GAP_MS) { p = openSeg(kind, speaker ? { speaker } : {}); state.last[kind] = Date.now(); }
+  p.querySelector(".txt").textContent = (p._seg.text + text).trim();
+  const c = $("#captions"); c.scrollTop = c.scrollHeight;
 }
 function speakerFor(seg) {
   const sx = state.sx; if (!sx?.t0) return "";
@@ -1588,9 +1621,9 @@ $("#stop-sheet").addEventListener("click", (e) => { if (e.target.id === "stop-sh
 $("#stop-go").onclick = () => { $("#stop-sheet").hidden = true; stop(); };
 
 /* ---------------- session ---------------- */
-/* Translated voice on or off: the button on the live screen and the switch in Settings. Remembered. In the one-way
-   modes OpenAI still gives the words, so off only mutes it. In Conversation mode the words come from Soniox, so off
-   closes the OpenAI call (no voice, no cost) and on opens it again. */
+/* Translated voice on or off: the button on the live screen and the switch in Settings. Remembered. When Soniox writes
+   the words, off closes the OpenAI call (no voice, no cost) and on opens it again. When OpenAI writes them (no Soniox),
+   off only mutes it. */
 function syncVoice() {
   const on = state.voice !== "off";
   $("#voice-switch").setAttribute("aria-checked", String(on));
@@ -1601,7 +1634,7 @@ function syncVoice() {
 async function setVoice(on) {
   state.voice = on ? "on" : "off"; save("voice", state.voice); syncVoice();
   if (state.convo) toast(t(on ? "voiceOnToast" : "voiceOffToast"));
-  if (!state.convo || state.dir !== "talk") return;
+  if (!state.convo || !state.sxWords) return; // OpenAI writes the words: off only mutes it
   const convo = state.convo;
   if (!on && state.pc) { state.dc?.close(); state.pc.close(); state.pc = null; state.dc = null; $("#out").srcObject = null; diag("voice off: OpenAI call closed"); }
   else if (on && !state.pc && state.sendStream) {
@@ -1615,6 +1648,12 @@ $("#voice-btn").onclick = () => setVoice(state.voice === "off");
 $("#voice-switch").onclick = () => setVoice(state.voice === "off");
 syncVoice();
 
+/* Who writes the words on screen. Soniox, whenever it can be used (this server's keys, or the visitor's own Soniox
+   key): it was clearly more accurate than OpenAI's words in a 7-language test (24 Dec 2026), above all with background
+   noise. OpenAI then only gives the voice. Without Soniox, OpenAI gives both, as before. */
+const sxAvailable = () => !!(state.passcode || state.skey);
+const sxText = () => state.dir === "talk" || sxAvailable();
+
 function prefetchKeys() {
   if (state.pc || state.convo || document.visibilityState !== "visible" || $("#home").hidden || !$("#lock").hidden) return;
   if (!state.passcode && !state.okey) return;
@@ -1625,13 +1664,12 @@ function prefetchKeys() {
   if (performance.now() - pre.warm > 7000) { pre.warm = performance.now(); warmUp(); }
   const fresh = (x) => x && performance.now() - x.at < KEY_TTL;
   const lang = target();
-  const needVoice = !(state.dir === "talk" && state.voice === "off");
+  const needVoice = !(sxText() && state.voice === "off");
   if (needVoice && (!fresh(pre.oa) || pre.oa.lang !== lang || pre.oa.noise !== state.noise || pre.oa.who !== state.okey + state.passcode)) {
     const p = mintOpenAI(lang); p.catch(() => {});
     pre.oa = { p, at: performance.now(), lang, noise: state.noise, who: state.okey + state.passcode };
   }
-  const wantLabels = state.dir === "talk" || (state.labels === "on" && (state.passcode || state.skey));
-  if (wantLabels && (state.skey || state.passcode) && !fresh(pre.sx)) {
+  if (sxText() && sxAvailable() && !fresh(pre.sx)) {
     const p = sonioxKey(true); p.catch(() => {});
     pre.sx = { p, at: performance.now() };
   }
@@ -1652,12 +1690,13 @@ async function connect() {
   const audio = { echoCancellation: state.dir === "talk", noiseSuppression: false, autoGainControl: true };
   if (state.mic) audio.deviceId = { exact: state.mic };
   const talk = state.dir === "talk";
-  const wantLabels = talk || (state.labels === "on" && (state.passcode || state.skey));
+  const wantLabels = sxText(); // Soniox: the words on screen (and speaker labels when on)
+  state.sxWords = wantLabels;
   // These three don't depend on each other, so they are asked for at the same time.
   const convo = state.convo, t0 = state.t0, ms = () => Math.round(performance.now() - t0);
   const alive = () => { if (state.convo !== convo) throw new Error("stopped"); }; // Stop was pressed while connecting
-  // Conversation mode shows Soniox's words; with the voice off it needs nothing from OpenAI, so OpenAI is not called.
-  const needVoice = !(talk && state.voice === "off");
+  // When Soniox writes the words and the voice is off, nothing is needed from OpenAI, so it is not called.
+  const needVoice = !(wantLabels && state.voice === "off");
   const preKey = needVoice ? takeKey("oa", target()) : null, preSx = wantLabels ? takeKey("sx") : null;
   state.steps = { preKey: !!preKey, preLabels: !!preSx };
   diag(`asking for microphone and keys${preKey ? " (key fetched ahead)" : ""}`);
@@ -1685,20 +1724,31 @@ async function connect() {
     setStatus(state.dir === "listen" ? "listening" : "speaking", "live");
     const w = $("#waiting"); if (w) { w.dataset.i18n = "waiting"; w.textContent = t("waiting"); }
   };
-  // Speaker labels finish connecting on their own; the translation does not wait for them. Conversation mode needs
-  // them for the words on screen, so its status turns live when they are ready.
+  // Soniox finishes connecting on its own; the voice does not wait for it. Its words are what the screen shows, so
+  // the status turns live when it is ready (at once when the voice is on and it is a one-way mode).
   if (!sxP) { liveStatus(); return; }
-  if (!talk) liveStatus();
+  if (!talk && needVoice) liveStatus();
+  // If Soniox fails in a one-way mode, OpenAI writes the words instead (opening its call, muted, if the voice is off).
+  const fallBack = async (err) => {
+    diag("Soniox off, OpenAI writes the words: " + err.message);
+    state.ws?.close(); state.ws = null; state.sx = null; state.sxWords = false;
+    if (!state.pc) await openVoice(takeKey("oa", target()) || mintOpenAI(target()), false, alive, ms);
+    liveStatus(); toast(t("labelsUnavailable"));
+  };
   sxP.then(() => {
     if (state.convo !== convo) return;
-    state.steps.labels = ms(); diag("speaker labels ready"); if (talk) liveStatus();
+    state.steps.labels = ms(); diag("Soniox ready: it writes the words"); liveStatus();
   }, (err) => {
-    if (state.convo !== convo || err.message === "stopped") return;
+    if (state.convo !== convo || err.message === "stopped" || !needVoice) return;
     if (talk) { showError(t("talkFailed", { reason: err.message })); return; }
-    diag("speaker labels off: " + err.message); toast(t("labelsUnavailable")); state.ws?.close(); state.ws = null; state.sx = null;
+    fallBack(err).catch(() => {});
   });
-  if (talk && !needVoice) { // text only: its words are the whole conversation, so Start waits for them
-    try { await sxP; } catch (err) { throw new Error(err.message === "stopped" ? "stopped" : t("talkFailed", { reason: err.message })); }
+  if (!needVoice) { // text only: its words are the whole conversation, so Start waits for them
+    try { await sxP; } catch (err) {
+      if (err.message === "stopped") throw err;
+      if (talk) throw new Error(t("talkFailed", { reason: err.message }));
+      await fallBack(err);
+    }
   }
 }
 
@@ -1794,10 +1844,10 @@ async function start() {
 }
 /* Opens the secure connections Start will use ahead of time (a handshake only: no audio, no data). A browser drops an
    unused one after a few seconds, so this runs when the page opens and again on Start, overlapping with the keys.
-   Soniox only when it will be used: Conversation mode or speaker labels. */
+   Soniox only when it will be used. */
 function warmUp() {
   const hosts = ["https://api.openai.com"];
-  if (state.dir === "talk" || state.labels === "on") hosts.push("https://stt-rt.soniox.com", ...(state.skey ? ["https://api.soniox.com"] : []));
+  if (sxText()) hosts.push("https://stt-rt.soniox.com", ...(state.skey ? ["https://api.soniox.com"] : []));
   for (const href of hosts) {
     const l = document.createElement("link"); l.rel = "preconnect"; l.href = href; l.crossOrigin = "anonymous";
     document.head.append(l); setTimeout(() => l.remove(), 15000);
@@ -1823,6 +1873,7 @@ async function stop() {
   const c = state.convo; state.convo = null;
   setStatus("ready");
   clearTimeout(saveTimer);
+  if (c) c.segs = c.segs.filter((g) => g.text.trim()); // e.g. a line shown from words that never became final
   if (c && c.segs.some((x) => x.text.trim())) {
     c.end = Date.now();
     Sync.event("stop", { secs: Math.round((c.end - c.start) / 1000), lines: c.segs.filter((g) => g.kind === "out" && g.text.trim()).length });

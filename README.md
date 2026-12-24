@@ -47,11 +47,12 @@ It runs on Android, iPhone and desktop browsers, and can be installed as an app.
 ## How it works
 
 ```
-mic ──► OpenAI gpt-realtime-translate (WebRTC) ──► translated voice in your earbuds + both transcripts
-    └─► Soniox stt-rt-v6 (WebSocket, 16 kHz PCM) ──► who said each word and when ──► speaker label on each line
+mic ──► Soniox stt-rt-v6 (WebSocket, 16 kHz PCM) ──► words on screen: what was said + its translation + who said it
+    └─► OpenAI gpt-realtime-translate (WebRTC) ──► translated voice in your earbuds (skipped when the voice is off)
 ```
 
-- **The page** (`public/index.html`) is a single file with no build step. The mic audio goes to OpenAI for the voice and captions. When speaker labels are on, the same audio also goes to Soniox, which is used only to tell the speakers apart. In Conversation mode, Soniox also provides the words on screen, using its language detection and two-way translation; OpenAI then gives only the voice in your earbuds. Each caption line takes the speaker who said most of the words in the stretch of audio that line came from.
+- **The page** (`public/index.html`) is a single file with no build step. When Soniox can be used (the main passcode, or your own Soniox key), it writes the words on screen in every mode: what was said, its translation (one way in I listen and I speak, both ways in Conversation mode) and, with speaker labels on, who said each word. OpenAI then gives only the translated voice in your earbuds, and with the voice off it isn't called at all. If Soniox can't connect, OpenAI writes the words instead. Without a Soniox key, OpenAI does both, and speaker labels and Conversation mode are unavailable.
+- **Why Soniox writes the words.** On 24 Dec 2026 the same 14 clips (7 languages, each clean and with café-level noise) went through both. Soniox's translation meant the right thing in 7 of 7 clean clips and 4 of 7 noisy ones (2 more partly); OpenAI's in 3 of 7 and 1 of 7, and with noise it often invented text. The clips used synthetic voices, which are clearer than real people.
 - **With your own key** the page asks OpenAI (and Soniox) directly for a short-lived session key; both services allow this from a browser. The page carries a Content Security Policy that lets it connect only to itself, OpenAI and Soniox, so a saved key can't be sent anywhere else.
 - **The Worker** (`src/worker.js`) on Cloudflare serves the page and, if it has been given keys, lets passcode holders use them. The page never sees those keys. The key endpoints check the passcode first:
 
@@ -72,7 +73,7 @@ mic ──► OpenAI gpt-realtime-translate (WebRTC) ──► translated voice 
 
 ## Privacy
 
-Your audio goes to OpenAI, and to Soniox when Conversation mode or speaker labels are on. It goes nowhere else, and it is never stored.
+Your audio goes to Soniox (when a Soniox key is available) and to OpenAI (when the translated voice is on, or there is no Soniox key). It goes nowhere else, and it is never stored.
 
 Transcripts stay on your device unless the online copy is on. With the main passcode (this server's keys) it is always on, and the owner of the server can read the saved conversations on the admin page. With your own keys it is off unless you turn it on. API keys, passcodes, audio and IP addresses are never sent to the online copy. To remove what is saved, delete conversations on the phone or use **Delete my online copy** in Settings.
 
@@ -90,14 +91,16 @@ Each translation was written once and has not been reviewed by a native speaker.
 
 | Part | Price | Source |
 |---|---|---|
-| Translation and voice (OpenAI) | $0.034 per minute, about $2.04 an hour | OpenAI pricing for `gpt-realtime-translate` |
-| Speaker labels (Soniox, no translation) | about $0.12 an hour | Soniox pricing page |
+| Translated voice (OpenAI) | $0.034 per minute, about $2.04 an hour | OpenAI pricing for `gpt-realtime-translate` |
+| Words on screen with translation (Soniox) | about $0.18 an hour (Soniox's own estimate; it bills by tokens, so it depends on how much is said) | Soniox pricing page |
+
+With the voice on, a session costs about $2.22 an hour; with the voice off, about $0.18.
 
 You pay only while a session is running. Tap **Stop** when you're done.
 
 ## Quick start
 
-You need an [OpenAI API key](https://platform.openai.com/api-keys) with access to `gpt-realtime-translate`. A [Soniox](https://console.soniox.com) key is optional: it adds Conversation mode and speaker labels.
+You need an [OpenAI API key](https://platform.openai.com/api-keys) with access to `gpt-realtime-translate`. A [Soniox](https://console.soniox.com) key is optional: it makes the words on screen more accurate and adds Conversation mode, speaker labels and a cheap text-only mode.
 
 1. **Get your own copy running**, either way:
    - [Deploy your own copy](#deploy-your-own-copy) on Cloudflare (one click), or
@@ -118,7 +121,7 @@ Open http://localhost:8787 and paste your key. Browsers allow the microphone on 
 
 These are dev tools only; the app itself has no dependencies. Run `npm install` once.
 
-- `npm run test:ui` opens the app in Chrome and runs 103 checks: the lock and both passcodes, the menu, Settings, saving keys, log out, Start, History (including a long list), the Back button, the interface language, and the online copy (the welcome sheet, uploads, deletes, restore by code, own keys off by default, and the admin page), and that Start opens the live screen at once and uses a key fetched ahead. The online copy runs against an in-memory SQLite stand-in for D1 (`tests/d1.mjs`). `npm run test:ui:safari` runs the same checks in WebKit, Safari's engine (first time: `npx playwright-core install webkit`). The checks use the real Worker code with test passcodes and mock the key checks, so they need no API keys and no microphone.
+- `npm run test:ui` opens the app in Chrome and runs 111 checks: the lock and both passcodes, the menu, Settings, saving keys, log out, Start, History (including a long list), the Back button, the interface language, and the online copy (the welcome sheet, uploads, deletes, restore by code, own keys off by default, and the admin page), and that Start opens the live screen at once and uses a key fetched ahead. The online copy runs against an in-memory SQLite stand-in for D1 (`tests/d1.mjs`). `npm run test:ui:safari` runs the same checks in WebKit, Safari's engine (first time: `npx playwright-core install webkit`). The checks use the real Worker code with test passcodes and mock the key checks, so they need no API keys and no microphone.
 - `npm run demo` records `docs/demo.mp4` (1920×1080) and `docs/demo.gif` from a scripted walkthrough, and needs `ffmpeg`. Before committing, look at `scripts/demo/.out/contact.png` and one full-size frame.
 
 Both use Google Chrome on a Mac; set `CHROME` to the path of another Chrome or Chromium.
@@ -156,7 +159,7 @@ The page is plain static files, so `public/` can also be served from any static 
 
 ## Known limits
 
-- **Speaker labels are matched by timing.** OpenAI's text and Soniox's labels are lined up by when the words were heard. On a test conversation between two recorded voices, every line got the right speaker (20 of 20 on a fresh run), but real rooms with overlapping talk or similar voices will do worse. Lines from the last 20 seconds are re-checked as Soniox settles its labels. Labels are per conversation: Speaker 1 in one conversation isn't linked to Speaker 1 in another.
+- **Speaker labels come from Soniox.** Real rooms with overlapping talk or similar voices will get some wrong. Labels are per conversation: Speaker 1 in one conversation isn't linked to Speaker 1 in another.
 - **Faint speech is unreliable.** Very quiet or distant voices can make the translator invent fluent text it didn't hear. Those lines are flagged as unclear, and moving the device closer to the speaker is the real fix.
 - **The phone speaker can't be forced while Bluetooth is connected.** Chrome on Android can't pick the phone's speaker in "I speak" mode, so take an earbud out or pause Bluetooth.
 - **No custom vocabulary.** The translator can't be given a list of terms, so specialist words can come out wrong.
