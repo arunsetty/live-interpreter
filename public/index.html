@@ -224,6 +224,7 @@
   /* ----- transcript ----- */
   .ttl { flex:1; min-width:0; }
   .ttl .sub { font-size:12.5px; color:var(--mute); margin-top:1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #t-sub { white-space:normal; } /* a named conversation's line also carries the day: wrap, don't cut */
   #transcript { gap:6px; }
   #transcript .line { animation:none; padding:2px 0 2px 14px; border-left:2px solid rgba(255,255,255,.08); }
   #transcript .line.s-out { border-left-color: rgba(79,140,255,.6); margin-bottom:10px; }
@@ -1630,7 +1631,7 @@ $("#captions").addEventListener("click", (e) => {
 // A conversation's header: its name if it has one (the day moves to the line below), else the day.
 function setHeader(c) {
   $("#t-title").textContent = c.title || fmtWhen(c.start);
-  $("#t-sub").textContent = `${c.title ? fmtWhen(c.start) + " · " : ""}${fmtShort(c.start)}–${fmtShort(c.end)} · ${duration(c.start, c.end)} · ${t("translatedLines", { n: c.segs.filter((g) => g.kind === "out").length })}`;
+  $("#t-sub").textContent = `${c.title ? fmtWhen(c.start) + " · " : ""}${fmtShort(c.start)}–${fmtShort(c.end)} · ${duration(c.start, c.end)} · ${((n) => t(n === 1 ? "translatedLineOne" : "translatedLines", { n }))(c.segs.filter((g) => g.kind === "out").length)}`;
 }
 $("#t-rename").onclick = () => {
   if (!openConvo) return;
@@ -1977,7 +1978,7 @@ async function renderHistory() {
     b.innerHTML = '<div class="item-top"><span class="when"></span><svg class="i"><use href="#i-next"/></svg></div><div class="chips"></div><div class="prev"></div>';
     b.querySelector(".when").textContent = `${fmtWhen(x.start)} · ${fmtShort(x.start)}`;
     if (x.title) { const n = document.createElement("div"); n.className = "item-name"; highlight(n, x.title, q); b.prepend(n); b.classList.add("named"); }
-    const chips = [duration(x.start, x.end), t("lines", { n: x.n }), x.langs.map(short).join(" · ")];
+    const chips = [duration(x.start, x.end), t(x.n === 1 ? "lineOne" : "lines", { n: x.n }), x.langs.map(short).join(" · ")];
     if (x.speakers?.length > 1) chips.push(t("speakers", { n: x.speakers.length }));
     for (const c of chips.filter(Boolean)) { const sp = document.createElement("span"); sp.textContent = c; b.querySelector(".chips").append(sp); }
     highlight(b.querySelector(".prev"), hits[x.id] || x.preview, q);
