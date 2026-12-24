@@ -863,7 +863,7 @@ state.them = saved("them", state.me === "ja" ? "en" : "ja");
    fresh: Soniox keys die 60 s after they are made, and OpenAI's last longer. Refetched while Home is open and someone
    is using the phone, at most every ~40 s, and not after 5 idle minutes. */
 const KEY_TTL = 40000;
-const pre = { oa: null, sx: null, active: performance.now() };
+const pre = { oa: null, sx: null, active: performance.now(), warm: 0 };
 const target = () => (state.dir === "speak" ? state.them : state.me);
 
 /* ---------------- the Tomoni mark ----------------
@@ -1588,6 +1588,9 @@ function prefetchKeys() {
   if (!state.passcode && !state.okey) return;
   if (state.gate === "own" && (!state.okey || !state.skey)) return;
   if (performance.now() - pre.active > 300000) return;
+  // Keep the secure connections Start will use open: a browser closes an idle one after several seconds. A handshake
+  // only, no request, so nothing is billed.
+  if (performance.now() - pre.warm > 7000) { pre.warm = performance.now(); warmUp(); }
   const fresh = (x) => x && performance.now() - x.at < KEY_TTL;
   const lang = target();
   if (!fresh(pre.oa) || pre.oa.lang !== lang || pre.oa.noise !== state.noise || pre.oa.who !== state.okey + state.passcode) {
@@ -1607,7 +1610,7 @@ function takeKey(kind, lang) {
   if (kind === "oa" && (x.lang !== lang || x.noise !== state.noise || x.who !== state.okey + state.passcode)) return null;
   return x.p;
 }
-setInterval(prefetchKeys, 15000);
+setInterval(prefetchKeys, 7000); // cheap: it only fetches a key when the last one is ~40 s old
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { pre.active = performance.now(); prefetchKeys(); } });
 document.addEventListener("pointerdown", () => { pre.active = performance.now(); prefetchKeys(); }, { capture: true, passive: true });
 
@@ -1648,6 +1651,7 @@ async function connect() {
   if (s.status !== 200 || !s.value) throw new Error(t("couldNotStart", { reason: s.error || s.status }));
 
   const pc = new RTCPeerConnection(); state.pc = pc;
+  state.steps.audioP = new Promise((res) => { state.steps.audioOk = res; });
   pc.ontrack = (e) => {
     diag("translated audio track received");
     const a = $("#out"); a.srcObject = e.streams[0];
@@ -1655,6 +1659,7 @@ async function connect() {
   };
   pc.onconnectionstatechange = () => {
     diag("connection " + pc.connectionState);
+    if (pc.connectionState === "connected" && state.steps && !state.steps.audio) { state.steps.audio = ms(); state.steps.audioOk?.(); }
     if (["failed", "disconnected"].includes(pc.connectionState)) showError(t("connectionLost"));
   };
   state.sendStream.getAudioTracks().forEach((t) => pc.addTrack(t, state.sendStream));
@@ -1727,8 +1732,11 @@ async function start() {
   try {
     await connect();
     diag("ready");
+    // Counted once audio is flowing (or after 8 s), so the time until it can be heard is in it too.
     const st = state.steps || {};
-    Sync.event("connected", { ms: st.call, mic: st.mic, key: st.key, preKey: st.preKey, mode: state.dir });
+    Promise.race([st.audioP, sleep(8000)]).then(() => {
+      Sync.event("connected", { ms: st.call, audio: st.audio, mic: st.mic, key: st.key, preKey: st.preKey, preLabels: st.preLabels, labels: st.labels, mode: state.dir });
+    });
   } catch (err) {
     if (err.message === "stopped") return; // Stop or Back while connecting: stop() has already gone home
     disconnect(); state.convo = null;

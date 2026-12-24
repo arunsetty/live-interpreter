@@ -142,6 +142,7 @@ await p.evaluate(() => { pre.oa = null; pre.sx = null; pre.active = performance.
 const before = sessions;
 await tap("#go"); await W(1500);
 ok("key fetched ahead on Home", before === 1, String(before));
+ok("connection to OpenAI kept open on Home", await p.evaluate(() => !!document.querySelector('link[rel=preconnect][href="https://api.openai.com"]')));
 ok("Start uses it: no second key request", sessions === before, String(sessions));
 ok("Start went on to set up the call", (await txt("#errors")).includes("test call"), await txt("#errors"));
 await p.unroute("**/api/session"); await p.unroute("**/api/soniox-key"); await p.unroute("https://api.openai.com/v1/realtime/translations/calls");
@@ -265,7 +266,7 @@ ok("admin: tabs, and the page itself does not scroll", (await a.$$eval(".tab", (
 await a.click('.tab[data-tab="people"]'); await a.waitForTimeout(200);
 ok("admin: opens with people and conversations", !(await a.$eval("#app", (e) => e.hidden)) && (await a.$eval("#people-t", (e) => e.textContent)).includes("Arun") && (await a.$$("#convs-t tbody tr")).length >= 1);
 await a.click('.tab[data-tab="speed"]'); await a.waitForTimeout(200);
-ok("admin: Speed tab shows each step", (await a.isVisible("#steps-t")) && !(await a.isVisible("#people-t")) && (await a.$eval("#steps-t", (e) => e.textContent)).includes("Call answered"));
+ok("admin: Speed tab shows each step", (await a.isVisible("#steps-t")) && !(await a.isVisible("#people-t")) && (await a.$eval("#steps-t", (e) => e.textContent)).includes("Sound connected"));
 await a.keyboard.press("ArrowRight"); await a.waitForTimeout(150);
 ok("admin: arrow key moves to the next tab", (await a.getAttribute('.tab[data-tab="errors"]', "aria-selected")) === "true");
 await a.click('.tab[data-tab="conversations"]'); await a.waitForTimeout(200);
