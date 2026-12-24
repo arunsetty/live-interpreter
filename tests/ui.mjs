@@ -186,8 +186,11 @@ ok("voice back on", (await ls("voice")) === "on" && !(await p.evaluate(() => $("
   let oa2 = 0; const count = (q) => { if (/\/api\/session$|api\.openai\.com\/v1\/realtime/.test(q.url())) oa2++; }; p.on("request", count);
   await p.evaluate(async () => { await setVoice(false); await changeDirection("listen"); state.labels = "off"; pre.oa = null; pre.sx = null; }); await W(600);
   await tap("#go"); await W(300);
+  const chip = await p.evaluate(() => { const e = $("#live-langs"), r = e.getBoundingClientRect(), v = $("#voice-btn").getBoundingClientRect(); return { w: r.width, cut: e.scrollHeight > e.clientHeight + 1, below: r.top >= v.bottom - 1 }; });
+  ok("phone: the language line has room (own line under the buttons, not cut)", chip.w > 250 && !chip.cut && chip.below, JSON.stringify(chip));
   const early = await p.evaluate(() => [...document.querySelectorAll("#captions .line .txt")].map((e) => e.textContent));
   await W(1500);
+  if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT });
   const cap = await p.evaluate(() => [...document.querySelectorAll("#captions .line .txt")].map((e) => e.textContent));
   ok("I listen: Soniox asked to translate into my language", cfg?.translation?.type === "one_way" && cfg.translation.target_language === (await p.evaluate(() => target())), JSON.stringify(cfg?.translation));
   ok("I listen: Soniox's words on screen, original and translation", cap.includes("Buenos días.") && cap.includes("Good morning."), JSON.stringify(cap));
