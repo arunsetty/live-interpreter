@@ -6,7 +6,7 @@ const CLIENT_SECRETS_URL = "https://api.openai.com/v1/realtime/translations/clie
 const MODEL = "gpt-realtime-translate";
 // The 13 output languages OpenAI lists for this model, plus Thai: not on OpenAI's list, but tested live on
 // 11 Dec 2026 (session accepted, Thai voice and text came back). Codes are ISO 639-1.
-const OUTPUT_LANGUAGES = new Set(["en", "ja", "es", "pt", "fr", "ru", "zh", "de", "ko", "hi", "id", "vi", "it", "th"]);
+const OUTPUT_LANGUAGES = new Set(["en", "ja", "es", "pt", "fr", "ru", "zh", "de", "ko", "hi", "id", "vi", "it", "th", "ta", "te"]);
 
 // Runs `work` for holders of the shared passcode only. It starts while the guess limit is being checked, so the check
 // adds no wait to Start; its result is dropped if the address turns out to be locked.

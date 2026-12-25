@@ -2,11 +2,11 @@
 
 ## More languages to hear
 
-Today you can hear 14 languages: the 13 OpenAI lists as output languages for `gpt-realtime-translate`, plus Thai, which isn't on OpenAI's list but was tested working on the live app on 11 Dec 2026. The speaker can use any of 70+ languages, so this only limits what you hear.
+Today you can hear 16 languages: the 13 OpenAI lists as output languages for `gpt-realtime-translate`, plus Thai, which isn't on OpenAI's list but was tested working on the live app on 11 Dec 2026, and Tamil and Telugu, tested the same month (rougher with OpenAI's voice than with Soniox's). The speaker can use any of 70+ languages, so this only limits what you hear.
 
-OpenAI's voice output is the limit. Soniox translates between any pair of its 60+ languages, but one of its docs pages says two-way translation must target English; check which page is current before relying on it.
+OpenAI's voice output is the limit. Soniox translates between any pair of its 60+ languages.
 
-Candidates to test: Tamil, Telugu, Bengali, Marathi, Arabic and Turkish first, then Dutch, Polish, Ukrainian, Malay and Filipino.
+Candidates to test: Bengali, Marathi, Arabic and Turkish first, then Dutch, Polish, Ukrainian, Malay and Filipino.
 
 For each language, the same way Thai was added:
 
@@ -19,4 +19,3 @@ For each language, the same way Thai was added:
 Sources:
 - https://developers.openai.com/cookbook/examples/voice_solutions/realtime_translation_guide (13 output languages, 70+ input)
 - https://soniox.com/docs/stt/rt/real-time-translation (any pair of supported languages)
-- https://soniox.com/docs/stt/core-concepts/real-time-translation (two-way to English only)

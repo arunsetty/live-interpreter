@@ -75,9 +75,9 @@ for (const [path, pc, want] of [["/api/session", "own-test", 401], ["/api/soniox
   ok("one IPv6 network counts as one address", network("2001:db8:0:1::5") === network("2001:0db8:0:1:9:8:7:6") && network("2001:db8::1") === "2001:db8:0:0" && network("2001:db8:0:2::5") !== network("2001:db8:0:1::5"));
 }
 const which = process.argv[2] || "chrome";
-// Optional second argument: only one part ("net", "voice", "read" or "rest"), so the parts can run side by side.
+// Optional second argument: only one part ("net", "voice", "read", "rest" or "online"), so the parts can run side by side.
 const part = process.argv[3] || "", runs = (x) => !part || part === x;
-if (!["chrome", "safari"].includes(which) || !["", "net", "voice", "read", "rest"].includes(part)) { console.error(`Unknown: ${which} ${part}`); process.exit(2); }
+if (!["chrome", "safari"].includes(which) || !["", "net", "voice", "read", "rest", "online"].includes(part)) { console.error(`Unknown: ${which} ${part}`); process.exit(2); }
 const bt = which === "safari" ? webkit : chromium;
 const site = await serve();
 const b = await bt.launch(which === "safari" ? {} : { executablePath: CHROME, args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] });
@@ -277,7 +277,8 @@ const done = async () => {
   console.log(`\n${which}${part && " " + part}: ${fails ? fails + " FAILED" : "all passed"}`);
   process.exit(fails ? 1 : 0);
 };
-if (!runs("rest")) await done();
+if (!runs("rest") && !runs("online")) await done();
+if (runs("rest")) {
 
 await p.goto(site.url + "/"); await W(1200);
 ok("opens on the lock", (await vis()) === "lock");
@@ -614,6 +615,8 @@ ok("Japanese menu", (await p.$$eval("#menu-pop [role=menuitem]", (xs) => xs.map(
 await tap("#m-settings"); await W(500); ok("Japanese settings title", (await txt("#set-title")) === JA.settings);
 ok("no emoji left on screen", !(await p.evaluate(() => /[⌀-⏿①-⓿■-➿\u{1F000}-\u{1FAFF}]/u.test(document.body.innerText))));
 
+}
+if (!runs("online")) await done();
 // ---- online copy, on a server with a database (D1 stood in for by Node's SQLite) ----
 const { fakeD1 } = await import("./d1.mjs");
 const env2 = { ...env, DB: fakeD1(), ADMIN_PASSCODE: "admin-test" };
