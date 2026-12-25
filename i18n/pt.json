@@ -195,5 +195,18 @@
   "sizeNormal": "Normal",
   "sizeLarge": "Grande",
   "sizeXL": "Muito grande",
-  "sxUnreachable": "Não foi possível conectar à Soniox."
+  "sxUnreachable": "Não foi possível conectar à Soniox.",
+  "shareLive": "Deixar outras pessoas acompanharem",
+  "shareLiveHelp": "Quem ler o código pode acompanhar esta conversa no próprio celular enquanto ela durar. Ela termina quando você toca em Parar. Compartilhar não salva nada no servidor.",
+  "shareStart": "Começar a compartilhar",
+  "shareStop": "Parar de compartilhar",
+  "shareFailed": "Não foi possível começar a compartilhar. Verifique a conexão e tente de novo.",
+  "copyLink": "Copiar link",
+  "followers": "Lendo agora: {n}",
+  "followLive": "Ao vivo",
+  "followAway": "Reconectando…",
+  "followEndedShort": "Encerrada",
+  "followEnded": "Esta conversa terminou.",
+  "followFull": "Há pessoas demais lendo.",
+  "followWaiting": "Esperando alguém falar…"
 }

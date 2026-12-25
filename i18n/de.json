@@ -195,5 +195,18 @@
   "sizeNormal": "Normal",
   "sizeLarge": "Groß",
   "sizeXL": "Sehr groß",
-  "sxUnreachable": "Soniox ist nicht erreichbar."
+  "sxUnreachable": "Soniox ist nicht erreichbar.",
+  "shareLive": "Andere mitlesen lassen",
+  "shareLiveHelp": "Wer den Code scannt, kann dieses Gespräch auf dem eigenen Handy mitlesen, solange es läuft. Es endet, wenn du auf Stopp tippst. Beim Teilen wird nichts auf dem Server gespeichert.",
+  "shareStart": "Teilen starten",
+  "shareStop": "Teilen beenden",
+  "shareFailed": "Teilen konnte nicht gestartet werden. Prüf die Verbindung und versuch es noch einmal.",
+  "copyLink": "Link kopieren",
+  "followers": "Lesen gerade mit: {n}",
+  "followLive": "Live",
+  "followAway": "Verbindet neu…",
+  "followEndedShort": "Beendet",
+  "followEnded": "Dieses Gespräch ist beendet.",
+  "followFull": "Zu viele Personen lesen mit.",
+  "followWaiting": "Warten, bis jemand spricht…"
 }

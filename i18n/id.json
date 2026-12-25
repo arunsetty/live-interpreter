@@ -195,5 +195,18 @@
   "sizeNormal": "Normal",
   "sizeLarge": "Besar",
   "sizeXL": "Terbesar",
-  "sxUnreachable": "Tidak bisa terhubung ke Soniox."
+  "sxUnreachable": "Tidak bisa terhubung ke Soniox.",
+  "shareLive": "Biarkan orang lain ikut membaca",
+  "shareLiveHelp": "Siapa pun yang memindai kode ini bisa membaca percakapan ini di ponselnya selama berlangsung. Berakhir saat Anda mengetuk Berhenti. Berbagi tidak menyimpan apa pun di server.",
+  "shareStart": "Mulai berbagi",
+  "shareStop": "Berhenti berbagi",
+  "shareFailed": "Tidak bisa mulai berbagi. Periksa koneksi lalu coba lagi.",
+  "copyLink": "Salin tautan",
+  "followers": "Sedang membaca: {n}",
+  "followLive": "Langsung",
+  "followAway": "Menghubungkan lagi…",
+  "followEndedShort": "Berakhir",
+  "followEnded": "Percakapan ini sudah berakhir.",
+  "followFull": "Terlalu banyak orang yang membaca.",
+  "followWaiting": "Menunggu seseorang berbicara…"
 }

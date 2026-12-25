@@ -195,5 +195,18 @@
   "sizeNormal": "Normal",
   "sizeLarge": "Large",
   "sizeXL": "Largest",
-  "sxUnreachable": "Could not reach Soniox."
+  "sxUnreachable": "Could not reach Soniox.",
+  "shareLive": "Let others follow along",
+  "shareLiveHelp": "Anyone who scans the code can read this conversation on their own phone while it runs. It ends when you tap Stop. Sharing saves nothing on the server.",
+  "shareStart": "Start sharing",
+  "shareStop": "Stop sharing",
+  "shareFailed": "Could not start sharing. Check the connection and try again.",
+  "copyLink": "Copy link",
+  "followers": "Reading along now: {n}",
+  "followLive": "Live",
+  "followAway": "Reconnecting…",
+  "followEndedShort": "Ended",
+  "followEnded": "This conversation has ended.",
+  "followFull": "Too many people are reading along.",
+  "followWaiting": "Waiting for someone to speak…"
 }

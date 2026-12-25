@@ -195,5 +195,18 @@
   "sizeNormal": "标准",
   "sizeLarge": "大",
   "sizeXL": "特大",
-  "sxUnreachable": "无法连接 Soniox。"
+  "sxUnreachable": "无法连接 Soniox。",
+  "shareLive": "让其他人同步查看",
+  "shareLiveHelp": "扫码的人可以在对话进行期间用自己的手机阅读内容。点按“停止”后即结束。共享不会在服务器上保存任何内容。",
+  "shareStart": "开始共享",
+  "shareStop": "停止共享",
+  "shareFailed": "无法开始共享。请检查网络连接后重试。",
+  "copyLink": "复制链接",
+  "followers": "正在查看：{n} 人",
+  "followLive": "实时",
+  "followAway": "正在重新连接…",
+  "followEndedShort": "已结束",
+  "followEnded": "此对话已结束。",
+  "followFull": "查看的人太多了。",
+  "followWaiting": "正在等待有人说话…"
 }

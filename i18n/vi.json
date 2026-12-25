@@ -195,5 +195,18 @@
   "sizeNormal": "Thường",
   "sizeLarge": "Lớn",
   "sizeXL": "Lớn nhất",
-  "sxUnreachable": "Không thể kết nối với Soniox."
+  "sxUnreachable": "Không thể kết nối với Soniox.",
+  "shareLive": "Cho người khác cùng đọc",
+  "shareLiveHelp": "Ai quét mã đều có thể đọc cuộc trò chuyện này trên điện thoại của họ khi nó đang diễn ra. Việc này kết thúc khi bạn chạm Dừng. Chia sẻ không lưu gì trên máy chủ.",
+  "shareStart": "Bắt đầu chia sẻ",
+  "shareStop": "Dừng chia sẻ",
+  "shareFailed": "Không thể bắt đầu chia sẻ. Kiểm tra kết nối rồi thử lại.",
+  "copyLink": "Sao chép liên kết",
+  "followers": "Đang đọc: {n}",
+  "followLive": "Trực tiếp",
+  "followAway": "Đang kết nối lại…",
+  "followEndedShort": "Đã kết thúc",
+  "followEnded": "Cuộc trò chuyện này đã kết thúc.",
+  "followFull": "Quá nhiều người đang đọc.",
+  "followWaiting": "Đang chờ ai đó nói…"
 }

@@ -195,5 +195,18 @@
   "sizeNormal": "標準",
   "sizeLarge": "大",
   "sizeXL": "特大",
-  "sxUnreachable": "Sonioxに接続できませんでした。"
+  "sxUnreachable": "Sonioxに接続できませんでした。",
+  "shareLive": "ほかの人にも見せる",
+  "shareLiveHelp": "コードを読み取った人は、会話が続いている間、自分のスマホで内容を読めます。「停止」をタップすると終わります。共有した内容はサーバーに保存されません。",
+  "shareStart": "共有を始める",
+  "shareStop": "共有をやめる",
+  "shareFailed": "共有を始められませんでした。接続を確認して、もう一度お試しください。",
+  "copyLink": "リンクをコピー",
+  "followers": "いま読んでいる人：{n}人",
+  "followLive": "ライブ",
+  "followAway": "再接続しています…",
+  "followEndedShort": "終了",
+  "followEnded": "この会話は終わりました。",
+  "followFull": "読んでいる人が多すぎます。",
+  "followWaiting": "誰かが話すのを待っています…"
 }

@@ -14,7 +14,12 @@
 	// the deploying account, so a fork gets its own. Without this binding the app keeps everything on the device.
 	"d1_databases": [
 		{ "binding": "DB", "database_name": "live-interpreter" }
-	]
+	],
+	// Follow along (src/share.js): one object in memory per shared conversation. It stores nothing.
+	"durable_objects": {
+		"bindings": [{ "name": "SHARE", "class_name": "Share" }]
+	},
+	"migrations": [{ "tag": "v1", "new_sqlite_classes": ["Share"] }]
 	// Secrets (set with `wrangler secret put`, never in this file):
 	//   OPENAI_API_KEY  - personal OpenAI key, ideally with a monthly cap
 	//   APP_PASSCODE    - the passcode the page asks for before it can start a session

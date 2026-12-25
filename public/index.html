@@ -370,6 +370,15 @@
   @media (min-width: 600px) { .sheet { align-items:center; } }
   .sheet-card h3 { margin:0; font-size:18px; }
   .sheet-card p { margin:0; font-size:13.5px; color:var(--mute); line-height:1.5; }
+  #share-on { display:flex; flex-direction:column; align-items:center; gap:12px; }
+  #share-on[hidden], #share-ask[hidden], #share-act[hidden] { display:none; }
+  #share-qr { width:min(250px, 70vw); aspect-ratio:1; background:#fff; border-radius:18px; overflow:hidden; }
+  #share-qr svg { display:block; width:100%; height:100%; }
+  #share-copy { display:inline-flex; align-items:center; gap:8px; }
+  #share-copy .i { width:16px; height:16px; }
+  #share-btn { grid-auto-flow:column; gap:6px; }
+  #share-btn[aria-pressed="true"] { border-color:rgba(34,211,166,.6); color:var(--green); box-shadow:0 0 0 3px rgba(34,211,166,.14); }
+  #share-n { font-size:13px; font-weight:700; }
   .sheet-icon { width:48px; height:48px; border-radius:15px; display:grid; place-items:center; background: rgba(255,107,129,.14); color:var(--bad); border:1px solid rgba(255,107,129,.3); }
   .sheet-icon .i { width:24px; height:24px; }
   .sheet-actions { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:4px; }
@@ -531,6 +540,7 @@
   <symbol id="i-headphones" viewBox="0 0 24 24"><path d="M4 16.5V13a8 8 0 0 1 16 0v3.5"/><rect x="3.5" y="13.5" width="4.5" height="7" rx="2"/><rect x="16" y="13.5" width="4.5" height="7" rx="2"/></symbol>
   <symbol id="i-chat" viewBox="0 0 24 24"><path d="M3 6.2A2.2 2.2 0 0 1 5.2 4h8.6A2.2 2.2 0 0 1 16 6.2v4.6a2.2 2.2 0 0 1-2.2 2.2H8.5L5 15.8V13A2.2 2.2 0 0 1 3 10.8z"/><path d="M18.5 8.5h.3A2.2 2.2 0 0 1 21 10.7v4.6a2.2 2.2 0 0 1-2 2.2v2.8l-3.5-2.8h-4.3a2.2 2.2 0 0 1-2.2-2.2v-.3"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol>
+  <symbol id="i-qr" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1.2"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1.2"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1.2"/><path d="M14 14h2.5v2.5M20.5 14v.01M14 20.5h.01M17.5 20.5h3v-3"/></symbol>
   <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M15 9V6.5A2.5 2.5 0 0 0 12.5 4h-6A2.5 2.5 0 0 0 4 6.5v6A2.5 2.5 0 0 0 6.5 15H9"/></symbol>
   <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 14.5V3.5M8 7.5l4-4 4 4M8 10.5H6.5A2.5 2.5 0 0 0 4 13v5.5A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5V13a2.5 2.5 0 0 0-2.5-2.5H16"/></symbol>
   <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3.5v11.5M7.5 10.5 12 15l4.5-4.5M4.5 20h15"/></symbol>
@@ -675,6 +685,7 @@
   <div class="mini">
     <div class="mini-orb" id="mini-orb"><svg class="i" aria-hidden="true"><use id="mini-icon" href="#i-headphones"/></svg></div>
     <div class="bars" id="bars"></div>
+    <button class="icon-btn" id="share-btn" aria-pressed="false" aria-label="Let others follow along" data-i18n-aria="shareLive"><svg class="i"><use href="#i-qr"/></svg><span id="share-n" hidden></span></button>
     <button class="icon-btn" id="live-swap" aria-label="Swap direction" data-i18n-aria="swap"><svg class="i"><use href="#i-swap"/></svg></button>
   </div>
 </section>
@@ -721,6 +732,20 @@
     <p id="row-sub"></p>
     <div class="sheet-actions"><button type="button" id="row-rename"><span data-i18n="rename">Rename</span></button><button type="button" id="row-delete" class="danger-btn"><span data-i18n="delete">Delete</span></button></div>
     <button type="button" class="row-cancel" id="row-cancel" data-i18n="cancel">Cancel</button>
+  </div>
+</div>
+
+<div class="sheet" id="share-sheet" hidden>
+  <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="share-title">
+    <h3 id="share-title" data-i18n="shareLive">Let others follow along</h3>
+    <p data-i18n="shareLiveHelp"></p>
+    <div id="share-on" hidden>
+      <div id="share-qr"></div>
+      <button type="button" class="btn2" id="share-copy"><svg class="i"><use href="#i-copy"/></svg><span data-i18n="copyLink">Copy link</span></button>
+      <p id="share-count" role="status"></p>
+    </div>
+    <div class="sheet-actions" id="share-ask"><button type="button" id="share-cancel" data-i18n="cancel">Cancel</button><button type="button" class="primary" id="share-start" data-i18n="shareStart">Start sharing</button></div>
+    <div class="sheet-actions" id="share-act" hidden><button type="button" id="share-stop" class="danger-btn" data-i18n="shareStop">Stop sharing</button><button type="button" id="share-close" data-i18n="close">Close</button></div>
   </div>
 </div>
 
@@ -875,6 +900,7 @@
 <div class="toast" id="toast"></div>
 
 <script src="/i18n.js"></script>
+<script src="/qr.js"></script>
 <script>
 // The 13 output languages OpenAI lists for gpt-realtime-translate, plus Thai (added 11 Dec 2026, see the Worker). The speaker's language is detected automatically.
 const LANGS = [
@@ -2361,11 +2387,96 @@ async function warpTo(id, still = () => true) {
   await sleep(300); w.classList.remove("go");
 }
 
+/* ---------------- follow along ----------------
+   Other people read the running conversation on their own phones, after a tap on Start sharing. This page makes a random
+   key; the link holds only the key's fingerprint, so readers can read and not write. The lines go through the server's
+   memory (src/share.js) and are not stored. Sharing ends with the conversation. */
+const Follow = {
+  on: null, // { key, id, convo, ws, sent, tries, live, timer }
+  hex: (b) => [...b].map((x) => x.toString(16).padStart(2, "0")).join(""),
+  link() { return `${location.origin}/follow#${this.on.id}`; },
+  lines() {
+    const names = state.convo?.names || {};
+    return (state.convo?.segs || []).filter((g) => g.text.trim()).map((g) => ({ k: g.kind, x: g.text.trim(), l: g.lang || "", ...(g.speaker ? { n: String(g.speaker), s: names[g.speaker] || "" } : {}), ...(g.unclear ? { u: 1 } : {}) }));
+  },
+  async start() {
+    if (this.on || !state.convo) return;
+    const key = this.hex(crypto.getRandomValues(new Uint8Array(16)));
+    const me = this.on = { key, id: "", convo: state.convo, ws: null, sent: [], tries: 0, live: false, readers: 0 };
+    me.id = this.hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("tomoni-share:" + key))).slice(0, 16));
+    if (this.on !== me) return;
+    this.connect(); me.timer = setInterval(() => this.tick(), 500); this.paint();
+  },
+  connect() {
+    const me = this.on; if (!me) return;
+    const pass = btoa(String.fromCharCode(...new TextEncoder().encode(state.passcode || ""))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=/g, "");
+    const ws = me.ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/share/${me.id}`, ["tomoni", "key." + me.key, ...(pass ? ["pass." + pass] : [])]);
+    me.seen = Date.now();
+    ws.onopen = () => { if (this.on !== me || me.ws !== ws) return; me.sent = this.lines().map((l) => JSON.stringify(l)); ws.send(`{"all":[${me.sent.join()}]}`); };
+    ws.onmessage = (e) => {
+      if (this.on !== me || me.ws !== ws) return;
+      let m; try { m = JSON.parse(e.data); } catch { return; }
+      me.seen = Date.now(); me.tries = 0;
+      if (m.end) { this.stop(); return; }
+      if ("readers" in m) { me.live = true; me.readers = m.readers; this.paint(); }
+    };
+    ws.onclose = () => {
+      if (this.on !== me || me.ws !== ws) return;
+      me.ws = null;
+      if (!me.live && me.tries >= 2) { this.stop(); toast(t("shareFailed")); return; } // never worked: say so
+      setTimeout(() => { if (this.on === me && !me.ws) this.connect(); }, Math.min(15000, 1000 * 2 ** me.tries++));
+    };
+  },
+  tick() {
+    const me = this.on; if (!me) return;
+    if (state.convo !== me.convo) { this.stop(); return; } // stopped, failed or logged out
+    const ws = me.ws; if (!ws) return;
+    if (Date.now() - me.seen > 75000) { me.ws = null; ws.close(); this.connect(); return; } // the server is heard every 30 s
+    if (ws.readyState !== 1) return;
+    const now = this.lines().map((l) => JSON.stringify(l)), set = [];
+    now.forEach((l, i) => { if (l !== me.sent[i]) set.push(`[${i},${l}]`); });
+    if (!set.length && now.length === me.sent.length) return;
+    ws.send(`{"set":[${set.join()}],"len":${now.length}}`); me.sent = now;
+  },
+  stop() {
+    const me = this.on; if (!me) return;
+    if (state.convo === me.convo) this.tick(); // the last words
+    if (this.on !== me) return;
+    this.on = null; clearInterval(me.timer);
+    if (me.ws?.readyState === 1) me.ws.send('{"end":true}'); // the server closes
+    else me.ws?.close();
+    this.close(); this.paint();
+  },
+  open() { this.paint(); $("#share-sheet").hidden = false; $(this.on ? "#share-close" : "#share-start").focus({ preventScroll: true }); },
+  close() { $("#share-sheet").hidden = true; },
+  paint() {
+    const me = this.on, n = me?.readers || 0;
+    $("#share-btn").setAttribute("aria-pressed", String(!!me)); $("#share-n").hidden = !me || !n; $("#share-n").textContent = n;
+    $("#share-on").hidden = $("#share-act").hidden = !me; $("#share-ask").hidden = !!me;
+    if (!me?.id) return;
+    $("#share-count").textContent = me.live ? t("followers", { n }) : t("connecting");
+    if ($("#share-qr").dataset.id === me.id) return;
+    const rows = qrCode(this.link()), box = $("#share-qr"); box.dataset.id = me.id; box.textContent = ""; box.hidden = !rows;
+    if (!rows) return; // a very long address: the link still works
+    const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg"), path = document.createElementNS(NS, "path"), size = rows.length + 8;
+    svg.setAttribute("viewBox", `0 0 ${size} ${size}`); svg.setAttribute("shape-rendering", "crispEdges"); svg.setAttribute("role", "img"); svg.setAttribute("aria-label", this.link());
+    path.setAttribute("d", rows.flatMap((r, y) => r.map((v, x) => (v ? `M${x + 4} ${y + 4}h1v1h-1z` : ""))).join("")); path.setAttribute("fill", "#0b0d14");
+    svg.append(path); box.append(svg);
+  },
+};
+$("#share-btn").onclick = () => Follow.open();
+$("#share-start").onclick = () => Follow.start();
+$("#share-stop").onclick = () => Follow.stop();
+$("#share-cancel").onclick = $("#share-close").onclick = () => Follow.close();
+$("#share-copy").onclick = async () => { try { await navigator.clipboard.writeText(Follow.link()); toast(t("copied")); } catch { toast(t("copyBlocked")); } };
+$("#share-sheet").addEventListener("click", (e) => { if (e.target.id === "share-sheet") Follow.close(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#share-sheet").hidden) Follow.close(); });
+
 async function stop() {
   $("#stop").disabled = true;
   await finishSoniox().catch(() => {});
   $("#stop").disabled = false;
-  disconnect();
+  disconnect(); Follow.stop();
   state.wakeLock?.release?.(); state.wakeLock = null;
   const c = state.convo; state.convo = null;
   setStatus("ready");

@@ -47,6 +47,32 @@ for (const [path, pc, want] of [["/api/session", "own-test", 401], ["/api/soniox
   globalThis.fetch = keep;
   ok("worker: Soniox key for listening, or for speaking when asked", uses.join() === "transcribe_websocket,transcribe_websocket,tts_rt", uses.join());
 }
+{ // follow along: who may share, who may read, and what the server passes on
+  const { createHash } = await import("node:crypto"), { Room } = await import("../src/share.js");
+  const KEY = "ab".repeat(16), ID = createHash("sha256").update("tomoni-share:" + KEY).digest("hex").slice(0, 32), b64 = (x) => Buffer.from(x).toString("base64url");
+  let passed = null; const e2 = { ...env, SHARE: { idFromName: (x) => x, get: (id) => ({ fetch: async (r) => { passed = { id, host: r.headers.get("x-share-host"), all: JSON.stringify([...r.headers]) }; return new Response("ok"); } }) } };
+  const ask = async (protocols, { id = ID, origin = "https://x", ip = "8.8.8.8", more = {}, e = e2 } = {}) => { passed = null; return (await worker.fetch(new Request("https://x/api/share/" + id, { headers: { upgrade: "websocket", origin, "cf-connecting-ip": ip, "sec-websocket-protocol": protocols, ...more } }), e)).status; };
+  ok("share: a reader needs only the link, and can't claim to be the host", (await ask("tomoni", { more: { "x-share-host": "1" } })) === 200 && passed.id === ID && passed.host === "0");
+  ok("share: both passcodes may share, and the passcode goes no further", (await ask(`tomoni, key.${KEY}, pass.${b64("main-test")}`)) === 200 && passed.host === "1" && !/main-test|pass\.|key\./.test(passed.all) && !passed.all.includes(b64("main-test")) && (await ask(`tomoni, key.${KEY}, pass.${b64("own-test")}`)) === 200);
+  const no = [await ask(`tomoni, key.${KEY}`), await ask(`tomoni, key.${KEY}, pass.${b64("nope")}`), await ask(`tomoni, key.${"cd".repeat(16)}, pass.${b64("main-test")}`), await ask("tomoni", { origin: "https://evil.example" }), await ask("tomoni", { id: "short" }), await ask("tomoni", { e: env })];
+  ok("share: no passcode, wrong passcode, wrong key, another site, bad link, not set up: refused", no.join() === "401,401,403,403,400,501" && !passed, no.join());
+  for (let i = 0; i < 10; i++) await ask(`tomoni, key.${KEY}, pass.${b64("guess" + i)}`, { ip: "9.9.9.9" });
+  ok("share: guessing the passcode here is limited too", (await ask(`tomoni, key.${KEY}, pass.${b64("main-test")}`, { ip: "9.9.9.9" })) === 429);
+  const sock = () => ({ got: [], send(m) { this.got.push(JSON.parse(m)); }, close(c) { this.closed = c; } }), nap = (ms) => new Promise((z) => setTimeout(z, ms)), line = { k: "out", x: "hi" };
+  { const r = new Room({ fresh: 60 }), a = sock(), late = sock(); r.join(a, false); const waits = !a.closed && a.got[0].away === true; await nap(100); r.join(late, false);
+    ok("share: a link with no running conversation says it has ended", waits && a.got.at(-1).end === true && a.closed === 1000 && late.got[0].end === true && late.closed === 1000);
+    const again = new Room({ fresh: 60 }), h = sock(), b2 = sock(); again.join(b2, false); again.join(h, true); again.message(h, JSON.stringify({ all: [line] })); await nap(100);
+    ok("share: after a server restart a reader who is back first still gets everything", !b2.closed && b2.got.some((m) => m.all?.length === 1)); again.end(); }
+  { const r = new Room({ away: 80, idle: 5000, beat: 5000 }), h = sock(), c = sock();
+    r.join(h, true); r.message(h, JSON.stringify({ all: [line, { k: "x", x: 5, evil: 1 }] })); r.join(c, false);
+    ok("share: a late reader gets everything so far, only the known fields", c.got[0].all.length === 2 && c.got[0].all[0].x === "hi" && !("evil" in c.got[0].all[1]) && h.got.at(-1).readers === 1, JSON.stringify(c.got));
+    r.message(c, JSON.stringify({ all: [] })); ok("share: a reader who writes is cut off", c.closed === 1008 && r.lines.length === 2 && h.got.at(-1).readers === 0);
+    const d = sock(); r.join(d, false); for (const bad of ["{", "null", "7", '{"set":[[9999999,{}],[-1,{}],["a"]],"len":-4}', "x".repeat(1_000_001)]) r.message(h, bad);
+    ok("share: broken messages change nothing", r.lines.length === 2 && !d.closed);
+    r.gone(h); const away = d.got.at(-1).away; await nap(140); ok("share: the host gone too long ends it, and the text is dropped", away === true && d.got.at(-1).end === true && d.closed === 1000 && r.lines.length === 0); }
+  { const r = new Room({ away: 5000, idle: 80, beat: 30 }), h = sock(); r.join(h, true); await nap(50); const beat = h.got.some((m) => !Object.keys(m).length); await nap(90); ok("share: a heartbeat, and a forgotten sharing ends by itself", beat && h.got.at(-1).end === true && r.lines.length === 0); }
+  { const r = new Room(), h = sock(); r.join(h, true); const many = Array.from({ length: 101 }, sock); for (const x of many) r.join(x, false); ok("share: at most 100 readers", many[99].closed === undefined && many[100].got[0].full === true); r.end(); }
+}
 { // guessing passcodes: 10 different wrong ones from one address, then nothing from there works for 15 minutes
   const { fakeD1 } = await import("./d1.mjs");
   const { network } = await import("../src/guard.js");
@@ -75,9 +101,9 @@ for (const [path, pc, want] of [["/api/session", "own-test", 401], ["/api/soniox
   ok("one IPv6 network counts as one address", network("2001:db8:0:1::5") === network("2001:0db8:0:1:9:8:7:6") && network("2001:db8::1") === "2001:db8:0:0" && network("2001:db8:0:2::5") !== network("2001:db8:0:1::5"));
 }
 const which = process.argv[2] || "chrome";
-// Optional second argument: only one part ("net", "voice", "read", "rest" or "online"), so the parts can run side by side.
+// Optional second argument: only one part ("net", "voice", "read", "share", "rest" or "online"), so the parts can run side by side.
 const part = process.argv[3] || "", runs = (x) => !part || part === x;
-if (!["chrome", "safari"].includes(which) || !["", "net", "voice", "read", "rest", "online"].includes(part)) { console.error(`Unknown: ${which} ${part}`); process.exit(2); }
+if (!["chrome", "safari"].includes(which) || !["", "net", "voice", "read", "share", "rest", "online"].includes(part)) { console.error(`Unknown: ${which} ${part}`); process.exit(2); }
 const bt = which === "safari" ? webkit : chromium;
 const site = await serve();
 const b = await bt.launch(which === "safari" ? {} : { executablePath: CHROME, args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] });
@@ -277,6 +303,41 @@ const done = async () => {
   console.log(`\n${which}${part && " " + part}: ${fails ? fails + " FAILED" : "all passed"}`);
   process.exit(fails ? 1 : 0);
 };
+// Follow along, both pages for real, joined by the real Room; Playwright's stand-in carries the messages.
+if (runs("share")) {
+  const { Room } = await import("../src/share.js"), room = new Room(), hosts = []; let refuse = false, asked = [];
+  const join = async (page, isHost) => page.routeWebSocket(/\/api\/share\//, (ws) => {
+    asked.push(ws.url()); if (isHost && refuse) { ws.close({ code: 1011 }); return; }
+    const w = { send: (m) => ws.send(m), close: (code) => ws.close({ code }) }; if (isHost) hosts.push({ w, ws });
+    ws.onMessage((m) => room.message(w, m)); ws.onClose(() => room.gone(w)); room.join(w, isHost); });
+  const fresh = async (isHost, locale = "en-US") => { const c = await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: "block", locale }), q = await c.newPage(); q.on("pageerror", (e) => errs.push(e.message)); await join(q, isHost); return q; };
+  const h = await fresh(true); await h.route("**/api/**", (r) => r.fulfill({ status: 200, contentType: "application/json", body: "{}" }));
+  await h.goto(site.url + "/"); await h.waitForTimeout(400);
+  await h.evaluate(() => { state.passcode = "main-test"; $("#lock").hidden = true; state.convo = { id: "s", start: Date.now(), end: 0, segs: [{ t: 1, kind: "src", lang: "ja", speaker: "1", text: "駅はどこですか。" }, { t: 1, kind: "out", lang: "en", speaker: "1", text: "Where is the station?" }] }; show("live"); });
+  await h.waitForTimeout(700);
+  await h.click("#share-btn"); await h.waitForTimeout(300);
+  ok("sharing is off until Start sharing", !asked.length && (await h.isVisible("#share-start")) && !(await h.isVisible("#share-qr")));
+  await h.click("#share-start"); await h.waitForTimeout(700);
+  const link = await h.evaluate(() => Follow.link()), secret = await h.evaluate(() => Follow.on.key);
+  ok("Start sharing shows a code and a link without the secret key", /\/follow#[0-9a-f]{32}$/.test(link) && !link.includes(secret) && (await h.isVisible("#share-qr svg")) && (await h.$eval("#share-count", (e) => e.textContent)) === EN.followers.replace("{n}", 0), link);
+  const url = link.replace("/follow#", "/follow.html#"), r1 = await fresh(false); await r1.goto(url); await r1.waitForTimeout(700);
+  const seen = (q) => q.$$eval("#lines .l", (xs) => xs.map((x) => x.lastChild.textContent)), st = (q) => q.$eval("#status", (e) => e.textContent);
+  ok("a reader sees the conversation so far", (await seen(r1)).join("|") === "駅はどこですか。|Where is the station?" && (await st(r1)) === EN.followLive, (await seen(r1)).join("|"));
+  ok("the host sees how many are reading", (await h.$eval("#share-n", (e) => e.textContent)) === "1");
+  await h.evaluate(() => { state.convo.segs[1].text = "Where's the station?"; state.convo.segs.push({ t: 2, kind: "out", lang: "en", speaker: "2", text: "<img src=x onerror=alert(1)>" }, { t: 3, kind: "src", text: "  " }); state.convo.names = { 1: "Tanaka" }; }); await r1.waitForTimeout(1000);
+  ok("new, corrected and renamed lines arrive, as plain text", (await seen(r1)).join("|") === "駅はどこですか。|Where's the station?|<img src=x onerror=alert(1)>" && (await r1.$eval("#lines small", (e) => e.textContent)) === "Tanaka" && !(await r1.$("#lines img")), (await seen(r1)).join("|"));
+  const r2 = await fresh(false, "ja-JP"); await r2.goto(url); await r2.waitForTimeout(600); const JA2 = await lang("ja");
+  ok("the reader's page is in the reader's language", (await st(r2)) === JA2.followLive && (await r2.$$eval("#lines small", (xs) => xs.map((x) => x.textContent))).includes(JA2.speaker.replace("{n}", 2)));
+  const last = hosts.at(-1); room.gone(last.w); last.ws.close({ code: 1011 }); await h.waitForTimeout(300); const away = await st(r1);
+  await h.evaluate(() => state.convo.segs.push({ t: 4, kind: "out", lang: "en", text: "Said while away." })); await h.waitForTimeout(1700);
+  ok("the host's connection drops: readers are told, then catch up", away === EN.followAway && (await st(r1)) === EN.followLive && (await seen(r1)).at(-1) === "Said while away." && hosts.length === 2, away);
+  await h.click("#share-close"); await h.waitForTimeout(250); await h.evaluate(() => { state.convo.segs.push({ t: 5, kind: "out", lang: "en", text: "Last words." }); stop(); }); await r1.waitForTimeout(1200);
+  ok("Stop ends it for everyone, last words included", (await st(r1)) === EN.followEndedShort && (await r1.$eval("#note", (e) => e.textContent)) === EN.followEnded && (await seen(r1)).at(-1) === "Last words." && room.lines.length === 0 && (await h.evaluate(() => !Follow.on && $("#share-btn").getAttribute("aria-pressed") === "false")));
+  await r2.reload(); await r2.waitForTimeout(600); ok("after the end the link shows nothing", (await seen(r2)).length === 0 && (await st(r2)) === JA2.followEndedShort);
+  refuse = true; await h.evaluate(() => { state.convo = { id: "s2", start: Date.now(), end: 0, segs: [] }; show("live"); Follow.open(); Follow.start(); }); await h.waitForTimeout(3600);
+  ok("sharing that can't start says so and turns off", (await h.$eval("#toast", (e) => e.textContent)) === EN.shareFailed && (await h.evaluate(() => !Follow.on)));
+  await h.evaluate(() => { state.convo = null; }); for (const q of [h, r1, r2]) await q.context().close(); room.end();
+}
 if (!runs("rest") && !runs("online")) await done();
 if (runs("rest")) {
 

@@ -1,5 +1,8 @@
 import { json, readPasscode } from "./guard.js";
+import { handleShare } from "./share.js";
 import { handleStore, init, storeConfig } from "./store.js";
+
+export { Share } from "./share.js"; // the Durable Object behind /api/share
 
 // Mints a short-lived OpenAI translation key for the page; the real key never leaves the Worker.
 const CLIENT_SECRETS_URL = "https://api.openai.com/v1/realtime/translations/client_secrets";
@@ -187,6 +190,10 @@ export default {
 		}
 		if (url.pathname === "/api/soniox-key" && request.method === "POST") {
 			return createSonioxKey(request, env);
+		}
+		// Follow along: the running conversation on other people's phones (src/share.js).
+		if (url.pathname.startsWith("/api/share/")) {
+			return handleShare(request, env, url, init);
 		}
 		// The online copy and the admin page's data (src/store.js).
 		if (url.pathname.startsWith("/api/sync/") || url.pathname.startsWith("/api/admin/")) {
