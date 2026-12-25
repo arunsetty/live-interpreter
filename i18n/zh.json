@@ -72,7 +72,7 @@
   "me": "我",
   "them": "对方",
   "unclear": "音频不清晰，可能有误",
-  "labelsUnavailable": "说话人标记不可用，翻译继续进行",
+  "labelsUnavailable": "Soniox 不可用，由 OpenAI 接替。",
   "connectionLost": "连接已断开。请点按“停止”后重新开始。",
   "couldNotStart": "无法开始：{reason}",
   "couldNotSave": "无法保存：{reason}",
@@ -182,5 +182,18 @@
   "termsHelp": "每行一个：人名、公司名、工作用语。写成“对方的词 = 你的词”可指定译法。用于屏幕上的文字。",
   "voiceByTitle": "使用谁的声音",
   "voiceByHelp": "Daniel 和 Adrian 会朗读屏幕上的文字。OpenAI 会自行翻译，所以说的内容可能与屏幕不同。",
-  "voiceBackup": "语音已切换到 OpenAI"
+  "voiceBackup": "语音已切换到 OpenAI",
+  "summarize": "生成摘要",
+  "summarizing": "正在生成摘要…",
+  "summaryTitle": "摘要",
+  "summaryNote": "会将此对话的文字发送给 OpenAI。",
+  "summaryFailed": "无法生成摘要，请重试。",
+  "aloudTitle": "双方都能听到",
+  "aloudHelp": "在对话模式中，手机会大声朗读两种语言。请轮流说话：它会等到停顿时才朗读，朗读时听不到你们说话。",
+  "readingAloud": "正在朗读…",
+  "textSize": "文字大小",
+  "sizeNormal": "标准",
+  "sizeLarge": "大",
+  "sizeXL": "特大",
+  "sxUnreachable": "无法连接 Soniox。"
 }

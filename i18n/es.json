@@ -72,7 +72,7 @@
   "me": "Yo",
   "them": "Ellos",
   "unclear": "audio poco claro, puede tener errores",
-  "labelsUnavailable": "Etiquetas de hablante no disponibles; la traducción continúa",
+  "labelsUnavailable": "Soniox no está disponible. Continúa OpenAI.",
   "connectionLost": "Se perdió la conexión. Toca Parar y vuelve a empezar.",
   "couldNotStart": "No se pudo empezar: {reason}",
   "couldNotSave": "No se pudo guardar: {reason}",
@@ -182,5 +182,18 @@
   "termsHelp": "Uno por línea: personas, empresas, palabras del trabajo. Escribe «su palabra = tu palabra» para elegir la traducción. Se usa en el texto de la pantalla.",
   "voiceByTitle": "Qué voz",
   "voiceByHelp": "Daniel y Adrian leen en voz alta el texto de la pantalla. OpenAI traduce por su cuenta, así que puede decir algo distinto.",
-  "voiceBackup": "La voz ha cambiado a OpenAI"
+  "voiceBackup": "La voz ha cambiado a OpenAI",
+  "summarize": "Resumir",
+  "summarizing": "Resumiendo…",
+  "summaryTitle": "Resumen",
+  "summaryNote": "Envía el texto de esta conversación a OpenAI.",
+  "summaryFailed": "No se pudo resumir. Inténtalo de nuevo.",
+  "aloudTitle": "Que lo oigan los dos",
+  "aloudHelp": "En el modo Conversación, el teléfono lee en voz alta los dos idiomas. Hablen por turnos: espera una pausa y no los oye mientras habla.",
+  "readingAloud": "Leyendo en voz alta…",
+  "textSize": "Tamaño del texto",
+  "sizeNormal": "Normal",
+  "sizeLarge": "Grande",
+  "sizeXL": "Más grande",
+  "sxUnreachable": "No se pudo conectar con Soniox."
 }

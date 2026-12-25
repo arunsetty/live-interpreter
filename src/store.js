@@ -77,7 +77,7 @@ async function putConv(request, env) {
 	const c = body.conv;
 	const id = str(c?.id, 40);
 	if (!id || !Array.isArray(c.segs) || !Number.isFinite(c.start)) return json({ error: "Bad conversation." }, 400);
-	const text = JSON.stringify({ id, start: c.start, end: num(c.end), names: c.names && typeof c.names === "object" ? c.names : undefined, title: str(c.title, 80) || undefined, segs: c.segs });
+	const text = JSON.stringify({ id, start: c.start, end: num(c.end), names: c.names && typeof c.names === "object" ? c.names : undefined, title: str(c.title, 80) || undefined, summary: str(c.summary, 6000) || undefined, segs: c.segs });
 	const bytes = new TextEncoder().encode(text).length;
 	if (bytes > MAX_CONV_BYTES) return json({ error: "Conversation too large." }, 413);
 	const others = (await env.DB.prepare("SELECT SUM(bytes) AS n FROM convs WHERE fp = ? AND id <> ?").bind(fp, id).first("n")) || 0;

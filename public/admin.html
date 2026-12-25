@@ -185,11 +185,11 @@ async function load() {
 async function openConv(r) {
   const c = await call("conv", { fp: r.fp, id: r.id });
   $("#tr-title").textContent = `${c.title ? c.title + " · " : ""}${r.name || "(no name)"} · ${when(c.start)}`;
-  $("#tr-body").innerHTML = c.segs.filter((s) => s.text && s.text.trim()).map((s) => {
+  $("#tr-body").innerHTML = (c.summary ? `<div class="seg"><small>Summary</small><span style="white-space:pre-wrap">${esc(c.summary)}</span></div>` : "") + (c.segs.filter((s) => s.text && s.text.trim()).map((s) => {
     const who = s.speaker ? (c.names?.[s.speaker] || "Speaker " + s.speaker) + ": " : "";
     const at = s.t ? new Date(s.t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "";
     return `<div class="seg ${s.kind === "out" ? "out" : ""}"><small>${esc(at)}${s.kind === "out" ? " → " + esc(s.lang || "") : ""}</small>${esc(who)}${esc(s.text)}</div>`;
-  }).join("") || '<div class="empty">Empty.</div>';
+  }).join("") || '<div class="empty">Empty.</div>');
   $("#tr").hidden = false; $("#tr-close").focus();
 }
 $("#tr-close").onclick = () => { $("#tr").hidden = true; };

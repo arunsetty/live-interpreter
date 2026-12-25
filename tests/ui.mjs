@@ -29,6 +29,17 @@ for (const [path, pc, want] of [["/api/session", "own-test", 401], ["/api/soniox
   ok("worker suggests a name: cheap model, no reasoning, not stored, in the app language, cleaned", r.status === 200 && got.name === "Lost passport" && sent.body.model === "gpt-6-luna" && sent.body.reasoning_effort === "none" && sent.body.store === false && sent.auth === "Bearer x" && /Japanese/.test(sent.body.messages[0].content) && sent.body.messages[1].content === "I lost my passport.", JSON.stringify([got, sent?.body?.model]));
   ok("worker: nothing to name -> 400", (await ask("main-test", { text: " " })).status === 400);
 }
+{ // summaries: the shared passcode only, not stored, in the app language
+  const ask = (pc, body) => worker.fetch(new Request("http://x/api/summary", { method: "POST", headers: { "x-passcode": pc }, body: JSON.stringify(body) }), env);
+  let sent = null; const keep = globalThis.fetch;
+  globalThis.fetch = async (u, o) => { sent = JSON.parse(o.body); return new Response(JSON.stringify({ choices: [{ message: { content: " They met.\n- Call on Monday " } }] }), { status: 200 }); };
+  const no = (await ask("own-test", { text: "hi" })).status, asked = !!sent, r = await ask("main-test", { text: "We met.", lang: "ja" }), got = await r.json();
+  const empty = (await ask("main-test", { text: " " })).status, odd = (await ask("main-test", null)).status; globalThis.fetch = keep;
+  ok("worker writes a summary: shared passcode only, not stored, in the app language", no === 401 && !asked && got.summary === "They met.\n- Call on Monday" && sent.store === false && /in Japanese/.test(sent.messages[0].content) && sent.messages[1].content === "We met.", JSON.stringify([no, got]));
+  ok("worker: nothing to summarize -> 400", empty === 400 && odd === 400, `${empty} ${odd}`);
+  const page = await readFile(new URL("../public/index.html", import.meta.url), "utf8"), src = await readFile(new URL("../src/worker.js", import.meta.url), "utf8"), words = (x) => x.match(/content: `(The user message is the transcript[^`]*)`/)?.[1];
+  ok("the page and the server ask for a summary in the same words", !!words(page) && words(page) === words(src));
+}
 { // Soniox keys: speech to text by default, text to speech only when asked
   const uses = [], keep = globalThis.fetch;
   globalThis.fetch = async (u, o) => { uses.push(JSON.parse(o.body).usage_type); return new Response('{"api_key":"k"}', { status: 200 }); };
@@ -194,21 +205,22 @@ if (which === "chrome" && runs("voice")) {
 }
 // Soniox's voice, with scripted Soniox connections: each entry says how the next sentence (stream) goes
 if (which === "chrome" && runs("read")) {
-  const read = async (script, act, { dir = "listen", oa = true, wait = 600, gate = "ours" } = {}) => {
+  const read = async (script, act, { dir = "listen", oa = true, wait = 600, gate = "ours", aloud = "off" } = {}) => {
     const own = await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: "block", isMobile: true, hasTouch: true, permissions: ["microphone"] });
     const q = await own.newPage(); q.on("pageerror", (e) => errs.push(e.message));
     const keys = { speak: 0, session: 0 };
     await q.route("**/api/**", (r) => { const u = r.request().url(), sx = u.endsWith("soniox-key"); if (sx && r.request().postData()?.includes("speak")) keys.speak++; if (u.endsWith("/api/session")) keys.session++;
       r.fulfill({ status: !sx && !oa ? 500 : 200, contentType: "application/json", body: sx ? '{"key":"temp"}' : '{"value":"ek","language":"en"}' }); });
     await q.route("https://api.openai.com/v1/realtime/translations/calls", (r) => r.fulfill({ status: 200, contentType: "text/plain", body: "answer" }));
+    await q.addInitScript((aloud) => localStorage.setItem("li.aloud", aloud), aloud);
     await q.addInitScript((script) => {
-      window.calls = []; window.tts = []; window.streams = []; window.stt = null; window.most = 0;
+      window.mic = []; window.calls = []; window.tts = []; window.streams = []; window.stt = null; window.most = 0;
       const tone = btoa(String.fromCharCode(...new Uint8Array(4801).fill(20))); // 0.1 s and an odd byte
       window.WebSocket = class {
         constructor(u) { this.readyState = 0; this.tts = u.includes("tts-rt"); if (this.tts) tts.push(this); else stt = this; setTimeout(() => { if (this.readyState) return; if (!this.tts && script[0] === "nowords") { this.readyState = 3; this.onclose?.({ code: 1006 }); return; } this.readyState = 1; this.onopen?.(); }, 20); }
         say(m) { setTimeout(() => { if (this.readyState === 1) this.onmessage?.({ data: JSON.stringify(m) }); }, 10); }
         send(d) {
-          if (!this.tts) { if (typeof d === "string" && d) this.cfg = JSON.parse(d); return; }
+          if (!this.tts) { if (typeof d === "string") { if (d) this.cfg = JSON.parse(d); } else mic.push({ at: performance.now(), on: !!state.reader?.sounding(), quiet: new Int16Array(d).every((v) => !v) }); return; }
           const m = JSON.parse(d); if (m.keep_alive) return;
           if (m.model) { const x = { ...m, how: script[Math.min(streams.length, script.length - 1)], text: "", open: true }; streams.push(x); this.cur = x; most = Math.max(most, streams.filter((y) => y.open).length); return; }
           const x = this.cur; if (!x || x.stream_id !== m.stream_id || !x.open) { this.say({ error_code: 400, error_message: "Stream not found", stream_id: m.stream_id }); return; }
@@ -238,6 +250,14 @@ if (which === "chrome" && runs("read")) {
   ok("Soniox voice: settled translation read aloud, one stream per sentence, one at a time, by Daniel, no OpenAI", g.texts.join("|") === "Hello there.|How are you?" && g.ended === 2 && g.most === 1 && g.voices === "Daniel en" && g.played >= 0.3 && g.endpoint && !g.calls && !g.session && g.speak === 1 && !g.errors.length, JSON.stringify(g));
   g = await read(["ok"], hear("No end mark"), { wait: 1900 }); ok("no end mark from Soniox: the sentence is closed after a pause", g.ended === 1 && !g.errors.length, JSON.stringify(g));
   g = await read(["ok"], hear({ text: "駅はどこですか。", language: "ja" }, end, "Where is it?", end), { dir: "talk" }); ok("Conversation mode: only your own language is read aloud", g.texts.join() === "Where is it?" && !g.calls, JSON.stringify(g));
+  const said = [{ text: "駅はどこですか。", language: "ja" }, end, "Where is it?", end];
+  let heard; g = await read(["ok"], async (q) => {
+    await q.evaluate((x) => { hear({ text: "Where is it?", translation_status: "original", language: "en" }, ...x); }, said); await q.waitForTimeout(700);
+    heard = { early: await q.evaluate(() => streams.length) }; await q.waitForTimeout(1300); heard = { ...heard, ...(await q.evaluate(() => ({ during: mic.filter((x) => x.on).length, leaked: mic.filter((x) => x.on && !x.quiet).length, before: mic.filter((x) => !x.on && !x.quiet).length }))) };
+  }, { dir: "talk", aloud: "on" });
+  ok("both hear it: waits for a pause, then reads both languages", heard.early === 0 && g.texts.join("|") === "駅はどこですか。|Where is it?" && g.voices === "Daniel ja,Daniel en" && g.most === 1, JSON.stringify([heard, g]));
+  ok("both hear it: Soniox gets silence while the phone speaks, the mic otherwise", heard.during >= 3 && heard.leaked === 0 && heard.before > 0, JSON.stringify(heard));
+  g = await read(["ok"], hear("駅はどこ。", end), { dir: "speak", aloud: "on" }); ok("both hear it changes nothing in the one-way modes", g.texts.join() === "駅はどこ。", JSON.stringify(g));
   g = await read(["ok"], hear("駅はどこ。", end), { dir: "speak" }); ok("I speak: read in their language", g.voices === "Daniel ja", JSON.stringify(g));
   g = await read(["busy", "busy", "ok"], hear("Hello.", end), { wait: 2500 }); ok("Soniox busy: waits and says the sentence", g.texts.join() === "Hello.,Hello.,Hello." && g.ended === 1 && g.tts === 1 && !g.calls && !g.errors.length, JSON.stringify(g));
   g = await read(["expired", "ok"], hear("Hello.", end), { wait: 1500 }); ok("voice key ran out: new key, sentence said", g.ended === 1 && g.speak === 2 && g.ttsOpen === 1 && !g.calls && !g.errors.length, JSON.stringify(g));
@@ -317,6 +337,10 @@ await tap('[data-boost="strong"]'); await W(100);
 ok("mic boost saves", (await ls("boost")) === "strong" && (await p.getAttribute('[data-boost="strong"]', "aria-pressed")) === "true");
 await tap('[data-boost="off"]'); await tap('[data-noise="near_field"]'); await W(100);
 ok("speaker position saves", (await ls("noise")) === "near_field"); await tap('[data-noise="far_field"]');
+await tap('[data-size="1.5"]'); await W(100);
+ok("text size saves and applies", (await ls("size")) === "1.5" && (await p.evaluate(() => { const x = document.createElement("div"); x.className = "line s-out"; x.innerHTML = '<div class="txt">a</div>'; $("#transcript").append(x); $("#transcript-screen").hidden = false; const f = getComputedStyle(x.firstChild).fontSize; $("#transcript-screen").hidden = true; x.remove(); return f; })) === "27px"); await tap('[data-size="1"]');
+await p.evaluate(() => { state.skey = "x"; syncSoniox(); }); const row0 = await hidden("#aloud-row"); await tap("#aloud-switch"); await W(100); const sw = await ls("aloud"); await tap("#aloud-switch"); await tap('[data-voice="OpenAI"]'); const row1 = await hidden("#aloud-row"); await tap('[data-voice="Daniel"]');
+ok("'Both of you hear it' saves, and goes away with OpenAI's voice", !row0 && sw === "on" && (await ls("aloud")) === "off" && row1);
 await tap("#menu-mic button"); await W(300);
 const mics = await p.$$eval("#menu-mic li", (xs) => xs.map((x) => x.textContent));
 ok("microphone dropdown lists Default first", mics[0] === EN.default, mics.join(" / "));
@@ -501,6 +525,22 @@ await tap("#name-cancel"); await W(200);
 await tap("#t-addname"); await W(600); await tap("#name-suggest"); await W(500);
 ok("one tap on the suggestion names it", (await txt("#t-title")) === "Lost passport" && (await hidden("#t-addname")));
 await p.unroute("**/api/name-suggest");
+{ // summary: only when tapped, saved with the conversation, in the export
+  const open = (id) => p.evaluate((id) => openTranscript(id, "", true), id), id0 = await p.evaluate(() => openId);
+  await p.evaluate(async () => { const seg = (text, kind = "out") => ({ t: Date.now(), kind, lang: "en", text }); await Store.put({ id: "sum", start: Date.now() - 6e5, end: Date.now(), segs: [seg("我々は会った", "src"), seg("We met."), seg("Call me on Monday."), seg("Yes, <b>Monday</b>.")] }); });
+  let asked = [], reply = { status: 500, body: "{}" };
+  await p.route("**/api/summary", async (r) => { asked.push(JSON.parse(r.request().postData())); await W(300); r.fulfill({ contentType: "application/json", ...reply }); });
+  ok("a very short conversation offers no summary", (await p.$("#transcript .sum")) === null);
+  await open("sum"); await W(300);
+  ok("summary is offered, says where the text goes, and nothing is sent yet", (await txt("#transcript .sum button")) === EN.summarize && (await txt("#transcript .sum small")) === EN.summaryNote && !asked.length);
+  await tap("#transcript .sum button"); await W(120); const busy = await txt("#transcript .sum button"); await W(500);
+  ok("summary fails: says so, can be tried again", busy === EN.summarizing && (await txt("#toast")) === EN.summaryFailed && (await txt("#transcript .sum button")) === EN.summarize);
+  reply = { status: 200, body: JSON.stringify({ summary: "They met.\n- Call on <i>Monday</i>" }) };
+  await tap("#transcript .sum button"); await W(700);
+  ok("summary shown as plain text, from the translated lines only", (await txt("#transcript .sum p")) === "They met.\n- Call on <i>Monday</i>" && asked[1].text === "We met.\nCall me on Monday.\nYes, <b>Monday</b>." && asked[1].lang === "en", JSON.stringify(asked[1]));
+  ok("summary is saved and in the download", await p.evaluate(async () => (await Store.get("sum")).summary.startsWith("They met.") && asText(openConvo).includes(`\n${t("summaryTitle")}\nThey met.`)));
+  await p.unroute("**/api/summary"); await p.evaluate(() => Store.remove("sum")); await open(id0); await W(300);
+}
 await tap("#t-rename"); await W(200);
 ok("a named conversation gets no suggestion", await hidden("#name-suggest"));
 ok("tapping the title asks for the conversation's name", !(await hidden("#name-sheet")) && (await txt("#name-title")) === EN.convNameTitle && (await txt("#name-help")) === EN.convNameHelp, await txt("#name-title"));

@@ -72,7 +72,7 @@
   "me": "Ich",
   "them": "Andere",
   "unclear": "undeutliches Audio, evtl. fehlerhaft",
-  "labelsUnavailable": "Sprechererkennung nicht verfügbar; Übersetzung läuft weiter",
+  "labelsUnavailable": "Soniox ist nicht verfügbar. OpenAI übernimmt.",
   "connectionLost": "Verbindung verloren. Tippe auf Stopp und starte neu.",
   "couldNotStart": "Start fehlgeschlagen: {reason}",
   "couldNotSave": "Speichern fehlgeschlagen: {reason}",
@@ -182,5 +182,18 @@
   "termsHelp": "Pro Zeile einer: Personen, Firmen, Fachwörter. Mit \"ihr Wort = dein Wort\" legst du die Übersetzung fest. Gilt für den Text auf dem Bildschirm.",
   "voiceByTitle": "Welche Stimme",
   "voiceByHelp": "Daniel und Adrian lesen den Text auf dem Bildschirm vor. OpenAI übersetzt selbst und kann deshalb etwas anderes sagen.",
-  "voiceBackup": "Stimme auf OpenAI umgestellt"
+  "voiceBackup": "Stimme auf OpenAI umgestellt",
+  "summarize": "Zusammenfassen",
+  "summarizing": "Wird zusammengefasst…",
+  "summaryTitle": "Zusammenfassung",
+  "summaryNote": "Sendet den Text dieses Gesprächs an OpenAI.",
+  "summaryFailed": "Zusammenfassen nicht möglich. Versuch es noch einmal.",
+  "aloudTitle": "Beide hören die Übersetzung",
+  "aloudHelp": "Im Gesprächsmodus liest das Handy beide Sprachen laut vor. Sprecht abwechselnd: Es wartet auf eine Pause und hört euch nicht, während es spricht.",
+  "readingAloud": "Liest vor…",
+  "textSize": "Textgröße",
+  "sizeNormal": "Normal",
+  "sizeLarge": "Groß",
+  "sizeXL": "Sehr groß",
+  "sxUnreachable": "Soniox ist nicht erreichbar."
 }

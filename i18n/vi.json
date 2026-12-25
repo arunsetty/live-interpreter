@@ -72,7 +72,7 @@
   "me": "Tôi",
   "them": "Họ",
   "unclear": "âm thanh không rõ, có thể sai",
-  "labelsUnavailable": "Không nhận diện được người nói; vẫn tiếp tục dịch",
+  "labelsUnavailable": "Soniox không khả dụng. OpenAI sẽ tiếp tục.",
   "connectionLost": "Mất kết nối. Chạm Dừng rồi bắt đầu lại.",
   "couldNotStart": "Không thể bắt đầu: {reason}",
   "couldNotSave": "Không thể lưu: {reason}",
@@ -182,5 +182,18 @@
   "termsHelp": "Mỗi dòng một mục: người, công ty, từ chuyên môn. Viết \"từ của họ = từ của bạn\" để chọn cách dịch. Dùng cho chữ trên màn hình.",
   "voiceByTitle": "Giọng của ai",
   "voiceByHelp": "Daniel và Adrian đọc to chữ trên màn hình. OpenAI tự dịch riêng nên có thể nói khác đi.",
-  "voiceBackup": "Đã chuyển giọng nói sang OpenAI"
+  "voiceBackup": "Đã chuyển giọng nói sang OpenAI",
+  "summarize": "Tóm tắt",
+  "summarizing": "Đang tóm tắt…",
+  "summaryTitle": "Tóm tắt",
+  "summaryNote": "Gửi văn bản của cuộc trò chuyện này tới OpenAI.",
+  "summaryFailed": "Không thể tóm tắt. Hãy thử lại.",
+  "aloudTitle": "Cả hai cùng nghe",
+  "aloudHelp": "Trong chế độ Hội thoại, điện thoại đọc to cả hai ngôn ngữ. Hãy nói lần lượt: điện thoại đợi lúc ngừng nói và không nghe được bạn khi đang đọc.",
+  "readingAloud": "Đang đọc to…",
+  "textSize": "Cỡ chữ",
+  "sizeNormal": "Thường",
+  "sizeLarge": "Lớn",
+  "sizeXL": "Lớn nhất",
+  "sxUnreachable": "Không thể kết nối với Soniox."
 }

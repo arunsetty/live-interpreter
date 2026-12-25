@@ -72,7 +72,7 @@
   "me": "自分",
   "them": "相手",
   "unclear": "音声が不明瞭です。誤りがある可能性があります",
-  "labelsUnavailable": "話者ラベルを利用できません。翻訳は続行します",
+  "labelsUnavailable": "Sonioxを利用できません。OpenAIに切り替えます。",
   "connectionLost": "接続が切れました。「停止」をタップして、もう一度開始してください。",
   "couldNotStart": "開始できませんでした：{reason}",
   "couldNotSave": "保存できませんでした：{reason}",
@@ -182,5 +182,18 @@
   "termsHelp": "1行に1つ、人名・会社名・専門用語などを入力します。「相手の言葉 = 自分の言葉」と書くと訳し方を指定できます。画面の文字に使われます。",
   "voiceByTitle": "音声の種類",
   "voiceByHelp": "DanielとAdrianは画面の文字をそのまま読み上げます。OpenAIは独自に翻訳するため、画面と違う内容になることがあります。",
-  "voiceBackup": "音声をOpenAIに切り替えました"
+  "voiceBackup": "音声をOpenAIに切り替えました",
+  "summarize": "要約する",
+  "summarizing": "要約しています…",
+  "summaryTitle": "要約",
+  "summaryNote": "この会話の文字をOpenAIに送ります。",
+  "summaryFailed": "要約できませんでした。もう一度お試しください。",
+  "aloudTitle": "二人に聞こえるようにする",
+  "aloudHelp": "会話モードで、スマホが両方の言語を声に出して読みます。順番に話してください。話が途切れるのを待って読み上げ、その間の声は聞き取れません。",
+  "readingAloud": "読み上げています…",
+  "textSize": "文字の大きさ",
+  "sizeNormal": "標準",
+  "sizeLarge": "大",
+  "sizeXL": "特大",
+  "sxUnreachable": "Sonioxに接続できませんでした。"
 }

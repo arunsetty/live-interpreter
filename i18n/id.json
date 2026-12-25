@@ -72,7 +72,7 @@
   "me": "Saya",
   "them": "Mereka",
   "unclear": "audio kurang jelas, mungkin salah",
-  "labelsUnavailable": "Label pembicara tidak tersedia; terjemahan tetap berjalan",
+  "labelsUnavailable": "Soniox tidak tersedia. OpenAI mengambil alih.",
   "connectionLost": "Koneksi terputus. Ketuk Berhenti lalu mulai lagi.",
   "couldNotStart": "Tidak bisa memulai: {reason}",
   "couldNotSave": "Tidak bisa menyimpan: {reason}",
@@ -182,5 +182,18 @@
   "termsHelp": "Satu per baris: orang, perusahaan, istilah kerja. Tulis \"kata mereka = kata Anda\" untuk menentukan terjemahan. Dipakai untuk teks di layar.",
   "voiceByTitle": "Suara siapa",
   "voiceByHelp": "Daniel dan Adrian membacakan teks di layar. OpenAI menerjemahkan sendiri, jadi ucapannya bisa berbeda.",
-  "voiceBackup": "Suara beralih ke OpenAI"
+  "voiceBackup": "Suara beralih ke OpenAI",
+  "summarize": "Ringkas",
+  "summarizing": "Meringkas…",
+  "summaryTitle": "Ringkasan",
+  "summaryNote": "Mengirim teks percakapan ini ke OpenAI.",
+  "summaryFailed": "Tidak bisa meringkas. Coba lagi.",
+  "aloudTitle": "Terdengar oleh berdua",
+  "aloudHelp": "Dalam mode Percakapan, ponsel membacakan kedua bahasa dengan suara keras. Bicaralah bergantian: ponsel menunggu jeda dan tidak bisa mendengar Anda saat berbicara.",
+  "readingAloud": "Membacakan…",
+  "textSize": "Ukuran teks",
+  "sizeNormal": "Normal",
+  "sizeLarge": "Besar",
+  "sizeXL": "Terbesar",
+  "sxUnreachable": "Tidak bisa terhubung ke Soniox."
 }

@@ -34,7 +34,10 @@ It runs on Android, iPhone and desktop browsers, and can be installed as an app.
 - **Pauses by itself.** After 5 minutes without a word, the microphone and both connections close, so a forgotten conversation stops costing money. The app asks "Still there?"; **Keep going** carries on in the same conversation.
 - **Who is speaking.** Each line is labelled Speaker 1, Speaker 2, and so on. Tap a label to type the person's name; the name then appears on all their lines in that conversation and in the saved transcript.
 - **Names and terms.** In Settings, list people, companies and work words, one per line, and Soniox spells them your way in the words on screen. A line like `田中 = Tanaka` (their word = your word) also fixes the translation, both ways in Conversation mode. The list stays on the device and is sent to Soniox when a conversation starts. The Soniox voices read those same words; OpenAI's voice does not use the list.
-- **Choose the voice.** Daniel and Adrian (Soniox) read the words on screen aloud, so voice and text match. OpenAI's voice translates the speech a second time by itself and can say something different. With a Soniox key or the main passcode Daniel is the default; change it in Settings under Audio. If the Soniox voice fails mid-conversation, OpenAI's takes over. With only an OpenAI key, OpenAI speaks. In Conversation mode only the translation into your language is spoken.
+- **Choose the voice.** Daniel and Adrian (Soniox) read the words on screen aloud, so voice and text match. OpenAI's voice translates the speech a second time by itself and can say something different. With a Soniox key or the main passcode Daniel is the default; change it in Settings under Audio. If the Soniox voice fails mid-conversation, OpenAI's takes over. With only an OpenAI key, OpenAI speaks. In Conversation mode only the translation into your language is spoken, unless you turn on the next setting.
+- **Both of you hear it.** Off by default; needs a Soniox voice. In Conversation mode the phone reads both languages out loud. It waits for a pause before it speaks, and Soniox gets silence from the microphone while it does, so the app doesn't translate its own voice. Words said over it are missed, so take turns.
+- **Summary.** Open a saved conversation and tap **Summarize** to get what it was about, with any decisions and next steps, in your language. It stays with the conversation and is included when you copy, share or download it.
+- **Text size.** Normal, Large or Largest, for the live screen and saved conversations.
 - **Transcripts.** Every conversation is saved on the device, with the original words, the translation, the time and the speaker. Tap a conversation's title (or "Add a name") to name it, such as "Passport office". The name sheet suggests a name from what was said, and one tap uses it. History groups conversations by day (Today, Yesterday, Last 7 days, Earlier) and shows each name; search looks through names and words across all conversations. Each conversation can be copied, shared, downloaded as text or deleted. In History, long-press a row (or right-click it) to rename or delete it without opening it.
 - **Online copy.** Conversations can also be saved on the server, so a lost or wiped phone can get them back with a restore code from Settings. With the main passcode this is always on; with your own keys it is off until you turn it on. The first time the app opens after the lock, a short sheet explains this, says that the app runs on its owner's personal accounts and is not for confidential conversations (change `personalNote` in `i18n/` if that is not true of your copy), and asks for your name, which is optional and can be skipped for good. If the phone closes the app in the middle of a conversation, it is saved online the next time the app opens. Deleting a conversation on the phone deletes the online copy too, and Settings has a button that deletes the whole online copy. It needs a D1 database on the server (see Deploy your own copy); without one, everything stays on the device.
 - **One menu for everything else.** The button at the top right opens Settings (microphone, where the speaker is, mic boost, speaker names), your own API keys, History, the source code and Log out. Home keeps only Start, the mode and the two languages.
@@ -79,7 +82,7 @@ mic ──► Soniox stt-rt-v6 (WebSocket, 16 kHz PCM) ──► words on screen
 
 ## Privacy
 
-Your audio goes to Soniox (when a Soniox key is available) and to OpenAI (when its voice is speaking, or there is no Soniox key). The Soniox voices get the translated text. It goes nowhere else, and it is never stored. When you open the sheet to name an unnamed conversation, its translated lines (up to 3,000 characters) go to OpenAI to suggest a name, with storage turned off (`store: false`). With your own OpenAI key the page sends them itself; with the shared passcode the server does.
+Your audio goes to Soniox (when a Soniox key is available) and to OpenAI (when its voice is speaking, or there is no Soniox key). The Soniox voices get the translated text. It goes nowhere else, and it is never stored. When you open the sheet to name an unnamed conversation, its translated lines (up to 3,000 characters) go to OpenAI to suggest a name, with storage turned off (`store: false`). With your own OpenAI key the page sends them itself; with the shared passcode the server does. **Summarize** works the same way with the whole conversation's translated lines, and only when you tap it.
 
 Transcripts stay on your device unless the online copy is on. With the main passcode (this server's keys) it is always on, and the owner of the server can read the saved conversations on the admin page. With your own keys it is off unless you turn it on. API keys, passcodes and audio are never saved online. When someone enters a wrong passcode, the server keeps a keyed fingerprint of their IP address and of the guess, to limit guessing; both stop counting after 15 minutes and are deleted at the next wrong try. To remove what is saved, delete conversations on the phone or use **Delete my online copy** in Settings.
 
@@ -101,7 +104,7 @@ Each translation was written once and has not been reviewed by a native speaker.
 | Translated voice (Soniox) | about $0.70 per hour of speech it generates | Soniox pricing page |
 | Words on screen with translation (Soniox) | about $0.18 an hour (Soniox's own estimate; it bills by tokens, so it depends on how much is said) | Soniox pricing page |
 
-With a Soniox voice, a session costs at most about $0.88 an hour; with OpenAI's voice, about $2.22; with the voice off, about $0.18. A suggested name costs well under $0.0001 (OpenAI's `gpt-6-luna`, $0.10 per 1M input tokens).
+With a Soniox voice, a session costs at most about $0.88 an hour; with OpenAI's voice, about $2.22; with the voice off, about $0.18. A summary costs about a cent at most, usually far less, and a suggested name costs well under $0.0001 (OpenAI's `gpt-6-luna`, $0.10 per 1M input tokens).
 
 You pay only while a session is running. Tap **Stop** when you're done.
 
@@ -128,7 +131,7 @@ Open http://localhost:8787 and paste your key. Browsers allow the microphone on 
 
 These are dev tools only; the app itself has no dependencies. Run `npm install` once.
 
-- `npm run test:ui` opens the app in Chrome and runs 217 checks: the lock and both passcodes, the menu, Settings, saving keys, log out, Start, History (including a long list), the Back button, the interface language, and the online copy (the welcome sheet, uploads, deletes, restore by code, own keys off by default, and the admin page), and that Start opens the live screen at once and uses a key fetched ahead, and that a failed or dropped connection (Soniox or the voice call) is retried, that the Soniox voice reads each sentence once and OpenAI takes over if it fails, that a quiet conversation pauses, and that guessing passcodes is limited. To run it faster, start `node tests/ui.mjs chrome net`, `... voice`, `... read` and `... rest` side by side. The online copy runs against an in-memory SQLite stand-in for D1 (`tests/d1.mjs`). `npm run test:ui:safari` runs the same checks in WebKit, Safari's engine (first time: `npx playwright-core install webkit`). The checks use the real Worker code with test passcodes and mock the key checks, so they need no API keys and no microphone.
+- `npm run test:ui` opens the app in Chrome and runs 230 checks: the lock and both passcodes, the menu, Settings, saving keys, log out, Start, History (including a long list), the Back button, the interface language, and the online copy (the welcome sheet, uploads, deletes, restore by code, own keys off by default, and the admin page), and that Start opens the live screen at once and uses a key fetched ahead, and that a failed or dropped connection (Soniox or the voice call) is retried, that the Soniox voice reads each sentence once and OpenAI takes over if it fails, that a quiet conversation pauses, and that guessing passcodes is limited. To run it faster, start `node tests/ui.mjs chrome net`, `... voice`, `... read` and `... rest` side by side. The online copy runs against an in-memory SQLite stand-in for D1 (`tests/d1.mjs`). `npm run test:ui:safari` runs the same checks in WebKit, Safari's engine (first time: `npx playwright-core install webkit`). The checks use the real Worker code with test passcodes and mock the key checks, so they need no API keys and no microphone.
 - `npm run demo` records `docs/demo.mp4` (1920×1080) and `docs/demo.gif` from a scripted walkthrough, and needs `ffmpeg`. Before committing, look at `scripts/demo/.out/contact.png` and one full-size frame.
 
 Both use Google Chrome on a Mac; set `CHROME` to the path of another Chrome or Chromium.
@@ -169,7 +172,7 @@ The page is plain static files, so `public/` can also be served from any static 
 - **Speaker labels come from Soniox.** Real rooms with overlapping talk or similar voices will get some wrong. Labels are per conversation: Speaker 1 in one conversation isn't linked to Speaker 1 in another.
 - **Faint speech is unreliable.** Very quiet or distant voices can make the translator invent fluent text it didn't hear. Those lines are flagged as unclear, and moving the device closer to the speaker is the real fix.
 - **The phone speaker can't be forced while Bluetooth is connected.** Chrome on Android can't pick the phone's speaker in "I speak" mode, so take an earbud out or pause Bluetooth.
-- **No custom vocabulary.** The translator can't be given a list of terms, so specialist words can come out wrong.
+- **Names and terms work with Soniox only.** OpenAI's translator can't be given a list, so without a Soniox key specialist words can come out wrong.
 
 ## Contributing
 
@@ -178,7 +181,6 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Translation fixes from native speakers a
 ## Possible next steps
 
 - Recognise the same people across conversations (voice profiles), so names are filled in automatically.
-- A glossary for company and technical terms.
 
 ## Licence
 

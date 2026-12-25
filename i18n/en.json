@@ -72,7 +72,7 @@
   "me": "Me",
   "them": "Them",
   "unclear": "unclear audio, may be wrong",
-  "labelsUnavailable": "Speaker labels unavailable; translation continues",
+  "labelsUnavailable": "Soniox is unavailable. OpenAI takes over.",
   "connectionLost": "Connection lost. Tap Stop and start again.",
   "couldNotStart": "Could not start: {reason}",
   "couldNotSave": "Could not save: {reason}",
@@ -182,5 +182,18 @@
   "termsHelp": "One per line: people, companies, work words. Add \"their word = your word\" to choose the translation. Used for the words on screen.",
   "voiceByTitle": "Whose voice",
   "voiceByHelp": "Daniel and Adrian read the words on screen aloud. OpenAI translates on its own, so it can say something different.",
-  "voiceBackup": "Voice switched to OpenAI"
+  "voiceBackup": "Voice switched to OpenAI",
+  "summarize": "Summarize",
+  "summarizing": "Summarizing…",
+  "summaryTitle": "Summary",
+  "summaryNote": "Sends this conversation's text to OpenAI.",
+  "summaryFailed": "Could not summarize. Try again.",
+  "aloudTitle": "Both of you hear it",
+  "aloudHelp": "In Conversation mode, the phone reads both languages out loud. Take turns: it waits for a pause, and can't hear you while it speaks.",
+  "readingAloud": "Reading aloud…",
+  "textSize": "Text size",
+  "sizeNormal": "Normal",
+  "sizeLarge": "Large",
+  "sizeXL": "Largest",
+  "sxUnreachable": "Could not reach Soniox."
 }
