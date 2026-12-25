@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b0d14">
 <!-- The page may talk only to itself, OpenAI and Soniox: a key saved on this device cannot be sent anywhere else. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://api.openai.com https://api.soniox.com wss://stt-rt.soniox.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://api.openai.com https://api.soniox.com wss://stt-rt.soniox.com wss://tts-rt.soniox.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icons/favicon-32.png" sizes="32x32">
 <link rel="icon" href="/icons/icon-192.png" sizes="192x192">
@@ -404,7 +404,7 @@
   #terms:focus { border-color:rgba(139,92,246,.8); box-shadow:0 0 0 3px rgba(139,92,246,.18); }
   #terms::placeholder { color:var(--mute); opacity:.7; }
   .srow .switch { align-self:center; }
-  .card2 > .srow ~ .srow { border-top:1px solid var(--line); margin-top:12px; padding-top:14px; }
+  .card2 > .srow ~ .srow, .card2 > .srow ~ div > .srow { border-top:1px solid var(--line); margin-top:12px; padding-top:14px; }
   .ico { width:36px; height:36px; flex:none; border-radius:11px; display:grid; place-items:center; color: var(--c, #4f8cff); background: color-mix(in srgb, var(--c, #4f8cff) 18%, transparent); border:1px solid color-mix(in srgb, var(--c, #4f8cff) 30%, transparent); }
   .ico .i { width:19px; height:19px; }
   .stext { flex:1; min-width:0; }
@@ -790,6 +790,12 @@
         <div class="card2">
           <div class="srow"><span class="ico" style="--c:#8b5cf6"><svg class="i"><use href="#i-volume"/></svg></span><div class="stext"><b data-i18n="voiceTitle">Translated voice</b><small data-i18n="voiceHelp"></small></div>
             <button type="button" class="switch" id="voice-switch" role="switch" aria-checked="true" aria-label="Translated voice" data-i18n-aria="voiceTitle"><i></i></button></div>
+          <div id="voice-by-row"><div class="srow"><span class="ico" style="--c:#22d3a6"><svg class="i"><use href="#i-chat"/></svg></span><div class="stext"><b data-i18n="voiceByTitle">Whose voice</b><small data-i18n="voiceByHelp"></small></div></div>
+            <div class="opts" id="voice-by">
+              <button type="button" data-voice="Daniel" aria-pressed="true">Daniel</button>
+              <button type="button" data-voice="Adrian" aria-pressed="false">Adrian</button>
+              <button type="button" data-voice="OpenAI" aria-pressed="false">OpenAI</button>
+            </div></div>
           <div class="srow"><span class="ico" style="--c:#4f8cff"><svg class="i"><use href="#i-mic"/></svg></span><div class="stext"><b data-i18n="microphone">Microphone</b><small data-i18n="micHelp"></small></div></div>
           <div class="sctl"><div class="menu down" id="menu-mic" aria-label="Microphone" data-i18n-aria="microphone"></div></div>
           <div class="srow"><span class="ico" style="--c:#22d3a6"><svg class="i"><use href="#i-radar"/></svg></span><div class="stext"><b data-i18n="whereLabel">Where is the speaker?</b></div></div>
@@ -913,6 +919,7 @@ const state = {
   gate: saved("gate", ""), // which passcode opened the app: "ours" (this server's keys) or "own" (your keys only)
   terms: saved("terms", ""), // names and terms, one per line (see sonioxContext)
   voice: saved("voice", "on"), // "off": text only, no translated voice
+  voiceBy: ["Adrian", "OpenAI"].find((v) => v === saved("voiceBy", "")) || "Daniel", // who speaks it (see voiceIsSoniox)
   mic: saved("mic", ""), noise: saved("noise", "far_field"), boost: saved("boost", "off"), sendStream: null,
   me: saved("me", guessLanguage()), them: "", dir: saved("dir", "listen"), status: ["ready", ""],
   convo: null, // the conversation being recorded
@@ -1213,6 +1220,8 @@ $("#live-swap").onclick = () => changeDirection(state.dir === "listen" ? "speak"
 
 pressOnly($("#noise"), $(`[data-noise="${state.noise}"]`));
 pressOnly($("#boost"), $(`[data-boost="${state.boost}"]`));
+pressOnly($("#voice-by"), $(`[data-voice="${state.voiceBy}"]`));
+$("#voice-by").addEventListener("click", (e) => { const b = e.target.closest("[data-voice]"); if (!b) return; state.voiceBy = b.dataset.voice; save("voiceBy", state.voiceBy); pressOnly($("#voice-by"), b); });
 const syncLabels = () => $("#labels-switch").setAttribute("aria-checked", String(state.labels === "on"));
 syncLabels();
 $("#labels-switch").onclick = () => { state.labels = state.labels === "on" ? "off" : "on"; save("labels", state.labels); syncLabels(); };
@@ -1431,24 +1440,25 @@ async function mintOpenAI(language, key = state.okey) {
   if (!r.ok) return { status: r.status, error: `OpenAI ${r.status}: ${j.error?.message || text.slice(0, 300)}` };
   return { status: 200, value: j.value ?? j.client_secret?.value, language };
 }
-async function mintSoniox(key) {
+async function mintSoniox(key, speak = false) { // speak: a key for its voice, which opens a new stream for every sentence
   const r = await fetch(SONIOX_KEY_URL, {
     method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
-    body: JSON.stringify({ usage_type: "transcribe_websocket", expires_in_seconds: 60, single_use: true, max_session_duration_seconds: 14400 }),
+    body: JSON.stringify(speak ? { usage_type: "tts_rt", expires_in_seconds: 3600, max_session_duration_seconds: 120 }
+      : { usage_type: "transcribe_websocket", expires_in_seconds: 60, single_use: true, max_session_duration_seconds: 14400 }),
   });
   const j = await r.json().catch(() => ({}));
   return { status: r.status, key: j.api_key, error: r.ok && j.api_key ? "" : `Soniox ${r.status}: ${j.message || j.error_message || "no key"}` };
 }
-async function sonioxKey(quiet = false) {
+async function sonioxKey(quiet = false, speak = false) {
   const diag2 = quiet ? () => {} : diag;
   if (state.skey) {
-    const m = await mintSoniox(state.skey);
+    const m = await mintSoniox(state.skey, speak);
     diag2(m.key ? "speaker labels key OK" : "speaker labels key failed " + m.status);
     if (!m.key) throw new Error(m.error);
     return m.key;
   }
-  if (!state.passcode) throw new Error(t("needSoniox"));
-  const r = await fetch("/api/soniox-key", { method: "POST", headers: { "x-passcode": state.passcode } });
+  if (!sxAvailable()) throw new Error(t("needSoniox"));
+  const r = await fetch("/api/soniox-key", { method: "POST", headers: { "x-passcode": state.passcode }, ...(speak ? { body: '{"use":"speak"}' } : {}) });
   const j = await r.json().catch(() => ({}));
   diag2(r.ok ? "speaker labels key OK" : "speaker labels key failed " + r.status);
   if (!r.ok) throw new Error(j.error || `Speaker labels failed (${r.status})`);
@@ -1495,6 +1505,7 @@ async function openSoniox(key, alive, onLost) {
     ...(context ? { context } : {}),
     model: "stt-rt-v6", audio_format: "pcm_s16le", sample_rate: 16000, num_channels: 1,
     language_hints: [...new Set([state.them, state.me])], enable_speaker_diarization: state.labels === "on",
+    ...(state.sxVoice ? { enable_endpoint_detection: true } : {}), // marks the end of each sentence for the voice
     // Conversation mode: Soniox tells which language each word is in and translates each way on its own.
     // The one-way modes: Soniox writes what is said and translates it into the language you hear.
     ...(state.dir === "talk" ? { enable_language_identification: true, translation: { type: "two_way", language_a: state.me, language_b: state.them } }
@@ -1563,12 +1574,14 @@ function onOneWay(msg) {
   for (const k of ["src", "out"]) { const p = state.open[k]; if (p) p.querySelector(".txt").textContent = p._seg.text.trim(); }
   let heard = false, translated = false;
   for (const tk of msg.tokens || []) {
+    if (tk.text === "<end>") state.reader?.end();
     if (!tk.text || /^<\w+>$/.test(tk.text)) continue;
     const kind = tk.translation_status === "translation" ? "out" : "src";
     const sp = state.labels === "on" ? tk.speaker || "" : "";
     if (kind === "src") heard = true; else translated = true;
     if (!tk.is_final) { pend[kind] += tk.text; pendSp[kind] ||= sp; continue; }
     addDelta(kind, tk.text, sp ? { speaker: sp } : {});
+    if (kind === "out") state.reader?.say(tk.text, target());
     if (tk.speaker) sx.speakers.add(tk.speaker);
     state.counts["sx.words"] = (state.counts["sx.words"] || 0) + 1;
   }
@@ -1613,6 +1626,110 @@ async function finishSoniox() {
   await new Promise((done) => { state.sx.done = done; ws.send(""); setTimeout(done, 1500); });
 }
 
+/* ---------------- Soniox's voice ----------------
+   Reads the settled words of the translation aloud, so the voice says what the screen shows. One stream per sentence,
+   one at a time: an account may have only a few running at once, across everybody using it. A stream that waits a few
+   seconds for text is ended by Soniox, so a sentence is closed on its <end> mark or after a short silence. A sentence that
+   failed is tried again (once some of it was heard, only the text not sent yet), with a new connection and key if needed;
+   after READ_TRIES in a row without any sound, failed() runs. Tries while the phone is offline do not count. When the voice falls behind the speaker, the next sentences are spoken a little faster. */
+const SONIOX_TTS_WS = "wss://tts-rt.soniox.com/tts-websocket", TTS_RATE = 24000, READ_TRIES = 5, READ_STUCK_MS = 10000;
+function startReader(voice, failed) {
+  stopReader();
+  const q = [], playing = new Set();
+  let ws = null, opening = false, shut = false, fails = 0, count = 0, next = 0, silence = 0, stuck = 0, odd = null, held = false;
+  const send = (m) => ws.send(JSON.stringify(m));
+  const behind = () => Math.max(0, next - (state.audioCtx?.currentTime || 0)); // seconds of speech not heard yet
+  const watch = () => { clearTimeout(stuck); if (q[0]?.closed) stuck = setTimeout(() => ws?.close(), READ_STUCK_MS); }; // Soniox went quiet
+  const again = (it) => {
+    clearTimeout(stuck); odd = null;
+    if (!it) return;
+    if (it.heard) it.text = it.text.slice(it.sent);
+    Object.assign(it, { id: "", sent: 0, closed: false, heard: false });
+    if (!it.text.trim()) { it.done = true; q.shift(); }
+  };
+  const miss = (why) => {
+    if (shut) return;
+    diag("voice (Soniox): " + why); again(q[0]);
+    if (navigator.onLine) fails++;
+    if (fails > READ_TRIES) { reader.stop(); failed(why); return; }
+    held = true; setTimeout(() => { held = false; pump(); }, SX_AGAIN[Math.max(0, Math.min(fails, SX_AGAIN.length) - 1)]);
+  };
+  async function open() {
+    if (opening || shut) return;
+    opening = true;
+    try {
+      const key = await sonioxKey(true, true);
+      if (shut) return;
+      const mine = new WebSocket(SONIOX_TTS_WS, ["soniox-api-key", key]); ws = mine;
+      const lost = (why) => { if (ws !== mine) return; clearTimeout(timer); ws = null; opening = false; mine.close(); miss(why); };
+      const timer = setTimeout(() => lost("no answer"), SX_OPEN_MS);
+      mine.onopen = () => { clearTimeout(timer); opening = false; diag("voice (Soniox) connected"); pump(); };
+      mine.onclose = (e) => lost("closed " + e.code);
+      mine.onmessage = (e) => { if (ws === mine) got(e, lost); };
+    } catch (err) { opening = false; miss(err.message); }
+  }
+  function got(e, lost) {
+    let m; try { m = JSON.parse(e.data); } catch { return; }
+    const it = q[0];
+    if (m.stream_id && m.stream_id !== it?.id) return; // about a sentence already given up
+    if (m.error_code) {
+      const why = `${m.error_code} ${m.error_type || ""} ${m.error_message || ""}`;
+      if (m.error_code === 401 || m.error_code === 403) lost(why); else miss(why); // 401: the key ran out, get a new one
+      return;
+    }
+    if (!it) return;
+    if (m.audio) { fails = 0; it.heard = true; play(m.audio); }
+    if (m.terminated) { q.shift(); odd = null; }
+    watch(); if (m.terminated) pump();
+  }
+  function pump() {
+    const it = q[0];
+    if (shut || held || !it) return;
+    if (ws?.readyState !== 1) { open(); return; }
+    if (!it.id) {
+      const late = behind();
+      it.id = "s" + ++count;
+      send({ model: "tts-rt-v2", language: it.lang, voice, audio_format: "pcm_s16le", sample_rate: TTS_RATE, stream_id: it.id, ...(late > 4 ? { speed: late > 8 ? 1.3 : 1.15 } : {}) });
+    }
+    if (it.closed || (it.sent === it.text.length && !it.done)) return;
+    send({ text: it.text.slice(it.sent), text_end: it.done, stream_id: it.id });
+    it.sent = it.text.length; it.closed = it.done; watch();
+  }
+  function play(b64) {
+    const ctx = state.audioCtx; if (!ctx || ctx.state === "closed") return;
+    let raw = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    if (odd) { const j = new Uint8Array(raw.length + 1); j[0] = odd[0]; j.set(raw, 1); raw = j; }
+    odd = raw.length % 2 ? raw.slice(-1) : null;
+    const n = raw.length >> 1; if (!n) return;
+    const view = new DataView(raw.buffer), buf = ctx.createBuffer(1, n, TTS_RATE), ch = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) ch[i] = view.getInt16(i * 2, true) / 32768;
+    const src = ctx.createBufferSource(); src.buffer = buf; src.connect(ctx.destination);
+    next = Math.max(next, ctx.currentTime + 0.06); src.start(next); next += buf.duration;
+    playing.add(src); src.onended = () => playing.delete(src);
+  }
+  const alive = setInterval(() => { if (ws?.readyState === 1) send({ keep_alive: true }); }, 25000); // idle for 40 s: closed by Soniox
+  const reader = state.reader = {
+    say(text, lang) {
+      let it = q.at(-1);
+      if (it && !it.done && it.lang !== lang) { it.done = true; it = null; }
+      if (!it || it.done) { if (!text.trim()) return; it = { id: "", lang, text: "", sent: 0, done: false, closed: false, heard: false }; q.push(it); }
+      it.text += text;
+      clearTimeout(silence); silence = setTimeout(() => reader.end(), /[.!?。！？।]\s*$/.test(it.text) ? 400 : 1500);
+      pump();
+    },
+    end() { clearTimeout(silence); const it = q.at(-1); if (it && !it.done) { it.done = true; pump(); } },
+    stop() {
+      shut = true; clearInterval(alive); clearTimeout(silence); clearTimeout(stuck);
+      if (ws) { ws.onclose = null; ws.close(); ws = null; }
+      for (const x of playing) { try { x.stop(); } catch {} }
+      if (state.reader === reader) state.reader = null;
+    },
+  };
+  open();
+  return reader;
+}
+function stopReader() { state.reader?.stop(); }
+
 /* ---------------- conversation mode ----------------
    Soniox sends each sentence as it was said (translation_status "original", with its language) and then
    the same sentence in the other language ("translation"). One turn = one sentence and its translation.
@@ -1651,9 +1768,11 @@ function talkSegs(tr) {
 function onTalk(msg) {
   const sx = state.sx, pending = [];
   for (const tk of msg.tokens || []) {
+    if (tk.text === "<end>") state.reader?.end();
     if (!tk.text || /^<\w+>$/.test(tk.text)) continue;
     if (!tk.is_final) { pending.push(tk); continue; }
     feedTalk(T.turns, tk, true);
+    if (tk.translation_status === "translation" && tk.language === state.me) state.reader?.say(tk.text, state.me); // your ear only
     if (tk.speaker) sx.speakers.add(tk.speaker);
     state.counts["sx.words"] = (state.counts["sx.words"] || 0) + 1;
   }
@@ -1841,7 +1960,8 @@ async function setVoice(on) {
   state.voice = on ? "on" : "off"; save("voice", state.voice); syncVoice();
   if (state.convo) toast(t(on ? "voiceOnToast" : "voiceOffToast"));
   if (!state.convo || !state.sxWords) return; // OpenAI writes the words: off only mutes it
-  if (!on) { state.voiceRun = (state.voiceRun || 0) + 1; state.voiceBack = null; } // also ends a call still being set up
+  if (!on) { state.voiceRun = (state.voiceRun || 0) + 1; state.voiceBack = null; stopReader(); } // also ends a call still being set up
+  if (state.sxVoice) { if (on && state.sendStream) speakWithSoniox(aliveNow()); return; }
   if (!on && state.pc) { state.dc?.close(); state.pc.close(); state.pc = null; state.dc = null; $("#out").srcObject = null; diag("voice off: OpenAI call closed"); }
   else if (on && !state.pc && state.sendStream) {
     const t0 = performance.now();
@@ -1856,22 +1976,36 @@ syncVoice();
 
 /* Who writes the words on screen. Soniox, whenever it can be used (this server's keys, or the visitor's own Soniox
    key): it was clearly more accurate than OpenAI's words in a 7-language test (24 Dec 2026), above all with background
-   noise. OpenAI then only gives the voice. Without Soniox, OpenAI gives both, as before. */
-const sxAvailable = () => !!(state.passcode || state.skey);
+   noise. Without Soniox, OpenAI gives both the words and the voice. */
+const sxAvailable = () => !!(state.skey || (state.passcode && state.gate !== "own")); // the own-keys passcode never uses the server's
 const sxText = () => state.dir === "talk" || sxAvailable();
+/* Who speaks. Soniox (Daniel or Adrian) whenever it can be used, unless OpenAI was picked in Settings: it reads the words on
+   screen, where OpenAI translates a second time by itself. If Soniox's voice fails, OpenAI speaks for the rest of the session. */
+const voiceIsSoniox = () => sxAvailable() && state.voiceBy !== "OpenAI";
+const needsOpenAI = () => !(sxText() && (state.voice === "off" || voiceIsSoniox()));
+function speakWithSoniox(alive) {
+  const t0 = performance.now();
+  startReader(state.voiceBy, async (why) => {
+    state.sxVoice = false;
+    Sync.event("error", { msg: `Soniox voice: ${why}`.slice(0, 200) });
+    try {
+      alive(); toast(t("voiceBackup"));
+      if (!state.pc && !state.voiceBack) await openVoice(mintOpenAI(target()), false, alive, () => Math.round(performance.now() - t0));
+    } catch (err) { if (err.message !== "stopped" && err.message !== "locked") toast(err.message); }
+  });
+}
 
 function prefetchKeys() {
   if (state.pc || state.convo || document.visibilityState !== "visible" || $("#home").hidden || !$("#lock").hidden) return;
   if (!state.passcode && !state.okey) return;
-  if (state.gate === "own" && (!state.okey || !state.skey)) return;
+  if (needsOwnKeys()) return;
   if (performance.now() - pre.active > 300000) return;
   // Keep the secure connections Start will use open: a browser closes an idle one after several seconds. A handshake
   // only, no request, so nothing is billed.
   if (performance.now() - pre.warm > 7000) { pre.warm = performance.now(); warmUp(); }
   const fresh = (x) => x && performance.now() - x.at < KEY_TTL;
   const lang = target();
-  const needVoice = !(sxText() && state.voice === "off");
-  if (needVoice && (!fresh(pre.oa) || pre.oa.lang !== lang || pre.oa.noise !== state.noise || pre.oa.who !== state.okey + state.passcode)) {
+  if (needsOpenAI() && (!fresh(pre.oa) || pre.oa.lang !== lang || pre.oa.noise !== state.noise || pre.oa.who !== state.okey + state.passcode)) {
     const p = mintOpenAI(lang); p.catch(() => {});
     pre.oa = { p, at: performance.now(), lang, noise: state.noise, who: state.okey + state.passcode };
   }
@@ -1906,8 +2040,9 @@ async function connect() {
   // These three don't depend on each other, so they are asked for at the same time.
   const t0 = state.t0, ms = () => Math.round(performance.now() - t0);
   const alive = aliveNow(); // Stop was pressed, or the mode switched, while connecting
-  // When Soniox writes the words and the voice is off, nothing is needed from OpenAI, so it is not called.
-  const needVoice = !(wantLabels && state.voice === "off");
+  // When Soniox writes the words and also speaks (or the voice is off), nothing is needed from OpenAI, so it is not called.
+  const needVoice = needsOpenAI();
+  state.sxVoice = wantLabels && voiceIsSoniox();
   const preKey = needVoice ? takeKey("oa", target()) : null, preSx = wantLabels ? takeKey("sx") : null;
   state.steps = { preKey: !!preKey, preLabels: !!preSx };
   diag(`asking for microphone and keys${preKey ? " (key fetched ahead)" : ""}`);
@@ -1934,7 +2069,7 @@ async function connect() {
   const fallBack = async (err) => {
     await voiceP; // a voice call still being set up is the one to use
     diag("Soniox off, OpenAI writes the words: " + err.message);
-    state.ws?.close(); state.ws = null; state.sx = null; state.sxWords = false;
+    state.ws?.close(); state.ws = null; state.sx = null; state.sxWords = false; state.sxVoice = false; stopReader();
     if (!state.pc && !state.voiceBack) await openVoice(takeKey("oa", target()) || mintOpenAI(target()), false, alive, ms);
     liveStatus(); toast(t("labelsUnavailable"));
   };
@@ -1964,6 +2099,7 @@ async function connect() {
 
   // Voice switched off while its call was being set up: that call stops, the conversation goes on.
   if (needVoice && !(state.sxWords && state.voice === "off")) await (voiceP = openVoice(keyP, !!preKey, alive, ms).catch((err) => { if (err.message !== "stopped" || !live()) throw err; }));
+  else if (state.sxVoice && state.voice !== "off") { diag("voice: Soniox, OpenAI not used"); speakWithSoniox(alive); }
   else diag("voice off: text only, OpenAI not used");
   startMeter();
   state.open = { src: null, out: null };
@@ -1979,7 +2115,7 @@ async function connect() {
     if (talk) { showError(t("talkFailed", { reason: err.message }), err.why); return; }
     fallBack(err).catch(() => {});
   });
-  if (!needVoice) { // text only: its words are the whole conversation, so Start waits for them
+  if (!needVoice) { // its words are the whole conversation (Soniox reads them aloud), so Start waits for them
     try { await sxP; } catch (err) {
       if (err.message === "stopped") throw err;
       if (talk) throw Object.assign(new Error(t("talkFailed", { reason: err.message })), { why: err.why });
@@ -2071,7 +2207,7 @@ function disconnect() {
   if (state.ws) { state.ws.onclose = null; state.ws.close(); }
   state.ws = null;
   state.stream?.getTracks().forEach((t) => t.stop());
-  stopMeter();
+  stopReader(); stopMeter();
   Object.assign(state, { pc: null, dc: null, stream: null, sx: null, pcm: null, voiceBack: null, voiceFails: 0 });
   $("#out").srcObject = null;
 }
@@ -2079,10 +2215,10 @@ function disconnect() {
 async function start() {
   $("#errors").textContent = "";
   if (!state.passcode && !state.okey) { lockApp(); return; }
-  if (state.gate === "own" && (!state.okey || !state.skey)) {
-    showError(t("needKeys")); openSettings("keys"); return;
+  if (needsOwnKeys()) {
+    showError(t("needKeys")); openSettings("keys", "#okey"); return;
   }
-  if (state.dir === "talk" && !state.passcode && !state.skey) {
+  if (state.dir === "talk" && !sxAvailable()) {
     showError(t("needSoniox")); openSettings("keys", "#skey"); return;
   }
   const go = $("#go");
@@ -2123,7 +2259,7 @@ async function start() {
    Soniox only when it will be used. */
 function warmUp() {
   const hosts = ["https://api.openai.com"];
-  if (sxText()) hosts.push("https://stt-rt.soniox.com", ...(state.skey ? ["https://api.soniox.com"] : []));
+  if (sxText()) hosts.push("https://stt-rt.soniox.com", ...(voiceIsSoniox() && state.voice !== "off" ? ["https://tts-rt.soniox.com"] : []), ...(state.skey ? ["https://api.soniox.com"] : []));
   for (const href of hosts) {
     const l = document.createElement("link"); l.rel = "preconnect"; l.href = href; l.crossOrigin = "anonymous";
     document.head.append(l); setTimeout(() => l.remove(), 15000);
@@ -2397,8 +2533,8 @@ function resetLockVisuals() {
 }
 
 /* A server with a passcode asks only for the passcode; one without asks for your own OpenAI key.
-   The second passcode (APP_PASSCODE_OWN_KEYS on the server) opens a second step: your OpenAI and Soniox
-   keys, both required, checked with OpenAI and Soniox before the lock opens. */
+   The second passcode (APP_PASSCODE_OWN_KEYS on the server) opens a second step: your OpenAI key and, optionally,
+   your Soniox key, checked with OpenAI and Soniox before the lock opens. */
 let lockMode = "passcode", hasPasscode = true, lockStep = "code", pendingPass = "";
 function renderLockMode() {
   const key = lockMode === "key", keys = lockStep === "keys";
@@ -2435,9 +2571,9 @@ async function checkSoniox(key) {
   if (m.status === 401 || m.status === 403) return "wrong";
   return { error: m.error };
 }
-/* Settings → API keys. Optional with the main passcode (then used instead of this server's keys), required
-   with the own-keys passcode. Each key is checked with OpenAI or Soniox before it is saved, on this device only. */
-const needsOwnKeys = () => state.gate === "own" && (!state.okey || !state.skey);
+/* Settings → API keys. Optional with the main passcode (then used instead of this server's keys); the OpenAI one is
+   required with the own-keys passcode. Each key is checked with OpenAI or Soniox before it is saved, on this device only. */
+const needsOwnKeys = () => state.gate === "own" && !state.okey; // the Soniox key is optional
 const keysLabelKey = () => (state.passcode && state.gate !== "own" ? "ownKeysLabel" : "keysLabel");
 function syncKeyRow() {
   for (const k of ["okey", "skey"]) { $("#" + k).value = state[k]; $("#" + k).classList.remove("ok", "bad"); keyStat(k, "", ""); }
@@ -2466,12 +2602,9 @@ for (const k of ["okey", "skey"]) $("#" + k).addEventListener("input", () => { $
 $("#keys-save").onclick = async () => {
   const btn = $("#keys-save"), v = { okey: $("#okey").value.trim(), skey: $("#skey").value.trim() };
   if (btn.disabled) return;
-  // The own-keys passcode needs both keys; a server with no keys of its own needs at least the OpenAI one.
-  const need = state.gate === "own" ? ["okey", "skey"] : !state.passcode ? ["okey"] : [];
-  const missing = need.filter((k) => !v[k]);
-  if (missing.length) {
-    missing.forEach((k) => { $("#" + k).classList.add("bad"); keyStat(k, "bad", t(need.length > 1 ? "typeKeysFirst" : "typeKeyFirst")); });
-    $("#" + missing[0]).focus(); return;
+  // Without this server's keys the OpenAI one is needed; the Soniox one is always optional.
+  if (!v.okey && (state.gate === "own" || !state.passcode)) {
+    $("#okey").classList.add("bad"); keyStat("okey", "bad", t("typeKeyFirst")); $("#okey").focus(); return;
   }
   btn.disabled = true; btn.textContent = t("checking");
   let r;
@@ -2490,7 +2623,7 @@ $("#keys-save").onclick = async () => {
     }
   });
   $("#keys-label").textContent = t(keysLabelKey());
-  syncAccount();
+  syncAccount(); syncSoniox();
   if (allGood) { toast(t("saved")); $("#errors").textContent = ""; }
 };
 
@@ -2514,8 +2647,9 @@ $("#m-keys").onclick = () => openSettings("keys");
 $("#m-history").onclick = () => $("#open-history").click();
 $("#callout-keys").onclick = () => openSettings("keys");
 
+function syncSoniox() { $("#terms-row").hidden = $("#voice-by-row").hidden = !sxAvailable(); } // what only Soniox can do
 function openSettings(section = "", focus = "") {
-  $("#terms-row").hidden = !sxAvailable(); // only Soniox can use the list
+  syncSoniox();
   syncKeyRow(); syncOnline(); listMics().catch(() => {});
   if ($("#settings").hidden) nav.push({ ...(history.state || { v: "home" }), settings: true });
   $("#settings").hidden = false;
@@ -2750,18 +2884,15 @@ async function submitKeys() {
   const ok = o.value.trim(), sk = x.value.trim();
   if (btn.disabled) return;
   [o, x].forEach((e) => e.classList.remove("bad", "ok"));
-  const missing = [!ok && o, !sk && x].filter(Boolean);
-  if (missing.length) {
-    missing.forEach((e) => e.classList.add("bad")); restart($("#lock-form"), "shake"); lockMsg("typeKeysFirst"); buzz(30); missing[0].focus(); return;
-  }
+  if (!ok) { o.classList.add("bad"); restart($("#lock-form"), "shake"); lockMsg("typeKeyFirst"); buzz(30); o.focus(); return; }
   btn.disabled = true; btn.textContent = t("checking"); stage.classList.add("busy"); lockMsg("");
   let a, b;
-  try { [a, b] = await Promise.all([checkKey(ok), checkSoniox(sk)]); } catch { a = b = "error"; }
+  try { [a, b] = await Promise.all([checkKey(ok), sk ? checkSoniox(sk) : "ok"]); } catch { a = b = "error"; }
   stage.classList.remove("busy");
   if (a === "ok" && b === "ok") {
     Object.assign(state, { passcode: pendingPass, gate: "own", okey: ok, skey: sk });
-    save("passcode", pendingPass); save("gate", "own"); save("okey", ok); save("skey", sk);
-    o.classList.add("ok"); x.classList.add("ok"); btn.replaceChildren(svgIcon("check", "btn-i"), t("unlocked")); pendingPass = ""; lockStep = "code";
+    save("passcode", pendingPass); save("gate", "own"); save("okey", ok); if (sk) save("skey", sk); else localStorage.removeItem("li.skey");
+    o.classList.add("ok"); if (sk) x.classList.add("ok"); btn.replaceChildren(svgIcon("check", "btn-i"), t("unlocked")); pendingPass = ""; lockStep = "code";
     await unlockSequence();
     return;
   }

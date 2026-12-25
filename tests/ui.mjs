@@ -64,9 +64,9 @@ for (const [path, pc, want] of [["/api/session", "own-test", 401], ["/api/soniox
   ok("one IPv6 network counts as one address", network("2001:db8:0:1::5") === network("2001:0db8:0:1:9:8:7:6") && network("2001:db8::1") === "2001:db8:0:0" && network("2001:db8:0:2::5") !== network("2001:db8:0:1::5"));
 }
 const which = process.argv[2] || "chrome";
-// Optional second argument: only one part ("net", "voice" or "rest"), so the parts can run side by side.
+// Optional second argument: only one part ("net", "voice", "read" or "rest"), so the parts can run side by side.
 const part = process.argv[3] || "", runs = (x) => !part || part === x;
-if (!["chrome", "safari"].includes(which) || !["", "net", "voice", "rest"].includes(part)) { console.error(`Unknown: ${which} ${part}`); process.exit(2); }
+if (!["chrome", "safari"].includes(which) || !["", "net", "voice", "read", "rest"].includes(part)) { console.error(`Unknown: ${which} ${part}`); process.exit(2); }
 const bt = which === "safari" ? webkit : chromium;
 const site = await serve();
 const b = await bt.launch(which === "safari" ? {} : { executablePath: CHROME, args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] });
@@ -107,7 +107,7 @@ if (which === "chrome" && runs("net")) {
         send(d) { if (typeof d !== "string") this.sent++; else if (d) { this.cfg = JSON.parse(d); if (this.how === "noterms" && this.cfg.context) setTimeout(() => { this.onmessage?.({ data: '{"error_code":400,"error_type":"invalid_request","error_message":"context"}' }); this.end(1000); }, 50); } }
         close() { setTimeout(() => this.end(1006)); }
       };
-      localStorage.setItem("li.voice", voice);
+      localStorage.setItem("li.voice", voice); localStorage.setItem("li.voiceBy", "OpenAI");
     }, [script, voice]);
     await q.goto(site.url + "/"); await q.waitForTimeout(400);
     await q.evaluate(async () => { window.errsLogged = []; const ev = Sync.event.bind(Sync); Sync.event = (k, d) => { if (k === "error") errsLogged.push(d.msg); return ev(k, d); };
@@ -158,7 +158,7 @@ if (which === "chrome" && runs("voice")) {
         to(s) { if (this.shut) return; this.connectionState = s; this.onconnectionstatechange?.(); }
         close() { this.shut = true; this.connectionState = "closed"; }
       };
-      localStorage.setItem("li.voice", "on");
+      localStorage.setItem("li.voice", "on"); localStorage.setItem("li.voiceBy", "OpenAI");
     }, script);
     await q.goto(site.url + "/"); await q.waitForTimeout(400);
     await q.evaluate((sx) => { window.errsLogged = []; const ev = Sync.event.bind(Sync); Sync.event = (k, d) => { if (k === "error") errsLogged.push(d.msg); return ev(k, d); };
@@ -192,6 +192,65 @@ if (which === "chrome" && runs("voice")) {
   g = await call(["ok"], { wait: 100, act: async (q) => { await quiet(q, 6); await q.route("**/api/session", (r) => r.fulfill({ status: 500, contentType: "application/json", body: '{"error":"down"}' })); await q.click("#pause-go"); await q.waitForTimeout(700); mid = await look(q); } });
   ok("Keep going fails: still paused, can try again or stop", mid.sheet && mid.open === 0 && !mid.mic && mid.same, JSON.stringify(mid));
 }
+// Soniox's voice, with scripted Soniox connections: each entry says how the next sentence (stream) goes
+if (which === "chrome" && runs("read")) {
+  const read = async (script, act, { dir = "listen", oa = true, wait = 600, gate = "ours" } = {}) => {
+    const own = await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: "block", isMobile: true, hasTouch: true, permissions: ["microphone"] });
+    const q = await own.newPage(); q.on("pageerror", (e) => errs.push(e.message));
+    const keys = { speak: 0, session: 0 };
+    await q.route("**/api/**", (r) => { const u = r.request().url(), sx = u.endsWith("soniox-key"); if (sx && r.request().postData()?.includes("speak")) keys.speak++; if (u.endsWith("/api/session")) keys.session++;
+      r.fulfill({ status: !sx && !oa ? 500 : 200, contentType: "application/json", body: sx ? '{"key":"temp"}' : '{"value":"ek","language":"en"}' }); });
+    await q.route("https://api.openai.com/v1/realtime/translations/calls", (r) => r.fulfill({ status: 200, contentType: "text/plain", body: "answer" }));
+    await q.addInitScript((script) => {
+      window.calls = []; window.tts = []; window.streams = []; window.stt = null; window.most = 0;
+      const tone = btoa(String.fromCharCode(...new Uint8Array(4801).fill(20))); // 0.1 s and an odd byte
+      window.WebSocket = class {
+        constructor(u) { this.readyState = 0; this.tts = u.includes("tts-rt"); if (this.tts) tts.push(this); else stt = this; setTimeout(() => { if (this.readyState) return; if (!this.tts && script[0] === "nowords") { this.readyState = 3; this.onclose?.({ code: 1006 }); return; } this.readyState = 1; this.onopen?.(); }, 20); }
+        say(m) { setTimeout(() => { if (this.readyState === 1) this.onmessage?.({ data: JSON.stringify(m) }); }, 10); }
+        send(d) {
+          if (!this.tts) { if (typeof d === "string" && d) this.cfg = JSON.parse(d); return; }
+          const m = JSON.parse(d); if (m.keep_alive) return;
+          if (m.model) { const x = { ...m, how: script[Math.min(streams.length, script.length - 1)], text: "", open: true }; streams.push(x); this.cur = x; most = Math.max(most, streams.filter((y) => y.open).length); return; }
+          const x = this.cur; if (!x || x.stream_id !== m.stream_id || !x.open) { this.say({ error_code: 400, error_message: "Stream not found", stream_id: m.stream_id }); return; }
+          x.text += m.text; const id = m.stream_id;
+          if (x.how === "busy" || x.how === "expired") { x.open = false; this.say({ stream_id: id, error_code: x.how === "busy" ? 429 : 401, error_type: "x", error_message: x.how }); this.say({ stream_id: id, terminated: true }); return; }
+          if (x.how === "drop") { x.open = false; setTimeout(() => { this.readyState = 3; this.onclose?.({ code: 1006 }); }, 10); return; }
+          if (x.how === "stuck") return;
+          if (m.text.trim()) this.say({ stream_id: id, audio: tone });
+          if (m.text_end) { x.ended = true; setTimeout(() => { x.open = false; }, 9); this.say({ stream_id: id, terminated: true }); }
+        }
+        close() { if (this.readyState === 3) return; this.readyState = 3; setTimeout(() => this.onclose?.({ code: 1000 }), 5); }
+      };
+      window.RTCPeerConnection = class { constructor() { this.connectionState = "new"; calls.push(this); } addTrack() {} createDataChannel() { return { close() {} }; } async createOffer() { return { sdp: "o" }; } async setLocalDescription() {}
+        async setRemoteDescription() { setTimeout(() => { this.connectionState = "connected"; this.onconnectionstatechange?.(); }, 30); } close() { this.shut = true; } };
+      window.hear = (...tokens) => stt.onmessage({ data: JSON.stringify({ tokens: tokens.map((x) => ({ is_final: true, translation_status: "translation", language: "en", ...(typeof x === "string" ? { text: x } : x) })) }) });
+      window.played = 0; const st = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function (...a) { played += this.buffer.duration; return st.apply(this, a); };
+    }, script);
+    await q.goto(site.url + "/"); await q.waitForTimeout(400);
+    await q.evaluate(([dir, gate]) => { window.errsLogged = []; const ev = Sync.event.bind(Sync); Sync.event = (k, d) => { if (k === "error") errsLogged.push(d.msg); return ev(k, d); };
+      state.me = "en"; state.them = "ja"; state.passcode = "x"; state.gate = gate; $("#lock").hidden = true; show("home"); state.dir = dir; render(); pre.sx = null; pre.oa = null; start(); }, [dir, gate]);
+    await q.waitForTimeout(700); await act(q); await q.waitForTimeout(wait);
+    const got = await q.evaluate(() => ({ texts: streams.map((x) => x.text), ended: streams.filter((x) => x.ended).length, voices: [...new Set(streams.map((x) => x.voice + " " + x.language))].join(), most, played: +played.toFixed(1), ttsOpen: tts.filter((w) => w.readyState < 2).length, tts: tts.length, calls: calls.filter((c) => !c.shut).length, reader: !!state.reader, convo: !!state.convo, endpoint: !!stt?.cfg?.enable_endpoint_detection, toast: $("#toast").textContent, errors: errsLogged }));
+    await own.close(); return { ...got, ...keys };
+  };
+  const hear = (...x) => (q) => q.evaluate((x) => hear(...x), x), end = { text: "<end>", translation_status: "none" };
+  let g = await read(["ok"], hear({ text: "こんにちは。", translation_status: "original", language: "ja" }, "Hello ", "there.", { text: "not settled", is_final: false }, end, "How are", " you?", end));
+  ok("Soniox voice: settled translation read aloud, one stream per sentence, one at a time, by Daniel, no OpenAI", g.texts.join("|") === "Hello there.|How are you?" && g.ended === 2 && g.most === 1 && g.voices === "Daniel en" && g.played >= 0.3 && g.endpoint && !g.calls && !g.session && g.speak === 1 && !g.errors.length, JSON.stringify(g));
+  g = await read(["ok"], hear("No end mark"), { wait: 1900 }); ok("no end mark from Soniox: the sentence is closed after a pause", g.ended === 1 && !g.errors.length, JSON.stringify(g));
+  g = await read(["ok"], hear({ text: "駅はどこですか。", language: "ja" }, end, "Where is it?", end), { dir: "talk" }); ok("Conversation mode: only your own language is read aloud", g.texts.join() === "Where is it?" && !g.calls, JSON.stringify(g));
+  g = await read(["ok"], hear("駅はどこ。", end), { dir: "speak" }); ok("I speak: read in their language", g.voices === "Daniel ja", JSON.stringify(g));
+  g = await read(["busy", "busy", "ok"], hear("Hello.", end), { wait: 2500 }); ok("Soniox busy: waits and says the sentence", g.texts.join() === "Hello.,Hello.,Hello." && g.ended === 1 && g.tts === 1 && !g.calls && !g.errors.length, JSON.stringify(g));
+  g = await read(["expired", "ok"], hear("Hello.", end), { wait: 1500 }); ok("voice key ran out: new key, sentence said", g.ended === 1 && g.speak === 2 && g.ttsOpen === 1 && !g.calls && !g.errors.length, JSON.stringify(g));
+  g = await read(["drop", "ok"], hear("Hello.", end), { wait: 1500 }); ok("voice connection drops: connects again, sentence said", g.ended === 1 && g.ttsOpen === 1 && !g.calls && !g.errors.length, JSON.stringify(g));
+  g = await read(["stuck", "ok"], hear("Hello.", end), { wait: 11500 }); ok("Soniox goes quiet mid-sentence: tried again", g.ended === 1 && g.ttsOpen === 1 && !g.errors.length, JSON.stringify(g));
+  const swift = (then) => async (q) => { await q.evaluate(() => { SX_AGAIN.fill(50); }); await then(q); };
+  g = await read(["busy"], swift(hear("Hello.", end)), { wait: 1500 }); ok("Soniox voice keeps failing: OpenAI speaks instead, and says so", g.calls === 1 && !g.reader && !g.ttsOpen && g.convo && g.toast === EN.voiceBackup && g.errors.length === 1 && /429/.test(g.errors[0]), JSON.stringify(g));
+  g = await read(["ok"], async (q) => { await q.evaluate(async (e) => { hear("Hello.", e); await setVoice(false); hear("Unheard.", e); }, end); }); ok("voice off: silent at once, voice connection closed, no OpenAI", !g.reader && !g.ttsOpen && !g.texts.join().includes("Unheard") && !g.calls && g.convo, JSON.stringify(g));
+  g = await read(["ok"], async (q) => { await q.evaluate(async (e) => { await setVoice(false); await setVoice(true); await sleep(200); hear("Back.", e); }, end); }); ok("voice back on: Soniox reads again", g.texts.join() === "Back." && g.ttsOpen === 1 && !g.calls, JSON.stringify(g));
+  g = await read(["nowords"], async () => {}, { wait: 2500 }); ok("Soniox's words never connect: OpenAI gives words and voice, Soniox's voice is closed", g.calls === 1 && !g.reader && !g.ttsOpen && g.convo && g.toast === EN.labelsUnavailable && !g.errors.length, JSON.stringify(g));
+  g = await read(["ok"], (q) => q.evaluate(() => stop()), { wait: 2000 }); ok("Stop closes the voice connection too", !g.reader && !g.ttsOpen && !g.convo, JSON.stringify(g));
+  g = await read(["ok"], (q) => q.evaluate(async (e) => { await changeDirection("speak"); await sleep(400); hear("はい。", e); }, end)); ok("direction switched: one voice connection, the new language", g.ttsOpen === 1 && g.voices === "Daniel ja", JSON.stringify(g));
+}
 const done = async () => {
   ok("no page errors", errs.length === 0, errs.join(" ; "));
   await b.close(); site.close();
@@ -207,8 +266,10 @@ ok("wrong passcode message", (await txt("#lock-msg")) === EN.wrongPasscode);
 await p.fill("#lock-input", "own-test"); await p.press("#lock-input", "Enter"); await W(700);
 ok("own passcode -> key step", !(await hidden("#keys-step")) && (await hidden("#code")));
 await tap("#lock-btn"); await W(300);
-ok("empty keys -> message", (await txt("#lock-msg")) === EN.typeKeysFirst);
-fakeOK = true; await p.fill("#k-openai", "sk-good"); await p.fill("#k-soniox", "sx-good");
+ok("empty keys -> message", (await txt("#lock-msg")) === EN.typeKeyFirst);
+await p.fill("#k-soniox", "sx-good"); await tap("#lock-btn"); await W(300);
+ok("only a Soniox key -> the OpenAI one is asked for", (await txt("#lock-msg")) === EN.typeKeyFirst && (await p.$eval("#k-openai", (x) => x.classList.contains("bad"))));
+fakeOK = true; await p.fill("#k-openai", "sk-good");
 await tap("#lock-btn"); await W(400);
 ok("unlock button shows a drawn check", (await p.$$eval("#lock-btn svg use", (u) => u.map((x) => x.getAttribute("href")))).includes("#i-check"), await txt("#lock-btn"));
 await W(3500);
@@ -239,8 +300,13 @@ await tap("#menu-btn"); await W(200); await tap("#m-keys"); await W(900);
 ok("API keys opens Settings with focus in a key field", !(await hidden("#settings")) && ["okey", "skey"].includes(await p.evaluate(() => document.activeElement.id)));
 await tap('.eye[data-for="okey"]'); ok("eye shows the key", (await p.getAttribute("#okey", "type")) === "text"); await tap('.eye[data-for="okey"]');
 ok("eye hides it again", (await p.getAttribute("#okey", "type")) === "password");
-await p.fill("#skey", ""); await tap("#keys-save"); await W(300);
-ok("own-keys passcode: both keys required", (await txt("#skey-stat")) === EN.typeKeysFirst && (await ls("skey")) === "sx-good");
+await p.fill("#okey", ""); await tap("#keys-save"); await W(300);
+ok("own-keys passcode: the OpenAI key is required", (await txt("#okey-stat")) === EN.typeKeyFirst && (await ls("okey")) === "sk-good");
+ok("with a Soniox key: the voice choice shows, Daniel picked", !(await hidden("#voice-by-row")) && (await p.getAttribute('[data-voice="Daniel"]', "aria-pressed")) === "true");
+await tap('[data-voice="OpenAI"]'); await W(100); ok("voice choice saves", (await ls("voiceBy")) === "OpenAI" && (await p.getAttribute('[data-voice="OpenAI"]', "aria-pressed")) === "true"); await tap('[data-voice="Daniel"]');
+await p.fill("#okey", "sk-good"); await p.fill("#skey", ""); await tap("#keys-save"); await W(1200);
+ok("OpenAI key alone is accepted; the Soniox-only settings go away", (await txt("#okey-stat")) === EN.keyAccepted && !(await ls("skey")) && (await hidden("#voice-by-row")) && (await hidden("#terms-row")) && (await hidden("#keys-callout")));
+ok("OpenAI key alone: OpenAI gives words and voice, the server's Soniox key is never asked for", await p.evaluate(async () => !sxAvailable() && needsOpenAI() && !needsOwnKeys() && await sonioxKey(true).then(() => false, (x) => x.message === t("needSoniox"))));
 await p.fill("#skey", "sx-good"); await tap("#keys-save"); await W(1200);
 ok("Check and save accepts good keys", (await txt("#okey-stat")) === EN.keyAccepted && (await txt("#skey-stat")) === EN.keyAccepted);
 // settings controls
@@ -278,6 +344,7 @@ await tap("#callout-keys"); await W(700); ok("notice button opens the keys", !(a
 await tap("#menu-btn"); await W(200); await tap("#m-logout"); await W(300); await tap("#logout-go"); await W(1800);
 await p.fill("#lock-input", "main-test"); await p.press("#lock-input", "Enter"); await W(3900);
 ok("main passcode -> home, gate ours", (await vis()) === "home" && (await ls("gate")) === "ours");
+await p.evaluate(() => { state.voiceBy = "OpenAI"; save("voiceBy", "OpenAI"); pre.oa = null; }); // the checks below follow OpenAI's voice; Soniox's has its own part
 await tap("#menu-btn"); await W(200); ok("menu says shared keys", (await txt("#acct-state")) === EN.keysShared);
 await tap("#m-keys"); await W(800); ok("keys text says optional", (await txt("#keys-label")) === EN.ownKeysLabel);
 await tap("#keys-save"); await W(400); ok("main passcode: empty keys save without error", (await txt("#okey-stat")) === "" && !(await p.$eval("#okey", (e) => e.classList.contains("bad"))));
