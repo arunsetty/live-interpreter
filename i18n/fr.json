@@ -208,5 +208,15 @@
   "followEndedShort": "Terminée",
   "followEnded": "Cette conversation est terminée.",
   "followFull": "Trop de personnes lisent en ce moment.",
-  "followWaiting": "En attente que quelqu'un parle…"
+  "followWaiting": "En attente que quelqu'un parle…",
+  "meeting": "Réunion en ligne",
+  "meetingHelp": "Zoom, Meet ou Teams dans un onglet du navigateur",
+  "hintMeet": "Ouvrez la réunion dans un autre onglet du navigateur. Appuyez sur Démarrer, choisissez cet onglet et partagez le son. Vous entendez la traduction ({lang}) dans vos écouteurs.",
+  "hintMeetTalk": "Ouvrez la réunion dans un autre onglet du navigateur. Appuyez sur Démarrer, choisissez cet onglet et partagez le son. Mettez des écouteurs, car votre micro est aussi utilisé. Vous entendez la traduction ({lang}).",
+  "hintTalkSide": "Tenez le téléphone là où vous pouvez tous les deux le voir. Chacun parle sa langue. La moitié du haut est la sienne, celle du bas est la vôtre. Vous entendez aussi la traduction ({lang}) dans vos écouteurs.",
+  "meetingNoSound": "Aucun son n'est arrivé de cet onglet. Appuyez de nouveau sur Démarrer, choisissez l'onglet de la réunion et partagez le son.",
+  "meetingEnded": "Le son de la réunion s'est arrêté, la conversation aussi.",
+  "sideBySide": "Côte à côte",
+  "sideOn": "Les deux moitiés sont tournées vers vous",
+  "sideOff": "La moitié du haut est tournée vers l'autre personne"
 }

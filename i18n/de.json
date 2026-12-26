@@ -208,5 +208,15 @@
   "followEndedShort": "Beendet",
   "followEnded": "Dieses Gespräch ist beendet.",
   "followFull": "Zu viele Personen lesen mit.",
-  "followWaiting": "Warten, bis jemand spricht…"
+  "followWaiting": "Warten, bis jemand spricht…",
+  "meeting": "Online-Meeting",
+  "meetingHelp": "Zoom, Meet oder Teams in einem Browser-Tab",
+  "hintMeet": "Öffne das Meeting in einem anderen Browser-Tab. Drücke „Starten“, wähle diesen Tab und teile seinen Ton. Du hörst {lang} in deinen Ohrhörern.",
+  "hintMeetTalk": "Öffne das Meeting in einem anderen Browser-Tab. Drücke „Starten“, wähle diesen Tab und teile seinen Ton. Trage Ohrhörer, denn dein Mikrofon wird auch verwendet. Du hörst {lang}.",
+  "hintTalkSide": "Halte das Handy so, dass ihr es beide seht. Jede Person spricht ihre eigene Sprache. Die obere Hälfte ist für die andere Person, die untere für dich. Du hörst auch {lang} in deinen Ohrhörern.",
+  "meetingNoSound": "Von diesem Tab kam kein Ton. Drücke noch einmal „Starten“, wähle den Tab mit dem Meeting und teile seinen Ton.",
+  "meetingEnded": "Der Ton des Meetings ist zu Ende, daher wurde das Gespräch gestoppt.",
+  "sideBySide": "Nebeneinander",
+  "sideOn": "Beide Hälften zeigen zu dir",
+  "sideOff": "Die obere Hälfte zeigt zur anderen Person"
 }

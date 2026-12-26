@@ -101,9 +101,9 @@ for (const [path, pc, want] of [["/api/session", "own-test", 401], ["/api/soniox
   ok("one IPv6 network counts as one address", network("2001:db8:0:1::5") === network("2001:0db8:0:1:9:8:7:6") && network("2001:db8::1") === "2001:db8:0:0" && network("2001:db8:0:2::5") !== network("2001:db8:0:1::5"));
 }
 const which = process.argv[2] || "chrome";
-// Optional second argument: only one part ("net", "voice", "read", "share", "rest" or "online"), so the parts can run side by side.
+// Optional second argument: only one part ("net", "voice", "read", "share", "meeting", "rest" or "online"), so the parts can run side by side.
 const part = process.argv[3] || "", runs = (x) => !part || part === x;
-if (!["chrome", "safari"].includes(which) || !["", "net", "voice", "read", "share", "rest", "online"].includes(part)) { console.error(`Unknown: ${which} ${part}`); process.exit(2); }
+if (!["chrome", "safari"].includes(which) || !["", "net", "voice", "read", "share", "meeting", "rest", "online"].includes(part)) { console.error(`Unknown: ${which} ${part}`); process.exit(2); }
 const bt = which === "safari" ? webkit : chromium;
 const site = await serve();
 const b = await bt.launch(which === "safari" ? {} : { executablePath: CHROME, args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] });
@@ -337,6 +337,78 @@ if (runs("share")) {
   refuse = true; await h.evaluate(() => { state.convo = { id: "s2", start: Date.now(), end: 0, segs: [] }; show("live"); Follow.open(); Follow.start(); }); await h.waitForTimeout(3600);
   ok("sharing that can't start says so and turns off", (await h.$eval("#toast", (e) => e.textContent)) === EN.shareFailed && (await h.evaluate(() => !Follow.on)));
   await h.evaluate(() => { state.convo = null; }); for (const q of [h, r1, r2]) await q.context().close(); room.end();
+}
+// An online meeting: in Chrome a real second tab plays a 440 Hz tone, the stand-in mic a 1000 Hz one, and what reaches
+// Soniox is measured. (Chrome's own fake mic can't be used here: it
+// replaces the tab's sound too. Nor can a muted Chrome: the tab is then silent. So the tone is very quiet.)
+if (runs("meeting")) {
+  const real = which === "chrome", b2 = real ? await bt.launch({ executablePath: CHROME, args: ["--auto-select-tab-capture-source-by-title=MeetingTab"], ignoreDefaultArgs: ["--mute-audio"] }) : b;
+  const c = await b2.newContext({ viewport: { width: 1280, height: 800 }, serviceWorkers: "block", ...(real ? { permissions: ["microphone"] } : {}) }), q = await c.newPage(); q.on("pageerror", (e) => errs.push(e.message));
+  await q.route("**/api/**", (r) => r.fulfill({ status: 200, contentType: "application/json", body: r.request().url().endsWith("soniox-key") ? '{"key":"temp"}' : "{}" }));
+  await q.addInitScript(() => {
+    window.socks = []; window.asked = { mic: [], tab: 0 };
+    const md = navigator.mediaDevices, gdm = md?.getDisplayMedia?.bind(md);
+    if (md) md.getUserMedia = async (o) => { asked.mic.push(o.audio); const a = new AudioContext(), w = a.createOscillator(), d = a.createMediaStreamDestination(); w.frequency.value = 1000; const g = a.createGain(); g.gain.value = 0.004; w.connect(g); g.connect(d); w.start(); return d.stream; };
+    if (gdm) md.getDisplayMedia = (o) => { asked.tab++; return window.fakeTab ? window.fakeTab(o) : gdm(o); };
+    window.WebSocket = class { constructor() { this.readyState = 0; this.pcm = []; socks.push(this); setTimeout(() => { this.readyState = 1; this.onopen?.(); }, 30); }
+      send(d) { if (typeof d !== "string") { this.pcm.push(...new Int16Array(d)); return; }
+        if (d) setTimeout(() => this.onmessage?.({ data: JSON.stringify({ tokens: [{ text: "Hello.", translation_status: "translation", is_final: true, language: "en" }] }) }), 100); }
+      close() { this.readyState = 3; setTimeout(() => this.onclose?.({ code: 1000 })); } };
+    // how much of the last second is the tone at f Hz: near 1 for that tone alone, near 0 without it
+    window.tone = (f, s = (socks.findLast((w) => w.pcm.length)?.pcm || []).slice(-16000)) => { let re = 0, im = 0, e = 0; s.forEach((v, i) => { const w = 2 * Math.PI * f * i / 16000; re += v * Math.cos(w); im += v * Math.sin(w); e += v * v; }); return e && s.length === 16000 ? 2 * (re * re + im * im) / (s.length * e) : 0; };
+    localStorage.setItem("li.voice", "off"); localStorage.setItem("li.me", "en"); localStorage.setItem("li.them", "ja");
+  });
+  const open = async () => { await q.goto(site.url + "/"); await q.waitForTimeout(400); await q.evaluate(() => { state.passcode = "x"; $("#lock").hidden = true; show("home"); }); };
+  // presses Start once the page is in front (Chrome refuses its tab picker otherwise)
+  const go = async () => { await q.bringToFront(); await q.waitForTimeout(700); await q.click("#go", { force: true }); };
+  const hears = (cond) => q.waitForFunction(cond, null, { timeout: 8000 }).catch(() => {}); // sound needs a second or more to fill what tone() looks at
+  const hint = () => q.$eval("#hint", (e) => e.textContent), up = () => q.evaluate(() => SCREENS.find((s) => !$("#" + s).hidden));
+  await open();
+  // sitting side by side (phones only: a laptop already shows both halves upright)
+  await q.evaluate(() => changeDirection("talk"));
+  const turned = () => q.$eval("#pane-them", (e) => getComputedStyle(e).transform);
+  await q.evaluate(() => show("live")); await q.waitForTimeout(300); const wide = await q.isVisible("#side-btn");
+  await q.setViewportSize({ width: 390, height: 844 }); await q.waitForTimeout(200);
+  const was = [await turned(), await q.isVisible("#side-btn")]; await q.click("#side-btn"); await q.waitForTimeout(150);
+  ok("side by side: one tap turns the top half upright, and says so", /matrix\(-1/.test(was[0]) && was[1] && !wide && (await turned()) === "none" && (await q.$eval("#toast", (e) => e.textContent)) === EN.sideOn && (await q.getAttribute("#side-btn", "aria-pressed")) === "true");
+  await open(); ok("side by side is remembered, and Home explains that layout", (await q.evaluate(() => state.side)) === "on" && (await hint()) === EN.hintTalkSide.replace("{lang}", "English"), await hint());
+  await q.evaluate(() => show("live")); await q.waitForTimeout(300); await q.click("#side-btn"); ok("side by side: another tap turns it back", /matrix\(-1/.test(await turned()));
+  await q.evaluate(() => changeDirection("listen")); ok("side by side button only in Conversation", !(await q.isVisible("#side-btn")));
+  await q.evaluate(() => show("home")); await q.setViewportSize({ width: 1280, height: 800 });
+  if (!real) ok("Safari can't hear a tab: the online meeting switch is not shown", !(await q.isVisible("#meet")));
+  else {
+    const m = await c.newPage(); await m.goto(site.url + "/robots.txt").catch(() => {});
+    const ring = (page) => page.evaluate(() => { document.title = "MeetingTab"; const a = window.a = new AudioContext(), o = a.createOscillator(), g = a.createGain(); o.frequency.value = 440; g.gain.value = 0.004; o.connect(g); g.connect(a.destination); o.start(); return a.resume(); });
+    await m.mouse.click(5, 5); await ring(m); await q.bringToFront(); await q.waitForTimeout(300);
+    const off = await hint(); await q.click("#meet");
+    ok("online meeting: a switch on Home, off at first, that changes the hint and is remembered", off === EN.hintListen.replace("{lang}", "English") && (await hint()) === EN.hintMeet.replace("{lang}", "English") && (await q.getAttribute("#meet", "aria-checked")) === "true" && (await q.evaluate(() => localStorage.getItem("li.meeting"))) === "on");
+    const sw = await q.$eval("#meet .switch", (e) => e.getBoundingClientRect().width); ok("online meeting: the switch is the same size as the others", Math.abs(sw - 52) < 1, String(sw));
+    await q.click("#dir-listen"); const inSpeak = await q.isVisible("#meet"); await q.click("#dir-listen");
+    ok("online meeting: not offered in I speak", !inSpeak && (await q.isVisible("#meet")));
+    await go(); await hears(() => tone(440) > 0.9);
+    let r = await q.evaluate(() => ({ asked, tone: tone(440), n: socks.at(-1).pcm.length, video: state.tab?.getVideoTracks().length }));
+    ok("I listen to a meeting: the tab's sound reaches Soniox, and the mic is never opened", (await up()) === "live" && r.asked.tab === 1 && r.asked.mic.length === 0 && r.tone > 0.9 && r.video === 0, JSON.stringify(r));
+    await q.evaluate(() => changeDirection("speak")); await hears(() => tone(1000) > 0.9); r = await q.evaluate(() => ({ mic: asked.mic.length, tab: asked.tab, tone: tone(440), own: tone(1000) }));
+    ok("switching to I speak uses the mic, without the meeting", r.mic === 1 && r.tab === 1 && r.tone < 0.05 && r.own > 0.9, JSON.stringify(r));
+    await q.evaluate(() => changeDirection("listen")); await hears(() => tone(440) > 0.9); r = await q.evaluate(() => ({ mic: asked.mic.length, tab: asked.tab, tone: tone(440) }));
+    ok("switching back hears the meeting again, without asking for the tab twice", r.mic === 1 && r.tab === 1 && r.tone > 0.9, JSON.stringify(r));
+    await q.evaluate(() => { window.track = state.tab.getAudioTracks()[0]; stop(); }); await q.waitForTimeout(2200);
+    ok("Stop lets go of the meeting's tab", await q.evaluate(() => track.readyState === "ended" && !state.tab && !state.convo));
+    await open(); await q.evaluate(() => changeDirection("talk")); await q.evaluate(() => { state.aloud = "on"; state.voice = "on"; asked.mic = []; }); const talkHint = await hint();
+    await go(); await hears(() => tone(440) > 0.2 && tone(1000) > 0.2);
+    r = await q.evaluate(() => ({ mic: asked.mic, tone: tone(440), own: tone(1000), aloud: aloudNow(), raw: state.stream.getAudioTracks().length }));
+    ok("Conversation in a meeting: the tab and the mic together, echo cancelled, nothing read to the room", talkHint === EN.hintMeetTalk.replace("{lang}", "English") && r.mic.length === 1 && r.mic[0].echoCancellation === true && r.raw === 1 && r.tone > 0.2 && r.own > 0.2 && !r.aloud, JSON.stringify(r));
+    await m.close(); await q.waitForFunction(() => !state.convo, null, { timeout: 6000 }).catch(() => {}); await q.waitForTimeout(700);
+    ok("the meeting's tab closes: the conversation stops, is saved, and says why", (await q.$eval("#toast", (e) => e.textContent)) === EN.meetingEnded && (await up()) === "transcript-screen" && (await q.evaluate(() => !state.convo && !state.stream)), await up());
+    await open(); await q.evaluate(() => { asked.mic = []; socks.length = 0; window.fakeTab = async () => { throw new DOMException("Permission denied", "NotAllowedError"); }; }); await go(); await q.waitForTimeout(400);
+    r = await q.evaluate(() => ({ err: $("#errors").textContent, go: $("#go").disabled, convo: !!state.convo, mic: asked.mic.length, socks: socks.length }));
+    ok("closing the tab picker: back on Home, nothing started, no error", (await up()) === "home" && !r.err && !r.go && !r.convo && !r.mic && !r.socks, JSON.stringify(r));
+    await q.evaluate(() => { window.fakeTab = async () => { throw new DOMException("Invalid state", "InvalidStateError"); }; }); await go(); await q.waitForTimeout(400);
+    ok("the browser refuses the tab picker: says it couldn't start, and why", (await q.$eval("#errors", (e) => e.textContent)) === EN.couldNotStart.replace("{reason}", "Invalid state") && (await up()) === "home");
+    await q.evaluate(() => { window.fakeTab = async () => { window.pic = document.createElement("canvas"); pic.getContext("2d"); return window.silent = pic.captureStream(1); }; }); await go(); await q.waitForTimeout(400);
+    ok("a tab shared without its sound: says what to do, and lets go of it", (await q.$eval("#errors", (e) => e.textContent)) === EN.meetingNoSound && (await up()) === "home" && (await q.evaluate(() => silent.getTracks().every((x) => x.readyState === "ended") && !state.convo)));
+  }
+  await c.close(); if (real) await b2.close();
 }
 if (!runs("rest") && !runs("online")) await done();
 if (runs("rest")) {

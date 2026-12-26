@@ -208,5 +208,15 @@
   "followEndedShort": "Đã kết thúc",
   "followEnded": "Cuộc trò chuyện này đã kết thúc.",
   "followFull": "Quá nhiều người đang đọc.",
-  "followWaiting": "Đang chờ ai đó nói…"
+  "followWaiting": "Đang chờ ai đó nói…",
+  "meeting": "Cuộc họp trực tuyến",
+  "meetingHelp": "Zoom, Meet hoặc Teams trong một thẻ trình duyệt",
+  "hintMeet": "Mở cuộc họp trong một thẻ trình duyệt khác. Nhấn Bắt đầu, chọn thẻ đó và chia sẻ âm thanh. Bạn nghe {lang} trong tai nghe.",
+  "hintMeetTalk": "Mở cuộc họp trong một thẻ trình duyệt khác. Nhấn Bắt đầu, chọn thẻ đó và chia sẻ âm thanh. Hãy đeo tai nghe vì micrô của bạn cũng được dùng. Bạn nghe {lang}.",
+  "hintTalkSide": "Cầm điện thoại ở chỗ cả hai cùng nhìn thấy. Mỗi người nói ngôn ngữ của mình. Nửa trên là của họ, nửa dưới là của bạn. Bạn cũng nghe {lang} trong tai nghe.",
+  "meetingNoSound": "Không có âm thanh từ thẻ đó. Nhấn Bắt đầu lại, chọn thẻ có cuộc họp và chia sẻ âm thanh.",
+  "meetingEnded": "Âm thanh cuộc họp đã kết thúc nên cuộc hội thoại đã dừng.",
+  "sideBySide": "Cạnh nhau",
+  "sideOn": "Cả hai nửa đều hướng về bạn",
+  "sideOff": "Nửa trên hướng về người đối diện"
 }

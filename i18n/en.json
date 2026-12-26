@@ -208,5 +208,15 @@
   "followEndedShort": "Ended",
   "followEnded": "This conversation has ended.",
   "followFull": "Too many people are reading along.",
-  "followWaiting": "Waiting for someone to speak…"
+  "followWaiting": "Waiting for someone to speak…",
+  "meeting": "Online meeting",
+  "meetingHelp": "Zoom, Meet or Teams in a browser tab",
+  "hintMeet": "Open the meeting in another browser tab. Press Start, pick that tab and share its sound. You hear {lang} in your earbuds.",
+  "hintMeetTalk": "Open the meeting in another browser tab. Press Start, pick that tab and share its sound. Wear earbuds, because your microphone is used too. You hear {lang}.",
+  "hintTalkSide": "Hold the phone where you can both see it. Each person speaks their own language. The top half is theirs, the bottom half is yours. You also hear {lang} in your earbuds.",
+  "meetingNoSound": "No sound came from that tab. Press Start again, pick the meeting's browser tab and share its sound.",
+  "meetingEnded": "The meeting's sound ended, so the conversation stopped.",
+  "sideBySide": "Side by side",
+  "sideOn": "Both halves face you",
+  "sideOff": "The top half faces the other person"
 }

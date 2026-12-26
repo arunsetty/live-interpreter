@@ -79,6 +79,15 @@
   .seg button > span { display:flex; flex-direction:column; min-width:0; }
   .seg button b, .orb b { font-weight:inherit; display:block; }
   .seg button small { display:block; font-weight:400; font-size:12px; opacity:.85; }
+  .meet { display:flex; align-items:center; gap:12px; width:100%; padding:10px 14px; border-radius:18px; border:1px solid var(--line); background:var(--glass); color:var(--fg); text-align:left; cursor:pointer; backdrop-filter: blur(10px); transition: border-color .2s, background .2s; }
+  .meet[hidden] { display:none; }
+  .meet:hover { background:var(--glass2); }
+  .meet[aria-checked="true"] { border-color: rgba(139,92,246,.6); }
+  .meet > .i { width:22px; height:22px; flex:none; color:var(--mute); }
+  .meet[aria-checked="true"] > .i { color:var(--fg); }
+  .meet > span:not(.switch) { flex:1; min-width:0; }
+  .meet b { display:block; font-weight:600; font-size:15px; }
+  .meet small { display:block; font-size:12px; color:var(--mute); }
   .langs { display:grid; grid-template-columns:1fr auto 1fr; gap:10px; align-items:end; padding:12px; border-radius:20px; background:var(--glass); border:1px solid var(--line); backdrop-filter: blur(10px); }
   .lab { font-size:12px; color:var(--mute); margin:0 0 6px 4px; }
   #swap { display:grid; place-items:center; height:44px; width:44px; border-radius:50%; border:1px solid var(--line); background: rgba(255,255,255,.06); color:var(--fg); cursor:pointer; transition: transform .45s cubic-bezier(.2,.8,.2,1), background .2s; }
@@ -159,6 +168,8 @@
   .pane::before { content:""; flex:1; }
   .pane .waiting { margin:0 auto; padding:0 12px; }
   .pane.theirs { transform: rotate(180deg); }
+  #live.side .pane.theirs { transform:none; } /* sitting side by side: both halves face the same way */
+  #live:not(.talk) #side-btn { display:none; }
   .divider { height:2px; flex:none; border-radius:2px; background: var(--grad); opacity:.7; box-shadow: 0 0 18px rgba(139,92,246,.6); margin:4px 0; }
   .tt { animation: rise .45s cubic-bezier(.2,.8,.2,1); }
   .tt .meta { font-size:11px; color:var(--mute); margin-bottom:2px; }
@@ -171,6 +182,7 @@
   /* Laptops, tablets and wide windows: both people look at the same screen, so the halves sit side by side
      and both read upright. Mine on the left, theirs on the right. */
   @media (min-width: 820px) {
+    #side-btn { display:none; } /* both halves are upright there already */
     #talk { display:grid; grid-template-columns: 1fr 2px 1fr; grid-template-rows: auto 1fr; column-gap:20px; }
     .talk-head { display:contents; }
     .talk-head span { grid-row:1; font-size:13px; font-weight:600; letter-spacing:.3px; color:var(--mute); padding:8px 4px 0; }
@@ -431,8 +443,8 @@
   .opts button[aria-pressed="true"] { background:var(--grad); color:#fff; font-weight:600; box-shadow: 0 4px 14px rgba(79,140,255,.35); }
   .switch { position:relative; flex:none; width:52px; height:32px; border-radius:999px; border:0; background: rgba(255,255,255,.14); cursor:pointer; transition: background .25s; }
   .switch i { position:absolute; top:3px; left:3px; width:26px; height:26px; border-radius:50%; background:#fff; box-shadow: 0 2px 8px rgba(0,0,0,.35); transition: transform .28s cubic-bezier(.3,1.4,.5,1); }
-  .switch[aria-checked="true"] { background:var(--grad); }
-  .switch[aria-checked="true"] i { transform: translateX(20px); }
+  .switch[aria-checked="true"], .meet[aria-checked="true"] .switch { background:var(--grad); }
+  .switch[aria-checked="true"] i, .meet[aria-checked="true"] .switch i { transform: translateX(20px); }
   .shelp { margin:12px 0 2px; font-size:13px; color:var(--mute); line-height:1.5; }
   .kfield { padding:14px 0 0; }
   .kfield + .kfield { border-top:1px solid var(--line); margin-top:12px; }
@@ -533,6 +545,8 @@
   <symbol id="i-logout" viewBox="0 0 24 24"><path d="M10 20H6.5A2.5 2.5 0 0 1 4 17.5v-11A2.5 2.5 0 0 1 6.5 4H10"/><path d="M15 16.5 19.5 12 15 7.5M19.5 12H9.5"/></symbol>
   <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></symbol>
   <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.4 2.6 3.6 5.6 3.6 9s-1.2 6.4-3.6 9c-2.4-2.6-3.6-5.6-3.6-9S9.6 5.6 12 3z"/></symbol>
+  <symbol id="i-meeting" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12.5" rx="2.2"/><path d="M8.5 20h7M10.8 7.8v4.9l4-2.45z"/></symbol>
+  <symbol id="i-flip" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="7" rx="1.8"/><rect x="4" y="14" width="16" height="7" rx="1.8"/><path d="M9 6.5h6M9 17.5h6"/></symbol>
   <symbol id="i-swap" viewBox="0 0 24 24"><path d="M7.5 4 4 7.5 7.5 11M4 7.5h13M16.5 13l3.5 3.5-3.5 3.5M20 16.5H7"/></symbol>
   <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.8v.2"/></symbol>
   <symbol id="i-back" viewBox="0 0 24 24"><path d="M14.5 5.5 8 12l6.5 6.5"/></symbol>
@@ -654,6 +668,7 @@
       <button id="dir-listen"><svg class="i"><use id="dir-listen-icon" href="#i-headphones"/></svg><span><b></b><small></small></span></button>
       <button id="dir-talk"><svg class="i"><use href="#i-chat"/></svg><span><b data-i18n="iTalk">Conversation</b><small data-i18n="bothSpeak">Both speak</small></span></button>
     </div>
+    <button type="button" class="meet" id="meet" role="switch" aria-checked="false" hidden><svg class="i"><use href="#i-meeting"/></svg><span><b data-i18n="meeting">Online meeting</b><small data-i18n="meetingHelp"></small></span><span class="switch" aria-hidden="true"><i></i></span></button>
     <div class="langs">
       <div><p class="lab" data-i18n="myLanguage">My language</p><div class="menu" id="menu-me"></div></div>
       <button id="swap" aria-label="Swap direction" data-i18n-aria="swap"><svg class="i"><use href="#i-swap"/></svg></button>
@@ -685,6 +700,7 @@
   <div class="mini">
     <div class="mini-orb" id="mini-orb"><svg class="i" aria-hidden="true"><use id="mini-icon" href="#i-headphones"/></svg></div>
     <div class="bars" id="bars"></div>
+    <button class="icon-btn" id="side-btn" aria-pressed="false" aria-label="Side by side" data-i18n-aria="sideBySide"><svg class="i"><use href="#i-flip"/></svg></button>
     <button class="icon-btn" id="share-btn" aria-pressed="false" aria-label="Let others follow along" data-i18n-aria="shareLive"><svg class="i"><use href="#i-qr"/></svg><span id="share-n" hidden></span></button>
     <button class="icon-btn" id="live-swap" aria-label="Swap direction" data-i18n-aria="swap"><svg class="i"><use href="#i-swap"/></svg></button>
   </div>
@@ -960,6 +976,8 @@ const state = {
   terms: saved("terms", ""), // names and terms, one per line (see sonioxContext)
   voice: saved("voice", "on"), // "off": text only, no translated voice
   voiceBy: ["Adrian", "OpenAI"].find((v) => v === saved("voiceBy", "")) || "Daniel", // who speaks it (see voiceIsSoniox)
+  meeting: saved("meeting", "off"), tab: null, // "on": hear an online meeting's browser tab (see pickMeeting); tab = its sound
+  side: saved("side", "off"), // "on": Conversation mode shows both halves upright on a phone (two people side by side)
   aloud: saved("aloud", "off"), // "on": Conversation mode reads both languages aloud (see aloudNow)
   size: ["1.25", "1.5"].find((v) => v === saved("size", "")) || "1", // text size on the live screen and in transcripts
   mic: saved("mic", ""), noise: saved("noise", "far_field"), boost: saved("boost", "off"), sendStream: null,
@@ -1212,6 +1230,33 @@ function setStatus(key, kind = "") {
 function showError(msg, why = "") { Sync.event("error", { msg: (msg + (why ? ` [${why}]` : "")).slice(0, 200) }); $("#errors").textContent = msg; $("#live-error").textContent = msg; setStatus("error", "err"); diag("ERROR " + msg); }
 function pressOnly(container, btn) { container.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b === btn))); }
 
+/* An online meeting (Zoom, Meet, Teams) open in another browser tab. The browser asks which tab, and its sound is heard
+   instead of the mic ("I listen") or together with it (Conversation). Chrome and Edge on a computer only: phones, Safari
+   and Firefox give no tab sound (MDN, Dec 2026), and only Chromium has userAgentData. Whole screens are not offered:
+   on a Mac they have no sound, and on Windows they would include this app's own voice. */
+const canMeeting = !!(navigator.mediaDevices?.getDisplayMedia && navigator.userAgentData && !navigator.userAgentData.mobile);
+const meetingOn = () => canMeeting && state.meeting === "on" && state.dir !== "speak";
+async function pickMeeting() {
+  // No low frameRate here: with 1 a second, Chrome gave up with "Timeout starting video source" on a tab in the background.
+  const all = await navigator.mediaDevices.getDisplayMedia({ video: { displaySurface: "browser" },
+    audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+    selfBrowserSurface: "exclude", systemAudio: "exclude", monitorTypeSurfaces: "exclude", surfaceSwitching: "exclude" });
+  all.getVideoTracks().forEach((x) => x.stop()); // the picture is never used; the sound goes on without it
+  const [sound] = all.getAudioTracks();
+  if (!sound) throw new Error(t("meetingNoSound"));
+  dropMeeting();
+  const tab = state.tab = new MediaStream([sound]);
+  sound.onended = () => { // the meeting's tab was closed, or "Stop sharing" was pressed
+    if (state.tab !== tab) return;
+    state.tab = null;
+    if (!state.convo || $("#stop").disabled) return;
+    $("#pause-sheet").hidden = true; toast(t("meetingEnded")); stop();
+  };
+}
+function dropMeeting() { const tab = state.tab; state.tab = null; tab?.getTracks().forEach((x) => x.stop()); }
+$("#meet").onclick = () => { state.meeting = state.meeting === "on" ? "off" : "on"; save("meeting", state.meeting); render(); };
+$("#side-btn").onclick = () => { state.side = state.side === "on" ? "off" : "on"; save("side", state.side); render(); toast(t(state.side === "on" ? "sideOn" : "sideOff")); };
+
 const WIDE = matchMedia("(min-width: 820px)");
 WIDE.addEventListener("change", () => render());
 function render() {
@@ -1227,15 +1272,17 @@ function render() {
   }
   $("#dir-listen b").textContent = t(sp ? "iSpeak" : "iListen"); $("#dir-listen small").textContent = t(sp ? "theyListen" : "theySpeak");
   $("#live").classList.toggle("talk", state.dir === "talk");
+  $("#live").classList.toggle("side", state.side === "on"); $("#side-btn").setAttribute("aria-pressed", String(state.side === "on"));
+  $("#meet").hidden = !canMeeting || sp; $("#meet").setAttribute("aria-checked", String(state.meeting === "on"));
   const me = langName(state.me, state.me, false), them = langName(state.them, state.me, false);
   if (state.dir === "talk") {
     $("#go-sub").replaceChildren(short(state.me), svgIcon("swap", "pair-i"), short(state.them));
-    $("#hint").textContent = t(WIDE.matches ? "hintTalkWide" : "hintTalk", { lang: me });
+    $("#hint").textContent = t(meetingOn() ? "hintMeetTalk" : WIDE.matches ? "hintTalkWide" : state.side === "on" ? "hintTalkSide" : "hintTalk", { lang: me });
     $("#head-me").textContent = langName(state.me, state.me); $("#head-them").textContent = langName(state.them, state.them);
     return;
   }
   $("#go-sub").textContent = state.dir === "listen" ? t("goListen", { lang: me }) : t("goSpeak", { lang: them });
-  $("#hint").textContent = state.dir === "listen" ? t("hintListen", { lang: me }) : t("hintSpeak", { lang: them });
+  $("#hint").textContent = state.dir === "listen" ? t(meetingOn() ? "hintMeet" : "hintListen", { lang: me }) : t("hintSpeak", { lang: them });
 }
 
 async function changeDirection(dir) {
@@ -1248,6 +1295,8 @@ async function changeDirection(dir) {
   // conversation, not the voice call.
   const lang = dir === "speak" ? langName(state.them, state.me, false) : langName(state.me, state.me, false);
   toast(t(dir === "speak" ? "liveSpeak" : "liveListen", { lang }));
+  const convo = state.convo;
+  if (meetingOn() && !state.tab) { try { await pickMeeting(); } catch {} if (state.convo !== convo) { dropMeeting(); return; } } // not picked: the mic is used
   disconnect();
   try { await connect(); } catch (err) { if (err.message !== "stopped" && err.message !== "locked") showError(err.message, err.why); }
 }
@@ -1406,19 +1455,29 @@ $("#diag-btn").onclick = () => $("#diag").classList.toggle("open");
 
 /* Mic boost: cut low rumble, even out loud and quiet voices, raise the level, and cap peaks so nothing clips. */
 const BOOST_GAIN = { off: 1, medium: 4, strong: 10 };
-function buildSendStream(raw) {
+// raw: the microphone (no tracks when only the meeting is heard). tab: the meeting's sound, never boosted.
+function buildSendStream(raw, tab) {
   state.audioCtx = new AudioContext();
-  const ctx = state.audioCtx, src = ctx.createMediaStreamSource(raw);
-  if (state.boost === "off") { state.meterSource = src; return raw; }
-  const hp = ctx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 90;
-  const comp = ctx.createDynamicsCompressor();
-  comp.threshold.value = -45; comp.knee.value = 20; comp.ratio.value = 6; comp.attack.value = 0.005; comp.release.value = 0.25;
-  const gain = ctx.createGain(); gain.gain.value = BOOST_GAIN[state.boost] || 4;
-  const limit = ctx.createDynamicsCompressor();
-  limit.threshold.value = -3; limit.knee.value = 0; limit.ratio.value = 20; limit.attack.value = 0.001; limit.release.value = 0.1;
-  const dest = ctx.createMediaStreamDestination();
-  src.connect(hp); hp.connect(comp); comp.connect(gain); gain.connect(limit); limit.connect(dest);
-  state.meterSource = limit;
+  const ctx = state.audioCtx, src = raw.getAudioTracks().length ? ctx.createMediaStreamSource(raw) : null;
+  let out = src;
+  if (src && state.boost !== "off") {
+    const hp = ctx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 90;
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -45; comp.knee.value = 20; comp.ratio.value = 6; comp.attack.value = 0.005; comp.release.value = 0.25;
+    const gain = ctx.createGain(); gain.gain.value = BOOST_GAIN[state.boost] || 4;
+    const limit = ctx.createDynamicsCompressor();
+    limit.threshold.value = -3; limit.knee.value = 0; limit.ratio.value = 20; limit.attack.value = 0.001; limit.release.value = 0.1;
+    src.connect(hp); hp.connect(comp); comp.connect(gain); gain.connect(limit);
+    out = limit;
+  }
+  if (tab) {
+    const mix = ctx.createGain(); mix.channelCount = 1; mix.channelCountMode = "explicit"; // a tab is stereo; Soniox gets one channel
+    ctx.createMediaStreamSource(tab).connect(mix); out?.connect(mix);
+    out = mix;
+  }
+  state.meterSource = out;
+  if (out === src) return raw;
+  const dest = ctx.createMediaStreamDestination(); out.connect(dest);
   return dest.stream;
 }
 function startMeter() {
@@ -2091,7 +2150,7 @@ const sxText = () => state.dir === "talk" || sxAvailable();
 const voiceIsSoniox = () => sxAvailable() && state.voiceBy !== "OpenAI";
 /* Both people hear it: the phone plays out loud, so its own voice must not be heard as a third speaker and translated
    again. It takes turns: it waits for a pause before it speaks, and while it speaks Soniox gets silence from the mic. */
-const aloudNow = () => state.dir === "talk" && state.aloud === "on" && !!state.sxVoice;
+const aloudNow = () => state.dir === "talk" && state.aloud === "on" && !!state.sxVoice && !state.tab; // in an online meeting nobody shares this room
 const ALOUD_PAUSE_MS = 1200;
 const needsOpenAI = () => !(sxText() && (state.voice === "off" || voiceIsSoniox()));
 function speakWithSoniox(alive) {
@@ -2157,7 +2216,8 @@ async function connect() {
   const preKey = needVoice ? takeKey("oa", target()) : null, preSx = wantLabels ? takeKey("sx") : null;
   state.steps = { preKey: !!preKey, preLabels: !!preSx };
   diag(`asking for microphone and keys${preKey ? " (key fetched ahead)" : ""}`);
-  const micP = navigator.mediaDevices.getUserMedia({ audio });
+  const tab = meetingOn() ? state.tab : null;
+  const micP = tab && !talk ? Promise.resolve(new MediaStream()) : navigator.mediaDevices.getUserMedia({ audio }); // listening to a meeting needs no mic
   const keyP = needVoice ? preKey || mintOpenAI(target()) : null;
   const sxKeyP = wantLabels ? (preSx || sonioxKey()) : null;
   [micP, keyP, sxKeyP].forEach((x) => x?.catch(() => {})); // each is awaited below; this only silences an early failure
@@ -2166,9 +2226,9 @@ async function connect() {
   try { alive(); } catch (err) { mic.getTracks().forEach((tr) => tr.stop()); throw err; }
   state.stream = mic;
   state.steps.mic = ms();
-  diag("mic: " + (state.stream.getAudioTracks()[0]?.label || "unknown"));
+  diag("mic: " + (state.stream.getAudioTracks()[0]?.label || (tab ? "not used" : "unknown"))); if (tab) diag("online meeting: hearing its tab");
   listMics().catch(() => {});
-  state.sendStream = buildSendStream(state.stream);
+  state.sendStream = buildSendStream(state.stream, tab);
   diag("mic boost: " + state.boost);
   const liveStatus = () => {
     modeStatus();
@@ -2333,6 +2393,13 @@ async function start() {
     showError(t("needSoniox")); openSettings("keys", "#skey"); return;
   }
   const go = $("#go");
+  if (meetingOn()) { // first, while the tap still counts: the browser only opens its tab picker right after one
+    go.disabled = true;
+    try { await pickMeeting(); } catch (err) {
+      if (err.name !== "NotAllowedError" || /system/i.test(err.message)) showError(err.name === "Error" ? err.message : t("couldNotStart", { reason: err.message || err.name })); // closing the picker is not an error
+      return;
+    } finally { go.disabled = false; }
+  }
   go.disabled = true; go.classList.add("connecting"); go.querySelector("b").textContent = t("connecting"); setStatus("connecting");
   state.convo = { id: String(Date.now()), start: Date.now(), end: 0, segs: [] };
   state.heard = Date.now(); state.pausedAt = 0; state.noTerms = false; Sync.expect(state.convo.id);
@@ -2356,7 +2423,7 @@ async function start() {
     });
   } catch (err) {
     if (err.message === "stopped") return; // Stop or Back while connecting: stop() has already gone home
-    disconnect(); state.convo = null;
+    disconnect(); dropMeeting(); state.convo = null;
     state.wakeLock?.release?.(); state.wakeLock = null;
     await shown;
     if (err.message !== "locked") {
@@ -2476,7 +2543,7 @@ async function stop() {
   $("#stop").disabled = true;
   await finishSoniox().catch(() => {});
   $("#stop").disabled = false;
-  disconnect(); Follow.stop();
+  disconnect(); dropMeeting(); Follow.stop();
   state.wakeLock?.release?.(); state.wakeLock = null;
   const c = state.convo; state.convo = null;
   setStatus("ready");
@@ -2973,6 +3040,7 @@ async function lockApp(msgKey = "", animate = false) {
   menuOpen(false); $("#settings").hidden = true; ["#logout-sheet", "#stop-sheet", "#pause-sheet", "#welcome-sheet", "#restore-sheet", "#wipe-sheet"].forEach((x) => { $(x).hidden = true; });
   nav.replace({ v: "home" });
   if (state.pc || state.ws) disconnect();
+  dropMeeting();
   state.convo = null; state.passcode = ""; state.okey = ""; state.skey = ""; state.gate = ""; lockStep = "code"; pendingPass = "";
   ["passcode", "okey", "skey", "gate"].forEach((k) => localStorage.removeItem("li." + k));
   renderLockMode();

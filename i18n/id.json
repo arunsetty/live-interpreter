@@ -208,5 +208,15 @@
   "followEndedShort": "Berakhir",
   "followEnded": "Percakapan ini sudah berakhir.",
   "followFull": "Terlalu banyak orang yang membaca.",
-  "followWaiting": "Menunggu seseorang berbicara…"
+  "followWaiting": "Menunggu seseorang berbicara…",
+  "meeting": "Rapat online",
+  "meetingHelp": "Zoom, Meet, atau Teams di tab browser",
+  "hintMeet": "Buka rapat di tab browser lain. Tekan Mulai, pilih tab itu, lalu bagikan suaranya. Anda mendengar {lang} di earbud.",
+  "hintMeetTalk": "Buka rapat di tab browser lain. Tekan Mulai, pilih tab itu, lalu bagikan suaranya. Pakai earbud karena mikrofon Anda juga digunakan. Anda mendengar {lang}.",
+  "hintTalkSide": "Pegang ponsel di tempat yang bisa dilihat berdua. Setiap orang berbicara dalam bahasanya sendiri. Bagian atas untuk lawan bicara, bagian bawah untuk Anda. Anda juga mendengar {lang} di earbud.",
+  "meetingNoSound": "Tidak ada suara dari tab itu. Tekan Mulai lagi, pilih tab rapat, lalu bagikan suaranya.",
+  "meetingEnded": "Suara rapat berakhir, jadi percakapan dihentikan.",
+  "sideBySide": "Berdampingan",
+  "sideOn": "Kedua bagian menghadap Anda",
+  "sideOff": "Bagian atas menghadap lawan bicara"
 }

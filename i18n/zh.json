@@ -208,5 +208,15 @@
   "followEndedShort": "已结束",
   "followEnded": "此对话已结束。",
   "followFull": "查看的人太多了。",
-  "followWaiting": "正在等待有人说话…"
+  "followWaiting": "正在等待有人说话…",
+  "meeting": "线上会议",
+  "meetingHelp": "在浏览器标签页中打开的 Zoom、Meet 或 Teams",
+  "hintMeet": "请在浏览器的另一个标签页中打开会议。按“开始”，选择该标签页并共享其声音。您会在耳机里听到{lang}。",
+  "hintMeetTalk": "请在浏览器的另一个标签页中打开会议。按“开始”，选择该标签页并共享其声音。麦克风也会使用，请戴上耳机。您会听到{lang}。",
+  "hintTalkSide": "把手机拿到两人都能看到的位置。每个人说自己的语言。上半部分是对方的，下半部分是您的。您也会在耳机里听到{lang}。",
+  "meetingNoSound": "没有收到该标签页的声音。请再按一次“开始”，选择会议所在的标签页并共享其声音。",
+  "meetingEnded": "会议的声音已结束，对话已停止。",
+  "sideBySide": "并排查看",
+  "sideOn": "上下两半都朝向您",
+  "sideOff": "上半部分朝向对方"
 }

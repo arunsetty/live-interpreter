@@ -208,5 +208,15 @@
   "followEndedShort": "Terminada",
   "followEnded": "Esta conversación ha terminado.",
   "followFull": "Hay demasiadas personas leyendo.",
-  "followWaiting": "Esperando a que alguien hable…"
+  "followWaiting": "Esperando a que alguien hable…",
+  "meeting": "Reunión en línea",
+  "meetingHelp": "Zoom, Meet o Teams en una pestaña del navegador",
+  "hintMeet": "Abre la reunión en otra pestaña del navegador. Pulsa Empezar, elige esa pestaña y comparte su sonido. Oirás {lang} en tus auriculares.",
+  "hintMeetTalk": "Abre la reunión en otra pestaña del navegador. Pulsa Empezar, elige esa pestaña y comparte su sonido. Ponte auriculares, porque también se usa tu micrófono. Oirás {lang}.",
+  "hintTalkSide": "Sujeta el móvil donde ambos podáis verlo. Cada persona habla su idioma. La mitad de arriba es la suya y la de abajo es la tuya. También oirás {lang} en tus auriculares.",
+  "meetingNoSound": "No llegó sonido de esa pestaña. Pulsa Empezar otra vez, elige la pestaña de la reunión y comparte su sonido.",
+  "meetingEnded": "El sonido de la reunión terminó y la conversación se detuvo.",
+  "sideBySide": "Uno al lado del otro",
+  "sideOn": "Las dos mitades miran hacia ti",
+  "sideOff": "La mitad de arriba mira hacia la otra persona"
 }
